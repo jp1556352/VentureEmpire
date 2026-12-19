@@ -42,7 +42,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     const location = { hash: '', search: practice ? '?practice=1' : '' };
     const window = { localStorage, sessionStorage, addEventListener() {}, scrollTo() {} };
     const context = vm.createContext({
-        URLSearchParams, location, window, history: { pushState: (_, __, hash) => { location.hash = hash; } },
+        URL, Blob, URLSearchParams, location, window, history: { pushState: (_, __, hash) => { location.hash = hash; } },
         document: { getElementById: get, querySelector: get, querySelectorAll: () => [] }
     });
     for (const [, file] of html.matchAll(/<script src="([^"?]+)(?:\?[^"]+)?"/g)) {
@@ -176,4 +176,21 @@ test('another tab cannot silently overwrite newer progress', () => {
     createCompany(other);
     assert.match(other.get('saveWarning').textContent, /another tab/);
     assert.deepEqual(workspace({ localStorage }).game(), first.game());
+});
+
+test('Finances links directly to a CSV of the current save and releases it on navigation', async () => {
+    const { resolveObjectURL } = require('node:buffer');
+    const ui = workspace();
+    createCompany(ui);
+    launch(ui);
+    ui.click('advance');
+    ui.go('finances');
+    const link = ui.screen.innerHTML.match(/href="(blob:[^"]+)" download="([^"]+)"/);
+    assert.ok(link);
+    assert.ok(link[2].endsWith('-transactions.csv'));
+    const csv = resolveObjectURL(link[1]);
+    assert.equal(csv.type, 'text/csv;charset=utf-8');
+    assert.equal(await csv.text(), require('../simulation').exportCSV(ui.game()));
+    ui.go('products');
+    assert.equal(resolveObjectURL(link[1]), undefined);
 });

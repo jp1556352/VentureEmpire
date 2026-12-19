@@ -239,7 +239,7 @@ button:hover {
 
 .stat-card span {
     color: var(--muted);
-    font-size: 9px;
+    font-size: 10px;
     letter-spacing: 1px;
     font-weight: 700;
 }
@@ -251,7 +251,7 @@ button:hover {
 
 .stat-card small {
     color: var(--muted);
-    font-size: 10px;
+    font-size: 12px;
 }
 
 .lower-section {
@@ -677,6 +677,15 @@ button:hover {
     color: #ff9299!important;
 }
 
+.export-link {
+    display: inline-block;
+    font-size: 13px;
+    padding: 13px 18px;
+    border-radius: 7px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
 .finance-panel .muted {
     margin-top: 15px;
 }
@@ -714,17 +723,18 @@ button:hover {
     }
     .sidebar nav {
         display: flex;
-        gap: 5px;
-        overflow-x: auto;
+        gap: 4px;
+        flex-wrap: wrap;
         margin-top: 0;
         padding-bottom: 3px;
     }
     .sidebar nav a {
-        flex: 0 0 auto;
+        flex: 1 0 auto;
+        text-align: center;
         white-space: nowrap;
         margin-bottom: 0;
-        padding: 9px 11px;
-        font-size: 11px;
+        padding: 12px 8px;
+        font-size: 12px;
     }
     .main-content {
         padding: 19px 14px 28px;
@@ -849,7 +859,9 @@ button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
     .app { flex-direction: column; }
     .sidebar { position: static; height: auto; }
     .mode-bar { margin-bottom: 16px; font-size: 11px; }
-    .sidebar nav a { font-size: 12px; padding-block: 12px; }
+    .button-row, .welcome .button-row { gap: 10px; margin-top: 18px; }
+    .button-row button, .welcome .button-row button { margin-top: 0; padding-inline: 12px; }
+    dialog .button-row, .setup-panel .button-row { margin-top: 18px; }
     .setup-panel input, .setup-panel select, .setup-panel textarea { font-size: 16px; }
     .form-grid { grid-template-columns: 1fr; gap: 0; }
     .stat-card h3 { font-size: clamp(14px, 4vw, 18px); }

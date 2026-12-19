@@ -41,6 +41,7 @@ function formError(text) {
 function storage() {
     return PRACTICE ? window.sessionStorage : window.localStorage;
 }
+let csvURL = null;
 let lastRaw = null;
 let unreadable = false;
 let game = load();
@@ -84,6 +85,10 @@ function save(clear = false) {
 function show(route, notice = '') {
     if (!Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
+    if (csvURL) {
+        URL.revokeObjectURL(csvURL);
+        csvURL = null;
+    }
     if (!game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
@@ -309,7 +314,12 @@ function priceGuide() {
         byId('priceGuide').textContent = 'Enter a valid budget, cost and selling price to see your margin.';
         return;
     }
-    byId('priceGuide').textContent = 'Guide price ' + cash(sim.referencePrice(budget)) + '. ' +
+    const guide = sim.referencePrice(budget);
+    if (price > guide * 10) {
+        byId('priceGuide').textContent = 'The guide price is ' + cash(guide) + '. No one will buy at more than ten times that price.';
+        return;
+    }
+    byId('priceGuide').textContent = 'Guide price ' + cash(guide) + '. ' +
         (price < unitCost ? 'Each sale loses ' + cash(unitCost - price) : 'Each sale earns ' + cash(price - unitCost)) +
         ' before staff costs or savings. Higher prices reduce demand.';
 }
@@ -420,6 +430,8 @@ function roleGuide() {
 function financesPage() {
     const f = game.finances;
     const profit = sim.round(f.revenue - f.expenses);
+    const filename = game.name.replace(/[^a-z0-9_-]/gi, '-').toLowerCase() + '-transactions.csv';
+    csvURL = URL.createObjectURL(new Blob([sim.exportCSV(game)], { type: 'text/csv;charset=utf-8' }));
     return header('CASH FLOW &amp; PERFORMANCE', 'Finances') + `
         <section class="stats">
             ${stat('CASH BALANCE', cash(game.money), 'Available funds')}
@@ -429,7 +441,7 @@ function financesPage() {
         </section>
         <section class="content-panel finance-panel">
             <div class="section-heading page-intro"><h2>Transaction history</h2>
-                <button class="secondary-button" data-action="export">Export transactions (CSV)</button></div>
+                <a class="secondary-button export-link" href="${esc(csvURL)}" download="${esc(filename)}">Export transactions (CSV)</a></div>
             <p class="muted">Starting capital is owner funding and is excluded from revenue.
                 ${f.trimmed ? 'The ledger and CSV contain the latest ' + units(f.transactions.length) + ' saved entries. Totals cover all weeks.' : ''}</p>
             <div class="transaction-list" id="ledger">${f.transactions.slice(0, 50).map(transactionRow).join('') || empty('No transactions yet', 'Your activity will appear here.')}</div>
@@ -527,17 +539,6 @@ function ask(title, copy, label, onConfirm, price = null) {
     dialog.showModal();
 }
 
-function exportFinances() {
-    const url = URL.createObjectURL(new Blob([sim.exportCSV(game)], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = game.name.replace(/[^a-z0-9_-]/gi, '-').toLowerCase() + '-transactions.csv';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
@@ -589,7 +590,6 @@ function action(event) {
                     navigate('dashboard', 'Reset complete. You can start a new company.');
                 });
             break;
-        case 'export': exportFinances(); break;
         case 'more':
             byId('ledger').insertAdjacentHTML('beforeend', game.finances.transactions.slice(50).map(transactionRow).join(''));
             el.remove();
