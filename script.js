@@ -1,7 +1,7 @@
 'use strict';
 const STARTING_CAPITAL = 50000;
 const STORAGE_KEY = 'venturelyBusiness';
-const NAV = ['dashboard', 'business', 'products', 'marketing', 'employees', 'finances'];
+const NAV = ['dashboard', 'business', 'products', 'marketing', 'competition', 'employees', 'finances'];
 const MAIN = document.querySelector('.main-content');
 
 function round(value) { return Math.round((Number(value) + Number.EPSILON) * 100) / 100; }
@@ -14,6 +14,15 @@ function esc(value) {
 function cash(value) {
     return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(num(value, 0));
 }
+function makeCompetitors(industry) {
+    return [
+        { id: 'rival-northstar', name: 'Northstar Group', industry: industry, reputation: 34, averagePrice: 32, unitsSold: 0, revenue: 0 },
+        { id: 'rival-brightline', name: 'Brightline Industries', industry: industry, reputation: 27, averagePrice: 26, unitsSold: 0, revenue: 0 },
+        { id: 'rival-apex', name: 'Apex Works', industry: industry, reputation: 41, averagePrice: 39, unitsSold: 0, revenue: 0 }
+    ];
+}
+function expansionCost() { return 12000 + business.expansions * 8000; }
+
 function migrate(data) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.products)) return null;
     const f = data.finances || {};
@@ -89,7 +98,7 @@ function error(message) {
 function valueOfCompany() {
     const assets = business.products.reduce(function (sum, p) { return sum + p.developmentCost * 0.5; }, 0);
     const profit = business.finances.revenue - business.finances.expenses;
-    return Math.max(0, business.money) + assets + Math.max(0, profit) * 0.5 + business.reputation * 200;
+    return Math.max(0, business.money) + assets + business.expansions * 6000 + Math.max(0, profit) * 0.5 + business.reputation * 200;
 }
 function stats() {
     return '<section class="stats">' +
@@ -137,7 +146,7 @@ function companyPage() {
     const units = business.products.reduce(function (n, p) { return n + p.unitsSold; }, 0);
     setPage(header('COMPANY PROFILE', 'My Business') + stats() +
         '<section class="content-panel profile-panel"><div class="section-heading"><p class="eyebrow">COMPANY DETAILS</p><h2>' + esc(business.name) + '</h2></div>' +
-        '<div class="detail-grid"><div><span>Industry</span><strong>' + esc(business.industry) + '</strong></div><div><span>Trading week</span><strong>' + business.week + '</strong></div><div><span>Products</span><strong>' + business.products.length + '</strong></div><div><span>Employees</span><strong>' + business.employees.length + '</strong></div><div><span>Units sold</span><strong>' + units.toLocaleString('en-GB') + '</strong></div><div><span>Reputation</span><strong>' + business.reputation.toFixed(1) + ' / 100</strong></div></div>' +
+        '<div class="detail-grid"><div><span>Industry</span><strong>' + esc(business.industry) + '</strong></div><div><span>Trading week</span><strong>' + business.week + '</strong></div><div><span>Products</span><strong>' + business.products.length + '</strong></div><div><span>Employees</span><strong>' + business.employees.length + '</strong></div><div><span>Locations</span><strong>' + (business.expansions + 1) + '</strong></div><div><span>Units sold</span><strong>' + units.toLocaleString('en-GB') + '</strong></div><div><span>Reputation</span><strong>' + business.reputation.toFixed(1) + ' / 100</strong></div></div>' +
         '<div class="description-block"><span>What your company does</span><p>' + esc(business.description) + '</p></div></section>' +
         '<section class="content-panel danger-panel"><h2>Business controls</h2><p class="muted">Starting a new business permanently replaces this save in this browser.</p><button class="danger-button" data-action="reset">Reset and start a new business</button></section>');
 }
@@ -195,7 +204,23 @@ function financesPage() {
     setPage(header('CASH FLOW & PERFORMANCE', 'Finances') + '<section class="stats"><div class="stat-card"><span>CASH BALANCE</span><h3>' + cash(business.money) + '</h3><small>Available funds</small></div><div class="stat-card"><span>TOTAL REVENUE</span><h3>' + cash(business.finances.revenue) + '</h3><small>Money earned from sales</small></div><div class="stat-card"><span>TOTAL EXPENSES</span><h3>' + cash(business.finances.expenses) + '</h3><small>Development, marketing, wages and production</small></div><div class="stat-card"><span>NET PROFIT</span><h3 class="' + (profit >= 0 ? 'positive' : 'negative') + '">' + cash(profit) + '</h3><small>Revenue minus expenses</small></div></section>' +
         '<section class="content-panel finance-panel"><div class="section-heading"><p class="eyebrow">ACCOUNT ACTIVITY</p><h2>Transaction history</h2></div><div class="transaction-list">' + ledger + '</div><p class="muted">Starting capital is owner funding, not sales revenue.</p><button class="secondary-button" data-action="export">Export transactions (CSV)</button></section>');
 }
-function show(which) {
+
+function competitionPage() {
+    if (!business) return companySetup();
+    page = 'competition'; activeNav(page);
+    const units = business.products.reduce(function (n, p) { return n + p.unitsSold; }, 0);
+    const playerScore = business.finances.revenue + units * 20 + business.reputation * 100;
+    const rivals = business.competitors.map(function (r) {
+        return { name: r.name, revenue: r.revenue, unitsSold: r.unitsSold, reputation: r.reputation, score: r.revenue + r.unitsSold * 20 + r.reputation * 100, player: false };
+    });
+    const rankings = rivals.concat([{ name: business.name, revenue: business.finances.revenue, unitsSold: units, reputation: business.reputation, score: playerScore, player: true }]).sort(function (a, b) { return b.score - a.score; });
+    const position = rankings.findIndex(function (r) { return r.player; }) + 1;
+    const cards = rankings.map(function (r, i) {
+        return '<article class="item-card ' + (r.player ? 'player-card' : '') + '"><div class="item-card-heading"><div><span class="number">' + (r.player ? 'YOUR COMPANY' : 'RIVAL BUSINESS') + '</span><h3>' + esc(r.name) + '</h3></div><span class="status ' + (r.player ? 'status-live' : 'status-paused') + '">#' + (i + 1) + '</span></div><div class="detail-grid compact-grid"><div><span>Sales revenue</span><strong>' + cash(r.revenue) + '</strong></div><div><span>Units sold</span><strong>' + r.unitsSold.toLocaleString('en-GB') + '</strong></div><div><span>Reputation</span><strong>' + r.reputation.toFixed(1) + ' / 100</strong></div></div></article>';
+    }).join('');
+    setPage(header('MARKET POSITION', 'Competition') + '<section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are currently #' + position + ' of ' + rankings.length + '</h2><p class="muted">Rivals make simulated weekly sales too. Your ranking is based on lifetime revenue, units sold and reputation. Stronger rivals put pressure on customer demand.</p></section><section class="lower-section"><div class="section-heading"><p class="eyebrow">THE MARKET</p><h2>Businesses in ' + esc(business.industry) + '</h2></div><div class="item-grid">' + cards + '</div></section>');
+}
+\nfunction show(which) {
     page = NAV.includes(which) ? which : 'dashboard';
     if (!business && page !== 'dashboard') return companySetup();
     if (page === 'dashboard') dashboard();
@@ -288,7 +313,7 @@ function advance() {
     save(); dashboard();
     notice('Week complete: ' + sold + ' units sold, ' + cash(revenue) + ' revenue and ' + cash(costs + payroll) + ' production and wage costs.');
 }
-function toggleProduct(id) {
+function expand() {\n    const cost = expansionCost();\n    if (business.money < cost) return notice('You need ' + cash(cost) + ' to expand. Keep trading to build your cash reserves.', 'error');\n    transaction('Business expansion: new location', -cost);\n    business.expansions += 1;\n    save(); companyPage();\n    notice('Expansion complete. Your business now has ' + (business.expansions + 1) + ' locations and 12% more sales demand per expansion.');\n}\nfunction toggleProduct(id) {
     const p = business.products.find(function (item) { return item.id === id; });
     if (!p) return;
     p.active = !p.active; save(); productsPage();
@@ -336,7 +361,7 @@ function action(event) {
         case 'launch-product': launchProduct(); break;
         case 'launch-campaign': launchCampaign(); break;
         case 'hire': hire(); break;
-        case 'advance': advance(); break;
+        case 'advance': advance(); break;\n        case 'expand': expand(); break;
         case 'toggle-product': toggleProduct(id); break;
         case 'edit-price': editPrice(id); break;
         case 'fire': fireEmployee(id); break;
