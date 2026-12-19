@@ -26,6 +26,17 @@ function expansionCost() { return 12000 + business.expansions * 8000; }
 function migrate(data) {
     if (!data || typeof data !== 'object' || !Array.isArray(data.products)) return null;
     const f = data.finances || {};
+    const savedRivals = Array.isArray(data.competitors) ? data.competitors : [];
+    const competitors = makeCompetitors(data.industry).map(function (rival) {
+        const r = savedRivals.find(item => item && item.id === rival.id);
+        if (r) {
+            rival.reputation = Math.max(0, Math.min(100, num(r.reputation, rival.reputation)));
+            rival.averagePrice = Math.max(0.01, round(num(r.averagePrice, rival.averagePrice)));
+            rival.unitsSold = Math.max(0, Math.floor(num(r.unitsSold, 0)));
+            rival.revenue = Math.max(0, round(num(r.revenue, 0)));
+        }
+        return rival;
+    });
     return {
         name: String(data.name || 'My Business'),
         industry: String(data.industry || 'Other Services'),
@@ -33,6 +44,8 @@ function migrate(data) {
         money: round(num(data.money, STARTING_CAPITAL)),
         reputation: Math.max(0, Math.min(100, num(data.reputation, 0))),
         week: Math.max(1, Math.floor(num(data.week, 1))),
+        expansions: Math.max(0, Math.floor(num(data.expansions, 0))),
+        competitors,
         products: data.products.map(function (p, i) {
             p = p || {};
             return {
@@ -98,7 +111,7 @@ function error(message) {
 function valueOfCompany() {
     const assets = business.products.reduce(function (sum, p) { return sum + p.developmentCost * 0.5; }, 0);
     const profit = business.finances.revenue - business.finances.expenses;
-    return Math.max(0, business.money) + assets + business.expansions * 6000 + Math.max(0, profit) * 0.5 + business.reputation * 200;
+    return Math.max(0, business.money + assets + business.expansions * 6000 + Math.max(0, profit) * 0.5 + business.reputation * 200);
 }
 function stats() {
     return '<section class="stats">' +
@@ -148,7 +161,19 @@ function companyPage() {
         '<section class="content-panel profile-panel"><div class="section-heading"><p class="eyebrow">COMPANY DETAILS</p><h2>' + esc(business.name) + '</h2></div>' +
         '<div class="detail-grid"><div><span>Industry</span><strong>' + esc(business.industry) + '</strong></div><div><span>Trading week</span><strong>' + business.week + '</strong></div><div><span>Products</span><strong>' + business.products.length + '</strong></div><div><span>Employees</span><strong>' + business.employees.length + '</strong></div><div><span>Locations</span><strong>' + (business.expansions + 1) + '</strong></div><div><span>Units sold</span><strong>' + units.toLocaleString('en-GB') + '</strong></div><div><span>Reputation</span><strong>' + business.reputation.toFixed(1) + ' / 100</strong></div></div>' +
         '<div class="description-block"><span>What your company does</span><p>' + esc(business.description) + '</p></div></section>' +
+        expansionPanel() +
         '<section class="content-panel danger-panel"><h2>Business controls</h2><p class="muted">Starting a new business permanently replaces this save in this browser.</p><button class="danger-button" data-action="reset">Reset and start a new business</button></section>');
+}
+function expansionPanel() {
+    const cost = expansionCost();
+    const shortfall = cost - business.money;
+    return `<section class="content-panel">
+        <p class="eyebrow">EXPANSION</p><h2>Open another location</h2>
+        <p class="muted">Each new location adds 12% of your base demand to every active product.
+        Your current bonus is +${business.expansions * 12}%.</p>
+        <button data-action="expand" ${shortfall > 0 ? 'disabled' : ''}>Open location ${business.expansions + 2} for ${cash(cost)}</button>
+        ${shortfall > 0 ? '<p class="muted">You need another ' + cash(shortfall) + ' to expand.</p>' : ''}
+    </section>`;
 }
 function productForm() {
     if (!business) return companySetup();
@@ -194,7 +219,6 @@ function employeesPage() {
         '<section class="setup-panel"><p class="eyebrow">RECRUITMENT</p><h2>Hire a team member</h2><p class="setup-description">Sales staff increase demand, operations staff reduce production costs and marketing staff improve campaign reach. Wages are paid each week.</p>' +
         '<label for="employeeName">Employee name</label><input id="employeeName" maxlength="40" placeholder="e.g. Alex Morgan"><label for="employeeRole">Role</label><select id="employeeRole"><option>Sales</option><option>Marketing</option><option>Operations</option><option>Product development</option></select><label for="employeeSalary">Weekly salary</label><input id="employeeSalary" type="number" min="100" max="10000" step="25" value="450"><button data-action="hire">Hire employee ↗</button><p id="errorMessage" class="form-error" aria-live="polite"></p></section>' +
         '<section class="lower-section"><div class="section-heading"><p class="eyebrow">CURRENT TEAM</p><h2>Your employees</h2></div><div class="item-grid">' + cards + '</div></section>');
-    document.getElementById('employeeRole').addEventListener('change', function (event) { document.getElementById('employeeSalary').value = salaryFor(event.target.value); });
 }
 function financesPage() {
     if (!business) return companySetup();
@@ -220,13 +244,15 @@ function competitionPage() {
     }).join('');
     setPage(header('MARKET POSITION', 'Competition') + '<section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are currently #' + position + ' of ' + rankings.length + '</h2><p class="muted">Rivals make simulated weekly sales too. Your ranking is based on lifetime revenue, units sold and reputation. Stronger rivals put pressure on customer demand.</p></section><section class="lower-section"><div class="section-heading"><p class="eyebrow">THE MARKET</p><h2>Businesses in ' + esc(business.industry) + '</h2></div><div class="item-grid">' + cards + '</div></section>');
 }
-\nfunction show(which) {
+
+function show(which) {
     page = NAV.includes(which) ? which : 'dashboard';
     if (!business && page !== 'dashboard') return companySetup();
     if (page === 'dashboard') dashboard();
     else if (page === 'business') companyPage();
     else if (page === 'products') productsPage();
     else if (page === 'marketing') marketingPage();
+    else if (page === 'competition') competitionPage();
     else if (page === 'employees') employeesPage();
     else if (page === 'finances') financesPage();
 }
@@ -255,8 +281,8 @@ function launchProduct() {
     const price = Number(document.getElementById('sellingPrice').value);
     if (!name || !category || !description) return error('Please complete all product details.');
     if (!Number.isFinite(development) || development < 100 || development > business.money) return error('Your development budget must be between £100 and ' + cash(business.money) + '.');
-    if (!Number.isFinite(unitCost) || unitCost <= 0) return error('Enter a production cost greater than £0.');
-    if (!Number.isFinite(price) || price <= 0) return error('Enter a selling price greater than £0.');
+    if (!validPrice(unitCost)) return error('Enter a unit cost from £0.01 to £1,000,000 with at most two decimal places.');
+    if (!validPrice(price)) return error('Enter a selling price from £0.01 to £1,000,000 with at most two decimal places.');
     transaction('Product development: ' + name, -development);
     business.products.push({ id: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: name, category: category, description: description, developmentCost: round(development), unitCost: round(unitCost), price: round(price), unitsSold: 0, revenue: 0, active: true });
     save(); productsPage(); notice(name + ' is now on sale. Advance a week to start generating sales.');
@@ -283,6 +309,18 @@ function hire() {
     business.employees.push({ id: 'e-' + Date.now(), name: name, role: role, salary: round(salary) });
     save(); employeesPage(); notice(name + ' has joined your team. Their wages are paid each week.');
 }
+function validPrice(price) {
+    return Number.isFinite(price) && price >= 0.01 && price <= 1000000 && round(price) === price;
+}
+function tradeRivals(playerSales) {
+    const pressure = Math.min(0.35, playerSales / 300);
+    for (const rival of business.competitors) {
+        const units = Math.floor((11 + rival.reputation / 4 + Math.random() * 12) * (1 - pressure));
+        rival.unitsSold += units;
+        rival.revenue = round(rival.revenue + units * rival.averagePrice);
+        rival.reputation = round(Math.min(100, rival.reputation + units * 0.035));
+    }
+}
 function advance() {
     if (!business) return companySetup();
     let sold = 0, revenue = 0, costs = 0;
@@ -290,12 +328,14 @@ function advance() {
     const salesStaff = business.employees.filter(function (e) { return e.role === 'Sales'; }).length;
     const ops = business.employees.filter(function (e) { return e.role === 'Operations'; }).length;
     const development = business.employees.filter(function (e) { return e.role === 'Product development'; }).length;
-    const demandMultiplier = 1 + Math.min(0.5, development * 0.08);
+    const rivalRep = business.competitors.reduce((sum, r) => sum + r.reputation, 0) / business.competitors.length;
+    const demandMultiplier = (1 + Math.min(0.5, development * 0.08)) *
+        (1 + business.expansions * 0.12) * (1 - rivalRep / 400);
     const costMultiplier = Math.max(0.75, 1 - ops * 0.05);
     business.products.filter(function (p) { return p.active; }).forEach(function (p) {
-        const markup = p.price / Math.max(p.unitCost, 0.01);
-        const priceFactor = Math.max(0.35, Math.min(1.2, 1.3 - Math.max(0, markup - 1) * 0.18));
-        const demand = (3 + Math.random() * 4 + business.reputation / 18 + boost + salesStaff * 2) * demandMultiplier * priceFactor;
+        const reference = 35 + Math.min(35, Math.sqrt(p.developmentCost) / 5);
+        const priceFactor = 2 / (1 + Math.pow(p.price / reference, 2.4));
+        const demand = (15 + Math.random() * 8 + business.reputation / 4 + boost + salesStaff * 8) * demandMultiplier * priceFactor;
         const units = Math.max(0, Math.floor(demand));
         if (!units) return;
         const income = round(units * p.price);
@@ -309,11 +349,21 @@ function advance() {
     if (payroll > 0) transaction('Weekly employee wages', -payroll);
     business.campaigns.forEach(function (c) { if (c.weeksRemaining > 0) c.weeksRemaining -= 1; });
     if (sold > 0) business.reputation = Math.min(100, business.reputation + Math.min(2, sold * 0.08));
+    tradeRivals(sold);
     business.week += 1;
     save(); dashboard();
     notice('Week complete: ' + sold + ' units sold, ' + cash(revenue) + ' revenue and ' + cash(costs + payroll) + ' production and wage costs.');
 }
-function expand() {\n    const cost = expansionCost();\n    if (business.money < cost) return notice('You need ' + cash(cost) + ' to expand. Keep trading to build your cash reserves.', 'error');\n    transaction('Business expansion: new location', -cost);\n    business.expansions += 1;\n    save(); companyPage();\n    notice('Expansion complete. Your business now has ' + (business.expansions + 1) + ' locations and 12% more sales demand per expansion.');\n}\nfunction toggleProduct(id) {
+function expand() {
+    const cost = expansionCost();
+    if (business.money < cost) return notice('You need ' + cash(cost) + ' to expand. Keep trading to build your cash reserves.', 'error');
+    if (!window.confirm('Spend ' + cash(cost) + ' to open location ' + (business.expansions + 2) + '?')) return;
+    transaction('Business expansion: new location', -cost);
+    business.expansions += 1;
+    save(); companyPage();
+    notice('Expansion complete. Your business now has ' + (business.expansions + 1) + ' locations and 12% more sales demand per expansion.');
+}
+function toggleProduct(id) {
     const p = business.products.find(function (item) { return item.id === id; });
     if (!p) return;
     p.active = !p.active; save(); productsPage();
@@ -325,7 +375,7 @@ function editPrice(id) {
     const answer = window.prompt('New selling price for ' + p.name + ' (current: ' + cash(p.price) + ')', String(p.price));
     if (answer === null) return;
     const price = Number(answer);
-    if (!Number.isFinite(price) || price <= 0 || price > 1000000) return notice('Enter a valid price above £0 and no more than £1,000,000.', 'error');
+    if (!validPrice(price)) return notice('Enter a price from £0.01 to £1,000,000 with at most two decimal places.', 'error');
     p.price = round(price); save(); productsPage(); notice(p.name + '\'s selling price has been updated.');
 }
 function fireEmployee(id) {
@@ -361,7 +411,8 @@ function action(event) {
         case 'launch-product': launchProduct(); break;
         case 'launch-campaign': launchCampaign(); break;
         case 'hire': hire(); break;
-        case 'advance': advance(); break;\n        case 'expand': expand(); break;
+        case 'advance': advance(); break;
+        case 'expand': expand(); break;
         case 'toggle-product': toggleProduct(id); break;
         case 'edit-price': editPrice(id); break;
         case 'fire': fireEmployee(id); break;

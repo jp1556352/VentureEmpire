@@ -511,3 +511,11 @@ button:hover {
 .page-intro{align-items:flex-start;flex-direction:column}
 .footer{gap:12px;flex-wrap:wrap}
 }
+.main-content { min-width: 0; overflow-wrap: anywhere; }
+button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
+.player-card { border-color: var(--accent); }
+@media (max-width: 650px) {
+    .app { flex-direction: column; }
+    .main-content { width: 100%; }
+    .topbar, .item-card-heading, .transaction-row { flex-wrap: wrap; }
+}
