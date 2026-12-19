@@ -4,7 +4,7 @@
 
 Start with £50,000 and compete with three simulated companies. Choose your headquarters from 23 UK locations, including Amesbury. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 0.6.1
+## Playing version 0.6.2
 
 | Section | Decisions and results |
 | --- | --- |
@@ -20,9 +20,24 @@ Start with £50,000 and compete with three simulated companies. Choose your head
 
 ## Expanding your business
 
-Check **My Business** for location choices and progress. Each UK city can host one location. At £10m company value, open **Company strategy → International markets** to enter Ireland, Canada, Japan or France. You can expand overseas directly from your headquarters. Both unlocks are permanent, even if your valuation falls. You still need enough cash to pay each opening fee.
+Check **My Business** for location choices and progress. Each UK city can host one location. At £10m company value, open **Company strategy → International markets** to enter Ireland, Canada, Japan, France, the United States, China or Australia. You can expand overseas directly from your headquarters. Both unlocks are permanent, even if your valuation falls. You still need enough cash to pay each opening fee.
 
 Companies saved before 0.6.1 keep their locations, demand bonuses and open international markets. Choose cities for existing locations for free in **My Business**.
+
+### Exchange rates
+
+Each simulated week sets a new pound value for one unit of each currency. France and Ireland use the same euro rate. The entry fee in pounds equals the local fee multiplied by the rate. The local list price is the pound price divided by that rate. International sales still use the existing demand bonuses and pound ledger.
+
+| Currency | Minimum | Maximum |
+| --- | ---: | ---: |
+| EUR | £0.73 | £1.55 |
+| USD | £0.65 | £1.38 |
+| JPY | £0.0040 | £0.0085 |
+| CNY | £0.08 | £0.17 |
+| CAD | £0.45 | £0.96 |
+| AUD | £0.40 | £0.85 |
+
+These are fictional ranges for gameplay. Reloading keeps the same quotes. Saves from before 0.6.2 start near the middle of each range until you advance a week.
 
 ## Reading the numbers
 
@@ -53,7 +68,7 @@ The suite covers trading, controls, save compatibility, and two simulated years 
 
 ## Company strategy in version 0.6
 
-Open **Company strategy** to manage private investors, public share issues, international markets, takeovers, suppliers, product designs, contract bids and hiring interviews. The game uses fixed exchange rates for country price displays. Higher contract bids have a chance of rejection. Accepted contracts reserve stock automatically and pay on delivery.
+Open **Company strategy** to manage private investors, public share issues, international markets, takeovers, suppliers, product designs, contract bids and hiring interviews. Higher contract bids have a chance of rejection. Accepted contracts reserve stock automatically and pay on delivery.
 
 Supplier orders reserve warehouse space and take time to arrive. Failed deliveries are refunded. Acquisitions add the rival's product range and customer reach. The economic cycle changes every four weeks and affects demand, production costs and the rate on new loans. Existing loans keep their original rate.
 

@@ -114,3 +114,50 @@ test('high contract bids may be rejected and can be retried',()=>{
         assert.ok(api.bid(g,0,g.products[0].id,1));
     } finally { Math.random=random; }
 });
+
+test('six simulated GBP exchange rates stay within bounds and update only when weeks advance', () => {
+    const low = { EUR:0.73, USD:0.65, JPY:0.004, CNY:0.08, CAD:0.45, AUD:0.40 };
+    const high = { EUR:1.55, USD:1.38, JPY:0.0085, CNY:0.17, CAD:0.96, AUD:0.85 };
+    const g = start();
+    sim.advance(g, () => 0);
+    assert.deepEqual(g.strategy.exchangeRates,low);
+    assert.deepEqual(reload(g).strategy.exchangeRates,low);
+    assert.equal(sim.advance(g, () => 0.99, 'invalid'),null);
+    assert.deepEqual(g.strategy.exchangeRates,low);
+    sim.advance(g, () => 0.999999);
+    assert.deepEqual(g.strategy.exchangeRates,high);
+    assert.deepEqual(reload(g).strategy.exchangeRates,high);
+    for (let i=0; i<250; i++) {
+        const rates = api.rollExchangeRates(() => i/250);
+        for (const code of Object.keys(low)) assert.ok(rates[code] >= low[code] && rates[code] <= high[code]);
+    }
+});
+
+test('all seven markets charge local fees converted at the displayed weekly rate', () => {
+    const g = start();
+    g.money = 10000000;
+    g.strategy.exchangeRates = api.rollExchangeRates(() => 0);
+    assert.equal(api.countries.length, 7);
+    assert.deepEqual(api.countries.filter(c => c.currency === 'EUR').map(c=>c.name), ['Ireland','France']);
+    for (const [index, c] of api.countries.entries()) {
+        const cost = sim.round(c.localCost * g.strategy.exchangeRates[c.currency]);
+        assert.equal(api.marketQuote(g,c).cost, cost);
+        const before = g.money;
+        assert.ok(api.enterCountry(g, index));
+        assert.equal(g.money, sim.round(before - cost));
+        assert.equal(g.finances.transactions[0].amount, -cost);
+        assert.equal(api.enterCountry(g, index), false);
+    }
+    assert.deepEqual(reload(g).strategy.countries,g.strategy.countries);
+});
+
+test('legacy and malformed rates recover safely and a price rise can prevent entry', () => {
+    const g = sim.migrate({ products: [], money:16000, awards:{overseas:1},
+        strategy:{ exchangeRates:{EUR:0, JPY:8, USD:null, CAD:0.55} } });
+    assert.deepEqual(g.strategy.exchangeRates, {...api.rollExchangeRates(()=>0.5), CAD:0.55});
+    g.strategy.exchangeRates = api.rollExchangeRates(()=>0.99999);
+    assert.equal(api.enterCountry(g,0),false);
+    g.strategy.exchangeRates = api.rollExchangeRates(()=>0);
+    assert.ok(api.enterCountry(g,0));
+    assert.equal(g.money,757.60);
+});

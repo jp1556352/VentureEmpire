@@ -561,7 +561,8 @@ function submit(event) {
         if (!name || !industry || !description) return formError('Please complete all fields.');
         const city = value('city');
         if (!sim.ukCities.includes(city)) return formError('Choose a UK city for your headquarters.');
-        game = sim.migrate({ name, industry, description, cities: [city], products: [] });
+        game = sim.migrate({ name, industry, description, cities: [city], products: [],
+            strategy: { exchangeRates: sim.strategyAPI.rollExchangeRates() } });
         finish('new-product');
     } else if (form === 'launch') {
         const product = {

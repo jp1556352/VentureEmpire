@@ -588,6 +588,7 @@ const Simulation = (() => {
         game.lastWeek = week;
         for (const title of award(game)) week.news.push('Achievement unlocked · ' + title);
         game.event = nextEvent(game, random);
+        game.strategy.exchangeRates = rollExchangeRates(random);
         game.week++;
         return week;
     }
@@ -604,12 +605,45 @@ const Simulation = (() => {
     }
 
     // Fictional company ownership and market simulation.
+    // Fictional GBP per unit of local currency. Use integer ticks so both endpoints are possible.
+    const currencies = {
+        EUR: { min: 0.73, max: 1.55, digits: 2 },
+        USD: { min: 0.65, max: 1.38, digits: 2 },
+        JPY: { min: 0.0040, max: 0.0085, digits: 4 },
+        CNY: { min: 0.08, max: 0.17, digits: 2 },
+        CAD: { min: 0.45, max: 0.96, digits: 2 },
+        AUD: { min: 0.40, max: 0.85, digits: 2 }
+    };
+    function rollExchangeRates(random = Math.random) {
+        return Object.fromEntries(Object.entries(currencies).map(([code, {min, max, digits}]) => {
+            const scale = 10 ** digits;
+            const low = Math.round(min * scale), high = Math.round(max * scale);
+            const tick = low + Math.floor(random() * (high - low + 1));
+            return [code, Math.min(tick, high) / scale];
+        }));
+    }
+    function restoreExchangeRates(saved) {
+        // Pre-update saves start at the midpoint until the next week. Reloading never rerolls a quote.
+        const rates = rollExchangeRates(() => 0.5);
+        for (const [code, {min, max, digits}] of Object.entries(currencies)) {
+            const rate = saved?.[code];
+            if (Number.isFinite(rate) && rate >= min && rate <= max) rates[code] = Number(rate.toFixed(digits));
+        }
+        return rates;
+    }
     const countries = [
-        { name: 'Ireland', cost: 18000, currency: 'EUR', rate: 1.16, preference: 'Technology' },
-        { name: 'Canada', cost: 26000, currency: 'CAD', rate: 1.72, preference: 'Health & Fitness' },
-        { name: 'Japan', cost: 35000, currency: 'JPY', rate: 190, preference: 'Automotive' },
-        { name: 'France', cost: 22000, currency: 'EUR', rate: 1.16, preference: 'Fashion & Clothing' }
+        { name: 'Ireland', localCost: 20880, currency: 'EUR', preference: 'Technology' },
+        { name: 'Canada', localCost: 44720, currency: 'CAD', preference: 'Health & Fitness' },
+        { name: 'Japan', localCost: 6650000, currency: 'JPY', preference: 'Automotive' },
+        { name: 'France', localCost: 25520, currency: 'EUR', preference: 'Fashion & Clothing' },
+        { name: 'United States', localCost: 45000, currency: 'USD', preference: 'Entertainment' },
+        { name: 'China', localCost: 300000, currency: 'CNY', preference: 'Retail' },
+        { name: 'Australia', localCost: 52000, currency: 'AUD', preference: 'Food & Drink' }
     ];
+    function marketQuote(game, country) {
+        const rate = game.strategy.exchangeRates[country.currency];
+        return { rate, cost: round(country.localCost * rate) };
+    }
     const suppliers = [
         { name: 'Local Works', factor: 1, reliability: 1, weeks: 1 },
         { name: 'Value Manufacturing', factor: 0.8, reliability: 0.75, weeks: 3 },
@@ -637,6 +671,7 @@ const Simulation = (() => {
     function restoreStrategy(s = {}) {
         s = s || {};
         return {
+            exchangeRates: restoreExchangeRates(s.exchangeRates),
             countries: Array.isArray(s.countries) ? countries.filter(c => s.countries.includes(c.name)).map(c => c.name) : [],
             supplier: Math.min(suppliers.length - 1, count(s.supplier)),
             orders: list(s.orders).map(o => ({ product: text(o.product), quantity: count(o.quantity),
@@ -666,10 +701,14 @@ const Simulation = (() => {
     function enterCountry(game, index) {
         const c = countries[index];
         if (game.bankrupt || !overseasUnlocked(game) || !Number.isInteger(index) || !c ||
-            game.strategy.countries.includes(c.name) || game.money < c.cost) return false;
+            game.strategy.countries.includes(c.name)) return false;
+        const { cost } = marketQuote(game, c);
+        if (!validAmount(cost, 0.01, game.money)) return false;
         award(game);
-        transaction(game, 'International expansion: ' + c.name, -c.cost);
+        transaction(game, 'International expansion: ' + c.name, -cost);
         game.strategy.countries.push(c.name);
+        // Keep the same market order as saved games after restoring.
+        game.strategy.countries = countries.filter(item => game.strategy.countries.includes(item.name)).map(item => item.name);
         return true;
     }
     function strategyReach(game) {
@@ -839,7 +878,7 @@ const Simulation = (() => {
         game.strategy.interviews.splice(index,1);
         return true;
     }
-    const strategyAPI = { countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
+    const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
         setFeature, enterCountry, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
         acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand };
     return {

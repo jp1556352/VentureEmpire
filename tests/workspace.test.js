@@ -317,3 +317,20 @@ test('older companies can label existing locations before unlocking new ones', (
     assert.equal(saved.money, 67000);
     assert.deepEqual(saved.cities, ['Glasgow','Amesbury']);
 });
+
+test('international cards and confirmation show the actual GBP quote and local product price', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({products:[{name:'One',price:73}], money:10000000,
+        cities:['London'], strategy:{exchangeRates:{EUR:0.73,JPY:0.0045}}}));
+    const ui=workspace({localStorage});
+    ui.go('strategy');
+    assert.equal(ui.screen.innerHTML.match(/1 EUR = £0.73/g).length, 2);
+    assert.match(ui.screen.innerHTML,/1 JPY = £0.0045/);
+    assert.match(ui.screen.innerHTML,/One · €100.00/);
+    assert.match(ui.screen.innerHTML,/£15,242.40/);
+    ui.click('strategy-country','0');
+    assert.match(ui.get('dialog').innerHTML,/£15,242.40/);
+    ui.confirm();
+    assert.equal(ui.game().money,9984757.60);
+    assert.equal(workspace({localStorage}).game().strategy.exchangeRates.EUR,0.73);
+});

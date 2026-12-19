@@ -246,8 +246,9 @@ test('overseas markets unlock at £10m without requiring a UK branch', () => {
     assert.equal(api.enterCountry(g, 0), false);
     assert.equal(g.money, 9999999.99);
     g.money = 10000000;
+    const fee = api.marketQuote(g, api.countries[0]).cost;
     assert.ok(api.enterCountry(g, 0));
-    assert.equal(g.money, 9982000);
+    assert.equal(g.money, 10000000 - fee);
     const saved = reload(g);
     assert.ok(sim.ukUnlocked(saved));
     assert.ok(sim.overseasUnlocked(saved));
