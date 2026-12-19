@@ -1,46 +1,36 @@
-
-
 # Venturely 🚀
 
 **Build your business. Make your decisions. Become an entrepreneur.**
 
-Venturely is an interactive business simulation platform where you can create and manage your own company from the ground up.
+Venturely is a browser-based business simulation game. Create a company, develop products, attract customers, build a team and manage the money as your business grows.
 
-Start with an idea, develop products, manage your finances and grow your business into something bigger.
+## Features in version 0.2
 
-## 💡 What is Venturely?
+- Company creation with industry selection and a starting balance of £50,000.
+- Product development with one-off development budgets, per-unit production costs and selling prices.
+- Weekly sales simulation. Prices, reputation, campaigns and employee roles influence demand and costs.
+- Product controls to pause/resume sales and change prices.
+- Marketing campaigns across four channels. Campaigns last four weeks.
+- Employee recruitment, role effects, weekly payroll and removal.
+- Company dashboard, reputation and an estimated company valuation.
+- Finance ledger with revenue, costs, net profit and CSV export.
+- Automatic browser saving, including migration of older Venturely saves, plus a reset option.
 
-Venturely lets players experience the challenges of running a business in a simulated environment.
-
-You'll make decisions, manage resources and work towards building a successful company.
-
-## ✨ Planned Features
-
-- 🏢 **Business Creation** – Create your own company and choose its industry.
-- 📦 **Product Development** – Design, develop and launch products.
-- 📢 **Marketing** – Promote your products and attract customers.
-- 👥 **Employees** – Build a team and manage your workforce.
-- 💰 **Finances** – Monitor cash flow, spending and revenue.
-- 📈 **Business Growth** – Expand your company and improve its reputation.
-- 🏆 **Competition** – Compete with other businesses in the market.
-
-## 🛠️ Built With
+## Built with
 
 - HTML
 - CSS
 - JavaScript
+- Browser local storage
 
-## 🚧 Development Status
+## Play
 
-Venturely is currently under development.
+Open the published [Venturely simulator](https://jp1556352.github.io/Venturely/).
 
-New features and improvements are being added as the project grows.
+Your save is stored in the browser on the device you play on. Clearing that browser's site data will remove it.
 
-## 🌐 Project
+## Development status
+
+Venturely is an evolving project. The current version includes a playable business loop; market competition, expanded customer behaviour and deeper product research are future development areas.
 
 **Repository:** https://github.com/jp1556352/Venturely
-
----
-
-*Every successful business starts somewhere. Start yours with Venturely.*
-
