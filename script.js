@@ -272,7 +272,7 @@ function setup() {
 
 function expansionProgress(title, target) {
     const current = sim.valueOfCompany(game);
-    return `<p class="muted">${title} unlocks at £${target / 1000000}m company value. ${cash(target - current)} to go.</p>
+    return `<p class="muted">${title} unlocks at ${sim.formatTarget(target)} company value. ${cash(target - current)} to go.</p>
         <progress aria-label="${title}" value="${current}" max="${target}"></progress>`;
 }
 

@@ -9,8 +9,9 @@ const Simulation = (() => {
         'Leicester', 'Liverpool', 'London', 'Manchester', 'Newcastle upon Tyne',
         'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
     ];
-    const ukTarget = 5000000;
-    const overseasTarget = 10000000;
+    const ukTarget = 500000;
+    const overseasTarget = 1000000;
+    const formatTarget = target => target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
     const HISTORY_LIMIT = 104;
     const salaries = { Management: 800, Sales: 450, Marketing: 500, Operations: 400, 'Product development': 550 };
@@ -482,8 +483,8 @@ const Simulation = (() => {
         { id: 'trust', title: 'Household name', goal: 'Reach 75 reputation', target: 75, read: g => g.reputation },
         { id: 'leader', title: 'Market leader', goal: 'Rank first in your industry', target: 1, read: g => rankings(g)[0].player ? 1 : 0 },
         { id: 'million', title: 'Seven figures', goal: 'Reach £1m in sales', target: 1000000, read: g => g.finances.revenue },
-        { id: 'uk', title: 'UK expansion', goal: 'Reach a £5m valuation to open UK branches', target: ukTarget, read: valueOfCompany },
-        { id: 'overseas', title: 'International expansion', goal: 'Reach a £10m valuation to enter overseas markets', target: overseasTarget, read: valueOfCompany },
+        { id: 'uk', title: 'UK expansion', goal: `Reach a ${formatTarget(ukTarget)} valuation to open UK branches`, target: ukTarget, read: valueOfCompany },
+        { id: 'overseas', title: 'International expansion', goal: `Reach a ${formatTarget(overseasTarget)} valuation to enter overseas markets`, target: overseasTarget, read: valueOfCompany },
         { id: 'billion', title: 'Unicorn', goal: 'Reach a £1bn valuation', target: 1000000000, read: valueOfCompany }
     ];
     function award(game) {
@@ -886,7 +887,7 @@ const Simulation = (() => {
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
-        ukCities, ukTarget, overseasTarget, ukUnlocked, overseasUnlocked, nameLocation,
+        ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, exportCSV
     };

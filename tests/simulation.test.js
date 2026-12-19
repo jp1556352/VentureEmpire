@@ -220,18 +220,18 @@ test('long runs bound reputation and ledger size without discarding totals', () 
     assert.deepEqual(reload(game), game);
 });
 
-test('UK expansion uses company value and stays unlocked after paying the branch fee', () => {
-    const g = sim.migrate({ products: [], cities: ['Amesbury'], money: 4999799.99, reputation: 1 });
-    assert.equal(sim.valueOfCompany(g), 4999999.99);
+test('UK expansion unlocks at £500k company value and stays unlocked after paying the branch fee', () => {
+    const g = sim.migrate({ products: [], cities: ['Amesbury'], money: 499799.99, reputation: 1 });
+    assert.equal(sim.valueOfCompany(g), 499999.99);
     const before = reload(g);
     assert.equal(sim.expand(g, 'London'), false);
     assert.deepEqual(g, before);
-    g.money = 4999800;
-    assert.equal(sim.valueOfCompany(g), 5000000);
+    g.money = 499800;
+    assert.equal(sim.valueOfCompany(g), 500000);
     for (const city of ['Paris', 'Amesbury', undefined, '']) assert.equal(sim.expand(g, city), false);
     assert.ok(sim.expand(g, 'London'));
-    assert.equal(g.money, 4987800);
-    assert.ok(sim.valueOfCompany(g) < 5000000);
+    assert.equal(g.money, 487800);
+    assert.ok(sim.valueOfCompany(g) < 500000);
     const saved = reload(g);
     assert.ok(sim.ukUnlocked(saved));
     assert.equal(sim.expand(saved, 'London'), false);
@@ -240,15 +240,15 @@ test('UK expansion uses company value and stays unlocked after paying the branch
     assert.equal(sim.strategyAPI.enterCountry(saved, 0), false);
 });
 
-test('overseas markets unlock at £10m without requiring a UK branch', () => {
-    const g = sim.migrate({ products: [], cities: ['London'], money: 9999999.99 });
+test('overseas markets unlock at £1m without requiring a UK branch', () => {
+    const g = sim.migrate({ products: [], cities: ['London'], money: 999999.99 });
     const api = sim.strategyAPI;
     assert.equal(api.enterCountry(g, 0), false);
-    assert.equal(g.money, 9999999.99);
-    g.money = 10000000;
+    assert.equal(g.money, 999999.99);
+    g.money = 1000000;
     const fee = api.marketQuote(g, api.countries[0]).cost;
     assert.ok(api.enterCountry(g, 0));
-    assert.equal(g.money, 10000000 - fee);
+    assert.equal(g.money, 1000000 - fee);
     const saved = reload(g);
     assert.ok(sim.ukUnlocked(saved));
     assert.ok(sim.overseasUnlocked(saved));

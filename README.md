@@ -4,12 +4,12 @@
 
 Start with £50,000 and compete with three simulated companies. Choose your headquarters from 23 UK locations, including Amesbury. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 0.6.2
+## Playing version 0.6.3
 
 | Section | Decisions and results |
 | --- | --- |
 | Dashboard | Check weekly results, market events and your charts. Move the pointer, tap the chart or use the arrow keys to inspect a week. |
-| My Business | Review your industry's advantage and your valuation. At £5m company value you can open branches in other UK cities. A second location costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand. |
+| My Business | Review your industry's advantage and your valuation. Once your company is worth £500k, you can open branches in other UK cities. A second location costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand. |
 | Products | Choose your budget and price. Pause sales or research automation, a premium edition and wider distribution. Each project costs money once and takes one to four weeks. |
 | Warehouse | Manufacturing in batches saves 10%, or 20% for Food & Drink. Orders use stock first. Switch to stock only to stop selling when the warehouse runs out. |
 | Marketing | Pay once for four trading weeks of extra demand. Marketing staff improve the reach of active campaigns. |
@@ -20,7 +20,7 @@ Start with £50,000 and compete with three simulated companies. Choose your head
 
 ## Expanding your business
 
-Check **My Business** for location choices and progress. Each UK city can host one location. At £10m company value, open **Company strategy → International markets** to enter Ireland, Canada, Japan, France, the United States, China or Australia. You can expand overseas directly from your headquarters. Both unlocks are permanent, even if your valuation falls. You still need enough cash to pay each opening fee.
+Check **My Business** for location choices and progress. Each UK city can host one location. Once your company is worth £1m, open **Company strategy → International markets** to enter Ireland, Canada, Japan, France, the United States, China or Australia. You can expand overseas directly from your headquarters. Both unlocks are permanent, even if your valuation falls. You still need enough cash to pay each opening fee.
 
 Companies saved before 0.6.1 keep their locations, demand bonuses and open international markets. Choose cities for existing locations for free in **My Business**.
 

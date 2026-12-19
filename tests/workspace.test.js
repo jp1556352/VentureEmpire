@@ -129,8 +129,12 @@ test('controls change only the selected product or employee after confirmation',
     assert.equal(ui.game().employees.length, 0);
     ui.go('business');
     assert.match(ui.screen.innerHTML, /Amesbury/);
-    assert.match(ui.screen.innerHTML, /£5m company value/);
+    assert.match(ui.screen.innerHTML, /UK expansion unlocks at £500k company value/);
+    assert.match(ui.screen.innerHTML, /Overseas expansion unlocks at £1m company value/);
     assert.doesNotMatch(ui.screen.innerHTML, /data-action="expand"/);
+    ui.go('achievements');
+    assert.match(ui.screen.innerHTML, /£500k valuation to open UK branches/);
+    assert.match(ui.screen.innerHTML, /£1m valuation to enter overseas markets/);
 });
 
 test('setup requires a city from the UK list and saves the chosen HQ', () => {
@@ -149,7 +153,7 @@ test('setup requires a city from the UK list and saves the chosen HQ', () => {
 
 test('choose a new city, cancel or confirm it, then reload', () => {
     const localStorage = storage();
-    localStorage.setItem(realKey, JSON.stringify({ products:[], money:5000000, cities:['Amesbury'] }));
+    localStorage.setItem(realKey, JSON.stringify({ products:[], money:500000, cities:['Amesbury'] }));
     const ui = workspace({localStorage});
     ui.go('business');
     assert.doesNotMatch(ui.screen.innerHTML, /<option>Amesbury<\/option>/);
@@ -287,13 +291,14 @@ test('strategy controls render and investments, suppliers and contracts persist'
     ui.form('strategyBid',{cProduct:0,cOffer:0,cMarkup:1});
     assert.equal(ui.game().strategy.contracts[0].status,'Active');
     ui.go('strategy');
-    assert.match(ui.screen.innerHTML,/Locked until £10m/);
+    assert.match(ui.screen.innerHTML,/Locked until £1m/);
+    assert.match(ui.screen.innerHTML,/Reach £1m in company value/);
     assert.match(ui.screen.innerHTML,/data-action="strategy-country" data-id="0" disabled/);
 });
 
-test('international expansion controls work at £10m',()=>{
+test('international expansion controls work at £1m',()=>{
     const localStorage = storage();
-    localStorage.setItem(realKey, JSON.stringify({ products:[], money:10000000, cities:['Belfast'] }));
+    localStorage.setItem(realKey, JSON.stringify({ products:[], money:1000000, cities:['Belfast'] }));
     const ui=workspace({localStorage});
     ui.go('strategy');
     ui.click('strategy-country','0');ui.confirm();

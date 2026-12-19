@@ -10,12 +10,13 @@ function strategyPage() {
     const equity = api.investors.map((o,i) => card(o.name, `<p class="muted">${cash(o.amount)} for ${o.percent}% ownership.</p>
         ${btn('invest',i,'Accept investment',s.listed || s.ownership-o.percent<50)}`));
     const overseas = sim.overseasUnlocked(game);
+    const target = sim.formatTarget(sim.overseasTarget);
     const countryCards = api.countries.map((c,i) => {
         const { rate, cost } = api.marketQuote(game, c);
         const open = s.countries.includes(c.name);
         const local = new Intl.NumberFormat('en-GB', { style: 'currency', currency: c.currency });
         const product = game.products[0];
-        const label = open ? 'Market open' : !overseas ? 'Locked until £10m' : game.money < cost ? 'Insufficient cash' : 'Enter market';
+        const label = open ? 'Market open' : !overseas ? 'Locked until ' + target : game.money < cost ? 'Insufficient cash' : 'Enter market';
         return card(c.name, `<p class="muted">1 ${c.currency} = £${rate.toFixed(api.currencies[c.currency].digits)} · Week ${units(game.week)}</p>
             ${open ? '' : '<p>Entry ' + local.format(c.localCost) + ' · ' + cash(cost) + '</p>'}
             ${product ? '<p class="muted">' + esc(product.name) + ' · ' + local.format(product.price / rate) + ' at your list price</p>' : ''}
@@ -45,7 +46,7 @@ function strategyPage() {
         ${section('Private investment','Accept funding in exchange for a stake.',equity)}
         <div id="internationalMarkets">
             ${section('International markets','Simulated rates change each week and affect the entry fee in pounds.' +
-                (overseas ? '' : ' Reach £10m in company value to enter new markets. Current value ' + cash(sim.valueOfCompany(game)) + '.'),countryCards)}
+                (overseas ? '' : ' Reach ' + target + ' in company value to enter new markets. Current value ' + cash(sim.valueOfCompany(game)) + '.'),countryCards)}
         </div>
         ${section('Takeovers','Acquire a rival and its product range. Each acquisition adds 10% to reach.',rivalCards)}
         ${section('Suppliers','Choose a supplier for new orders. Failed deliveries are refunded.',supplierCards)}
