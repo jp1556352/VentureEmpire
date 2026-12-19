@@ -353,8 +353,10 @@ document.querySelector('.sidebar nav').addEventListener('click', function (event
     if (!business && next !== 'dashboard') { companySetup(); notice('Create your business before opening this section.', 'error'); return; }
     show(next);
 });
-document.getElementById('employeeRole')?.addEventListener('change', function (event) {
-    const salary = document.getElementById('employeeSalary');
-    if (salary) salary.value = salaryFor(event.target.value);
+MAIN.addEventListener('change', function (event) {
+    if (event.target && event.target.id === 'employeeRole') {
+        const salary = document.getElementById('employeeSalary');
+        if (salary) salary.value = salaryFor(event.target.value);
+    }
 });
 if (business) dashboard(); else landing();
