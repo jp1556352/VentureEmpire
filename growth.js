@@ -57,18 +57,25 @@ function orderBatch() {
 function cashWarning() {
     if (game.bankrupt) return `<div class="notice error"><strong>Bankrupt · Trading has stopped</strong>
         <p>The company ended three weeks in a row below £0. Review your finances or <a href="#business">start over in My Business</a>. Your records are still available.</p></div>`;
-    if (game.money >= 0 && !game.deficitWeeks) return '';
-    return `<div class="notice error">Weeks ending below zero · ${game.deficitWeeks}/3.
-        Finish this week with at least £0 to clear the warning. <a href="#finances">Review cash and loans</a></div>`;
+    if (sim.totalCash(game) < 0 || game.deficitWeeks) {
+        return `<div class="notice error">Weeks ending below £0 across all pots · ${game.deficitWeeks}/3.
+            Finish this week with at least £0 combined to clear the warning. <a href="#finances">Review cash and loans</a></div>`;
+    }
+    if (game.money < 0) return `<div class="notice error">This location is below £0.
+        <a href="#locations">Move money from the shared pot</a> to cover the shortfall.</div>`;
+    return '';
 }
 
 function bankPanel() {
+    const borrower = Object.keys(game.otherLocations).find(name => game.otherLocations[name].loan);
+    if (borrower) return `<section class="content-panel"><h2>Business loan</h2>
+        <p class="muted">One loan per company. <a href="#locations">Swap location</a> to ${esc(borrower)} to manage it.</p></section>`;
     const loan = game.loan;
     const due = sim.payment(loan);
     return `<section class="content-panel"><p class="eyebrow">BANKING</p>
         <h2>${loan ? 'Outstanding loan' : 'Business loans'}</h2>
         <p class="muted">One loan at a time. New loans charge ${(sim.loanRate(game)*100).toFixed(2)}% per week. Each week you repay part of the amount borrowed plus a fixed rate on the outstanding balance. New loans use the current economy rate.
-        Three consecutive weeks ending with negative cash cause bankruptcy.</p>
+            Three consecutive weeks with negative combined cash across all pots cause bankruptcy.</p>
         ${loan ? `<div class="detail-grid compact-grid">
                 ${detail('Outstanding',cash(loan.balance))}${detail('Weeks left', loan.weeksLeft)}
                 ${detail('Next payment', cash(due.total))}${detail('Interest included',cash(due.interest))}
@@ -121,6 +128,7 @@ function researchPanel(p) {
 
 function planWeek() {
     const week = game.week;
+    const locationCount = sim.locationNames(game).length;
     const event = sim.events[game.event];
     const committed = sim.round(sim.payroll(game) + sim.payment(game.loan).total);
     const active = game.products.some(p => p.active);
@@ -128,11 +136,13 @@ function planWeek() {
     dialog.innerHTML = `<form class="setup-panel">
         <p class="eyebrow">WEEK ${week} · TRADING PLAN</p>
         <h2 id="dialogTitle">How will you trade?</h2>
-        <p class="muted"><strong>${event.name}</strong> · ${event.description}</p>
-        <div class="detail-grid compact-grid">${detail('Cash', cash(game.money))}${detail('Wages &amp; loan due', cash(committed))}</div>
-        ${active ? '' : '<p class="negative preview">No products are active. There will be no sales. Wages, loans and campaigns will still run.</p>'}
-        ${game.deficitWeeks === 2 ? '<p class="negative preview">Another week below £0 will end this business.</p>' : ''}
-        <p class="muted preview">Choose a plan to finish week ${week}. Each choice lasts one week.</p>
+        <p class="muted"><strong>${esc(game.activeLocation)} · ${event.name}</strong> · ${event.description}</p>
+        <div class="detail-grid compact-grid">${detail('Local pot', cash(game.money))}${detail('Local wages &amp; loan due', cash(committed))}</div>
+        ${active ? '' : '<p class="negative preview">No products are active here. Local wages, loans and campaigns will still run.</p>'}
+        ${game.deficitWeeks === 2 ? '<p class="negative preview">Another week below £0 across all pots will end this business.</p>' : ''}
+        <p class="muted preview">${locationCount > 1 ?
+            `This plan applies to all ${locationCount} locations for one week. Each has its own event. Any plan fee comes out of the ${esc(game.activeLocation)} pot once.` :
+            `Choose a plan to finish week ${week}. Each choice lasts one week.`}</p>
         ${sim.decisions(game).map(plan => `
             <button class="option" type="submit" value="${plan.id}" ${plan.cost && plan.cost > game.money ? 'disabled' : ''}>
                 <strong>${plan.label}</strong><span>${plan.detail}</span></button>`).join('')}

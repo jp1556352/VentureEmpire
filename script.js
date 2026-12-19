@@ -14,7 +14,7 @@ const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = ['Electronics', 'Automotive', 'Clothing', 'Food & Drink', 'Software', 'Accessories', 'Services', 'Other'];
 const screens = {
-    dashboard, business: companyPage, products: productsPage, 'new-product': productForm,
+    dashboard, business: companyPage, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 
@@ -100,6 +100,7 @@ function show(route, notice = '') {
         if (active) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
     }
+    updateLocationsNav();
     message('notice', notice);
     if (unreadable) {
         main.innerHTML = `<section class="content-panel danger-panel"><h1>Save could not be read</h1>
@@ -110,7 +111,7 @@ function show(route, notice = '') {
     const alert = game && !game.bankrupt && game.event !== 'normal' ? marketAlert() : '';
     main.innerHTML = (game ? cashWarning() : '') + alert + screens[route]();
     if (game?.bankrupt) {
-        for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange), button:not([data-action="reset"],[data-action="metric"],[data-action="more"])')) {
+        for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange, #swapTarget), button:not([data-action="reset"],[data-action="metric"],[data-action="more"],[data-action="swap-location"])')) {
             control.disabled = true;
         }
     }
@@ -140,7 +141,9 @@ function header(label, title, allowAdvance = true) {
         <span class="week-pill">WEEK ${units(game.week)}</span>
         ${allowAdvance && !game.bankrupt ? '<button class="small-button" data-action="advance">Advance week ↗</button>' : ''}
     </div>` : '';
-    return `<header class="topbar"><div><p class="eyebrow">${label}</p>
+    const local = game && title !== 'Locations';
+    const context = local ? `<span class="location-pin" aria-hidden="true"></span>${esc(game.activeLocation)}` : label;
+    return `<header class="topbar"><div><p class="eyebrow${local ? ' active-location' : ''}">${context}</p>
         <h1 tabindex="-1">${title}</h1></div>${controls}</header>`;
 }
 
@@ -151,9 +154,9 @@ function stat(label, number, caption, colour = '') {
 
 function stats() {
     return `<section class="stats">
-        ${stat('AVAILABLE CAPITAL', cash(game.money), 'Cash available', game.money < 0 ? 'negative' : '')}
+        ${stat('LOCAL POT', cash(game.money), 'Available here', game.money < 0 ? 'negative' : '')}
         ${stat('COMPANY VALUE', cash(sim.valueOfCompany(game)), 'Estimated business value')}
-        ${stat('LIFETIME REVENUE', cash(game.finances.revenue), 'Income from sales')}
+        ${stat('LIFETIME REVENUE', cash(game.finances.revenue), 'Sales at this location')}
         ${stat('REPUTATION', game.reputation.toFixed(2) + ' / 100', 'Earned through sales')}
     </section>`;
 }
@@ -229,7 +232,7 @@ function dashboard() {
     const campaigns = game.campaigns.filter(c => c.weeksRemaining > 0).length;
     return header('BUSINESS MANAGEMENT', 'Dashboard') + `
         <section class="welcome company-welcome"><div>
-            <p class="eyebrow">${esc(game.industry)} · ${game.cities.length ? esc(game.cities[0]) + ' HQ · ' : ''}${units(game.expansions + 1)} UK ${game.expansions ? 'LOCATIONS' : 'LOCATION'}</p>
+            <p class="eyebrow">${esc(game.industry)} · ${locationType(game.activeLocation)}</p>
             <h2>${esc(game.name)}</h2><p>${esc(game.description)}</p>
             <div class="button-row"><button data-action="new-product">Develop a product ↗</button>
                 <button class="secondary-button" data-action="competition">View competition</button></div>
@@ -238,7 +241,7 @@ function dashboard() {
         </div></section>
         ${stats()}
         <div class="performance-grid">${Trends.panel(game)}${weeklyResults()}</div>
-        <section class="content-panel"><p class="eyebrow">BUSINESS OVERVIEW</p><h2>Your company</h2>
+        <section class="content-panel"><p class="eyebrow">LOCATION OVERVIEW</p><h2>${esc(game.activeLocation)}</h2>
             <div class="detail-grid compact-grid">
                 ${detail('Market rank', '#' + position + ' of ' + rankings.length)}
                 ${detail('Units sold', units(rankings[position - 1].unitsSold))}
@@ -270,42 +273,6 @@ function setup() {
         </form>`;
 }
 
-function expansionProgress(title, target) {
-    const current = sim.valueOfCompany(game);
-    return `<p class="muted">${title} unlocks at ${sim.formatTarget(target)} company value. ${cash(target - current)} to go.</p>
-        <progress aria-label="${title}" value="${current}" max="${target}"></progress>`;
-}
-
-function locationPanel() {
-    const remaining = sim.ukCities.filter(city => !game.cities.includes(city));
-    const naming = game.cities.length < game.expansions + 1;
-    const cost = sim.expansionCost(game);
-    const label = !game.cities.length ? 'Headquarters' : naming ? 'Existing branch' : 'New branch';
-    let controls = '';
-    if (!remaining.length) {
-        controls = '<p class="muted">You operate in every available UK city.</p>';
-    } else if (naming || sim.ukUnlocked(game)) {
-        controls = `${naming ? '<p class="muted">Choose a city for your existing location at no cost.</p>' : ''}
-            <label for="branchCity">${label}</label>
-            <select id="branchCity"><option value="">Choose a UK city</option>${options(remaining)}</select>
-            <button data-action="${naming ? 'name-location' : 'expand'}" ${!naming && cost > game.money ? 'disabled' : ''}>
-                ${naming ? 'Set location' : 'Open branch for ' + cash(cost)}</button>
-            ${!naming && cost > game.money ? '<p class="muted">You need another ' + cash(cost - game.money) + ' in cash.</p>' : ''}
-            <p id="errorMessage" role="alert"></p>`;
-    }
-    return `<section class="content-panel locations">
-        <p class="eyebrow">EXPANSION</p><h2>UK locations</h2>
-        <p class="muted">Each new branch adds 12% of base demand. Current bonus +${game.expansions * 12}%.</p>
-        ${game.cities.length > 1 ? '<div class="description-block"><span>Branches</span><p>' + esc(game.cities.slice(1).join(', ')) + '</p></div>' : ''}
-        ${controls}
-        ${sim.ukUnlocked(game) ? '' : expansionProgress('UK expansion', sim.ukTarget)}
-        <div class="description-block"><h2>International markets</h2>
-        ${game.strategy.countries.length ? '<p>Operating in ' + esc(game.strategy.countries.join(', ')) + '</p>' : ''}
-        ${sim.overseasUnlocked(game) ? '<button class="secondary-button" data-action="markets">View overseas markets ↗</button>'
-            : expansionProgress('Overseas expansion', sim.overseasTarget)}</div>
-    </section>`;
-}
-
 function companyPage() {
     if (!game) return setup();
     return header('COMPANY PROFILE', 'My Business') + stats() + `
@@ -314,18 +281,17 @@ function companyPage() {
             <div class="detail-grid">
                 ${detail('Industry', esc(game.industry))}${detail('Trading week', units(game.week))}
                 ${detail('Products', units(game.products.length))}${detail('Employees', units(game.employees.length))}
-                ${detail('Headquarters', esc(game.cities[0] || 'Choose below'))}
-                ${detail('UK locations', units(game.expansions + 1))}
+                ${detail('Headquarters', esc(game.cities[0] || 'Choose in Locations'))}
+                ${detail('Locations', units(game.expansions + 1 + game.strategy.countries.length))}
                 ${detail('Units sold', units(game.products.reduce((n, p) => n + p.unitsSold, 0)))}
             </div>
             <div class="description-block"><span>Industry advantage</span><p>${sim.sector(game).perk}</p></div>
             <div class="description-block"><span>What your company does</span><p>${esc(game.description)}</p></div>
-            <details><summary>How is the company valued?</summary><p class="muted">We add cash, stock at cost, prepaid orders, acquisition values, half of product development spending,
-                £6,000 per extra location, half of any positive lifetime profit and £200 per reputation point. Outstanding loans are subtracted. The minimum value is £0.</p></details>
+            <details><summary>How is the company valued?</summary><p class="muted">We add the shared pot and every local pot, stock at cost, prepaid orders, acquisition values, half of product development spending,
+                £6,000 per extra UK location, half of any positive lifetime profit and £200 per reputation point. Outstanding loans are subtracted. The minimum value is £0.</p></details>
         </section>
-        ${locationPanel()}
         <section class="content-panel danger-panel"><h2>Business controls</h2>
-            <p class="muted">${PRACTICE ? 'Resetting only clears this practice run.' : 'Resetting permanently deletes this company from this browser.'}</p>
+            <p class="muted">${PRACTICE ? 'Resetting only clears this practice run.' : 'Resetting permanently deletes the company and all its locations from this browser.'}</p>
             <button class="danger-button" data-action="reset">Reset and start a new business</button>
         </section>`;
 }
@@ -497,11 +463,11 @@ function roleGuide() {
 function financesPage() {
     const f = game.finances;
     const profit = sim.round(f.revenue - f.expenses);
-    const filename = game.name.replace(/[^a-z0-9_-]/gi, '-').toLowerCase() + '-transactions.csv';
+    const filename = (game.name + '-' + game.activeLocation).replace(/[^a-z0-9_-]/gi, '-').toLowerCase() + '-transactions.csv';
     csvURL = URL.createObjectURL(new Blob([sim.exportCSV(game)], { type: 'text/csv;charset=utf-8' }));
     return header('CASH FLOW &amp; PERFORMANCE', 'Finances') + `
         <section class="stats">
-            ${stat('CASH BALANCE', cash(game.money), 'Available funds')}
+            ${stat('LOCAL POT', cash(game.money), 'Available here')}
             ${stat('TOTAL REVENUE', cash(f.revenue), 'Money earned from sales')}
             ${stat('TOTAL EXPENSES', cash(f.expenses), 'All one-off and weekly costs')}
             ${stat('NET PROFIT', cash(profit), 'Revenue minus expenses', tone(profit))}
@@ -511,7 +477,7 @@ function financesPage() {
         <section class="content-panel finance-panel">
             <div class="section-heading page-intro"><h2>Transaction history</h2>
                 <a class="secondary-button export-link" href="${esc(csvURL)}" download="${esc(filename)}">Export transactions (CSV)</a></div>
-            <p class="muted">Starting capital and loan payments of principal are excluded from profit. Interest counts as a cost.
+            <p class="muted">This ledger covers ${esc(game.activeLocation)} only. Transfers, starting capital and loan principal are excluded from profit. Interest counts as a cost.
                 Stored units count as an expense when sold, so your cash flow may differ from your profit.
                 ${f.trimmed ? 'The ledger and CSV contain the latest ' + units(f.transactions.length) + ' saved entries. Totals cover all weeks.' : ''}</p>
             <div class="transaction-list" id="ledger">${f.transactions.slice(0, 50).map(transactionRow).join('') || empty('No transactions yet', 'Your activity will appear here.')}</div>
@@ -551,6 +517,7 @@ function competitionPage() {
 function submit(event) {
     event.preventDefault();
     const form = event.target.id;
+    if (form === 'transfer') return moveMoney();
     if (form === 'strategyOrder') return strategyOrder();
     if (form === 'strategyBid') return strategyBid();
     if (form === 'batch') return orderBatch(event.target);
@@ -621,6 +588,10 @@ function ask(title, copy, label, onConfirm, price = null) {
 function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
+    if (['swap-location', 'name-location', 'expand', 'enter-country'].includes(el.dataset.action)) {
+        if (game && location.hash === '#locations') locationAction(el);
+        return;
+    }
     if (el.dataset.action.startsWith('strategy-')) return strategyAction(el);
     if (el.dataset.action === 'metric') return Trends.choose(game, el);
     const p = game?.products.find(item => item.id === el.dataset.id);
@@ -663,26 +634,6 @@ function action(event) {
         case 'cancel-product': navigate('products'); break;
         case 'competition': navigate('competition'); break;
         case 'advance': planWeek(); break;
-        case 'markets':
-            navigate('strategy');
-            byId('internationalMarkets').scrollIntoView({ block: 'start' });
-            break;
-        case 'name-location':
-        case 'expand': {
-            const city = value('branchCity');
-            if (!sim.ukCities.includes(city) || game.cities.includes(city)) return formError('Choose an available UK city.');
-            const naming = el.dataset.action === 'name-location';
-            const cost = sim.expansionCost(game);
-            ask(naming ? 'Set ' + city + ' as your ' + (game.cities.length ? 'branch' : 'headquarters') + '?' : 'Open a branch in ' + city + '?',
-                naming ? 'This location is permanent. There is no charge.' :
-                    'This costs ' + cash(cost) + ' and will leave you with ' + cash(game.money - cost) + '.',
-                naming ? 'Set location' : 'Open branch', () => {
-                    if (naming && sim.nameLocation(game, city)) finish('business', 'Location set to ' + city + '.');
-                    else if (!naming && sim.expand(game, city)) finish('business', city + ' branch opened. Your demand bonus is now +' + game.expansions * 12 + '%.');
-                    else formError('This location is unavailable. Check your cash and company value.');
-                });
-            break;
-        }
         case 'toggle-product':
             p.active = !p.active;
             finish('products', p.name + (p.active ? ' is back on sale.' : ' has been paused.'));
@@ -716,7 +667,7 @@ function action(event) {
         }
         case 'reset':
             ask('Reset this ' + (PRACTICE ? 'practice run' : 'business') + '?',
-                'All progress in this ' + (PRACTICE ? 'practice run' : 'saved company') + ' will be permanently deleted.',
+                'All locations and progress in this ' + (PRACTICE ? 'practice run' : 'saved company') + ' will be permanently deleted.',
                 'Reset game', () => {
                     if (!save(true)) return;
                     game = null;
@@ -741,6 +692,7 @@ main.addEventListener('input', e => {
     if (e.target.id === 'campaignBudget') boostGuide();
 });
 main.addEventListener('change', e => {
+    if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
     if (e.target.id === 'batchItem') batchGuide();
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));

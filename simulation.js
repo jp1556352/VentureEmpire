@@ -58,7 +58,7 @@ const Simulation = (() => {
         });
     }
 
-    function migrate(data) {
+    function restoreState(data) {
         if (!data || !Array.isArray(data.products)) return null;
         const industry = text(data.industry, 'Other Services');
         const products = list(data.products).map((p, i) => {
@@ -144,6 +144,71 @@ const Simulation = (() => {
         };
     }
 
+    // Only the active site's operations live on the main game object. The
+    // company, calendar, ownership and shared pot never move during a swap.
+    function locationState(site) {
+        const { money, products, warehouses, employees, campaigns, competitors,
+            reputation, event, loan, finances, history, lastWeek } = site;
+        const { supplier, orders, contracts, interviews, department, acquisitions, acquisitionValues } = site.strategy;
+        return { money, products, warehouses, employees, campaigns, competitors,
+            reputation, event, loan, finances, history, lastWeek,
+            strategy: { supplier, orders, contracts, interviews, department, acquisitions, acquisitionValues } };
+    }
+
+    const headquarters = game => game.cities[0] || 'Headquarters';
+    const locationNames = game => [headquarters(game), ...game.cities.slice(1), ...game.strategy.countries];
+    const sites = game => [game, ...Object.values(game.otherLocations)];
+    const total = (game, read) => round(sites(game).reduce((n, site) => n + read(site), 0));
+    const totalCash = game => round(game.sharedMoney + total(game, site => site.money));
+
+    function restoreBranch(game, saved, event) {
+        // A branch has no owner capital or inherited stock, even on pre-0.7 saves.
+        return locationState(restoreState({
+            ...saved, industry: game.industry, week: game.week,
+            money: saved?.money ?? 0, products: saved?.products ?? [],
+            finances: saved?.finances ?? {}, event: saved?.event ?? event
+        }));
+    }
+
+    function migrate(data) {
+        const game = restoreState(data);
+        if (!game) return null;
+        const names = locationNames(game);
+        game.activeLocation = names.includes(data.activeLocation) ? data.activeLocation : names[0];
+        game.sharedMoney = round(Math.max(0, number(data.sharedMoney)));
+        game.otherLocations = {};
+        for (const name of names) {
+            if (name === game.activeLocation) continue;
+            const saved = data.otherLocations?.[name];
+            // Old locations get a stable opening event. Never reroll a saved week.
+            const event = saved?.event ?? openingEvent(game, () => 0.5);
+            game.otherLocations[name] = restoreBranch(game, saved, event);
+        }
+        return game;
+    }
+
+    function swapLocation(game, name) {
+        if (!locationNames(game).includes(name) || !Object.hasOwn(game.otherLocations, name)) return false;
+        const next = game.otherLocations[name];
+        game.otherLocations[game.activeLocation] = locationState(game);
+        delete game.otherLocations[name];
+        Object.assign(game, next, {
+            activeLocation: name,
+            strategy: { ...game.strategy, ...next.strategy }
+        });
+        return true;
+    }
+
+    function transfer(game, direction, amount) {
+        if (game.bankrupt || !locationsUnlocked(game) || !['deposit', 'withdraw'].includes(direction)) return false;
+        const deposit = direction === 'deposit';
+        if (!validAmount(amount, 0.01, deposit ? game.money : game.sharedMoney)) return false;
+        const delta = deposit ? amount : -amount;
+        game.sharedMoney = round(game.sharedMoney + delta);
+        transaction(game, deposit ? 'Transfer to shared pot' : 'Transfer from shared pot', -delta, true);
+        return true;
+    }
+
     function transaction(game, description, amount, cashOnly = false) {
         const f = game.finances;
         amount = round(amount);
@@ -199,10 +264,58 @@ const Simulation = (() => {
         surplus: { name: 'Supplier sale', description: 'Production costs fall 20%. A good week to fill the warehouse.', cost: 0.8 },
         festival: { name: 'Local festival', description: 'Customer demand rises by 20%.', demand: 1.2 }
     };
+    const singleEvents = Object.keys(events).filter(key => key !== 'normal');
+    // Enough local events to give every UK city and overseas market a
+    // different outcome even when the entire network is open.
+    const localEvents = [
+        ['showcase', 'Local showcase', 'demand', 16],
+        ['detour', 'Road diversions', 'demand', -12],
+        ['referrals', 'Customer referrals', 'demand', 18],
+        ['weather', 'Stormy weather', 'demand', -9],
+        ['visitors', 'Tourist season', 'demand', 14],
+        ['rival', 'Rival promotion', 'demand', -14],
+        ['press', 'Local press coverage', 'demand', 22],
+        ['quiet', 'Quiet shopping week', 'demand', -6],
+        ['exhibition', 'Trade exhibition', 'demand', 12],
+        ['closures', 'Transport disruption', 'demand', -10],
+        ['repeat', 'Returning customers', 'demand', 10],
+        ['renovation', 'Street repairs', 'demand', -8],
+        ['materials', 'Materials discount', 'cost', -12],
+        ['fuel', 'Fuel surcharge', 'cost', 8],
+        ['energy', 'Lower energy rates', 'cost', -7],
+        ['freight', 'Freight delays', 'cost', 11],
+        ['packaging', 'Packaging discount', 'cost', -6],
+        ['maintenance', 'Equipment maintenance', 'cost', 14],
+        ['routes', 'Faster freight routes', 'cost', -9],
+        ['parts', 'Parts shortage', 'cost', 16],
+        ['capacity', 'Spare factory capacity', 'cost', -14],
+        ['overtime', 'Overtime costs', 'cost', 7],
+        ['wholesale', 'Wholesale discount', 'cost', -10],
+        ['shipping', 'Higher delivery charges', 'cost', 10]
+    ];
+    for (const [key, name, effect, percent] of localEvents) {
+        const subject = effect === 'cost' ? 'Production costs' : 'Customer demand';
+        const verb = percent > 0 ? 'up' : 'down';
+        events[key] = { name, description: `${subject} ${verb} ${Math.abs(percent)}% this week.`, [effect]: (100 + percent) / 100 };
+    }
     function nextEvent(game, random) {
         if (game.event !== 'normal' || random() >= 0.4) return 'normal';
-        const options = Object.keys(events).slice(1);
-        return options[Math.floor(random() * options.length)] || 'normal';
+        return singleEvents[Math.floor(random() * singleEvents.length)] || 'normal';
+    }
+    // Deal events without replacement for each trading week.
+    function drawEvent(pool, random, previous) {
+        if (!pool.length) pool.push(...Object.keys(events));
+        const choices = pool.length > 1 ? pool.filter(key => key !== previous) : pool;
+        const event = choices[Math.floor(random() * choices.length)] || choices[0];
+        pool.splice(pool.indexOf(event), 1);
+        return event;
+    }
+    function openingEvent(game, random) {
+        const used = new Set(sites(game).map(site => site.event));
+        return drawEvent(Object.keys(events).filter(key => !used.has(key)), random, game.event);
+    }
+    function addBranch(game, name) {
+        game.otherLocations[name] = restoreBranch(game, null, openingEvent(game, Math.random));
     }
 
     function productionFactor(game, p) {
@@ -254,7 +367,7 @@ const Simulation = (() => {
     }
     function borrow(game, offerIndex) {
         const offer = loanOffers[offerIndex];
-        if (game.bankrupt || !Number.isInteger(offerIndex) || game.loan || !offer) return false;
+        if (game.bankrupt || !Number.isInteger(offerIndex) || sites(game).some(site => site.loan) || !offer) return false;
         game.loan = { balance: offer.amount, weeksLeft: offer.weeks, rate: loanRate(game) };
         transaction(game, 'Loan received', offer.amount, true);
         return true;
@@ -278,15 +391,15 @@ const Simulation = (() => {
                 week.news.push('Loan repaid in full.');
             }
         }
-        game.deficitWeeks = game.money < 0 ? game.deficitWeeks + 1 : 0;
-        game.bankrupt = game.deficitWeeks >= 3;
     }
 
     function valueOfCompany(game) {
-        const assets = game.products.reduce((sum, p) => sum + p.developmentCost * 0.5, 0);
-        const profit = game.finances.revenue - game.finances.expenses;
-        return round(Math.max(0, game.money - (game.loan?.balance || 0) + inventory(game) + Object.values(game.strategy.acquisitionValues).reduce((a,b) => a+b, 0) + game.strategy.orders.reduce((a,o) => a+o.cost, 0) + assets + game.expansions * 6000 +
-            Math.max(0, profit) * 0.5 + game.reputation * 200));
+        const assets = total(game, site => inventory(site) - (site.loan?.balance || 0) +
+            Object.values(site.strategy.acquisitionValues).reduce((a,b) => a+b, 0) +
+            site.strategy.orders.reduce((a,o) => a+o.cost, 0) +
+            site.products.reduce((n, p) => n + p.developmentCost * 0.5, 0) + site.reputation * 200);
+        const profit = total(game, site => site.finances.revenue - site.finances.expenses);
+        return round(Math.max(0, totalCash(game) + assets + game.expansions * 6000 + Math.max(0, profit) * 0.5));
     }
 
     function launch(game, product) {
@@ -363,10 +476,15 @@ const Simulation = (() => {
 
     const ukUnlocked = game => Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
     const overseasUnlocked = game => Boolean(game.awards.overseas) || valueOfCompany(game) >= overseasTarget;
+    const locationsUnlocked = game => ukUnlocked(game) || overseasUnlocked(game) ||
+        game.expansions > 0 || game.strategy.countries.length > 0;
     const availableCity = (game, city) => ukCities.includes(city) && !game.cities.includes(city);
 
     function nameLocation(game, city) {
-        if (game.bankrupt || game.cities.length >= game.expansions + 1 || !availableCity(game, city)) return false;
+        if (game.bankrupt || game.activeLocation !== headquarters(game) ||
+            game.cities.length >= game.expansions + 1 || !availableCity(game, city)) return false;
+        if (game.cities.length) addBranch(game, city);
+        else game.activeLocation = city;
         game.cities.push(city);
         return true;
     }
@@ -378,6 +496,7 @@ const Simulation = (() => {
         if (game.money < cost) return false;
         award(game); // Record the qualifying valuation before deducting the entry fee.
         transaction(game, 'Business expansion: ' + city, -cost);
+        addBranch(game, city);
         game.cities.push(city);
         game.expansions++;
         return true;
@@ -475,14 +594,14 @@ const Simulation = (() => {
     }
 
     const milestones = [
-        { id: 'first', title: 'First customer', goal: 'Sell your first unit', target: 1, read: g => g.products.reduce((n,p) => n+p.unitsSold,0) },
-        { id: 'stock', title: 'Stocked up', goal: 'Store 50 units', target: 50, read: stocked },
-        { id: 'team', title: 'Team builder', goal: 'Employ three people', target: 3, read: g => g.employees.length },
-        { id: 'group', title: 'Branching out', goal: 'Operate two locations', target: 2, read: g => g.expansions+1 },
-        { id: 'profit', title: 'In the black', goal: 'Reach £1,000 in lifetime profit', target: 1000, read: g => g.finances.revenue-g.finances.expenses },
-        { id: 'trust', title: 'Household name', goal: 'Reach 75 reputation', target: 75, read: g => g.reputation },
-        { id: 'leader', title: 'Market leader', goal: 'Rank first in your industry', target: 1, read: g => rankings(g)[0].player ? 1 : 0 },
-        { id: 'million', title: 'Seven figures', goal: 'Reach £1m in sales', target: 1000000, read: g => g.finances.revenue },
+        { id: 'first', title: 'First customer', goal: 'Sell your first unit', target: 1, read: g => total(g, s => s.products.reduce((n,p) => n+p.unitsSold,0)) },
+        { id: 'stock', title: 'Stocked up', goal: 'Store 50 units', target: 50, read: g => total(g, stocked) },
+        { id: 'team', title: 'Team builder', goal: 'Employ three people', target: 3, read: g => total(g, s => s.employees.length) },
+        { id: 'group', title: 'Branching out', goal: 'Operate two locations', target: 2, read: g => g.expansions + 1 + g.strategy.countries.length },
+        { id: 'profit', title: 'In the black', goal: 'Reach £1,000 in lifetime profit', target: 1000, read: g => total(g, s => s.finances.revenue - s.finances.expenses) },
+        { id: 'trust', title: 'Household name', goal: 'Reach 75 reputation at one location', target: 75, read: g => Math.max(...sites(g).map(s => s.reputation)) },
+        { id: 'leader', title: 'Market leader', goal: 'Rank first in your industry', target: 1, read: g => sites(g).some(s => rankings(s)[0].player) ? 1 : 0 },
+        { id: 'million', title: 'Seven figures', goal: 'Reach £1m in sales', target: 1000000, read: g => total(g, s => s.finances.revenue) },
         { id: 'uk', title: 'UK expansion', goal: `Reach a ${formatTarget(ukTarget)} valuation to open UK branches`, target: ukTarget, read: valueOfCompany },
         { id: 'overseas', title: 'International expansion', goal: `Reach a ${formatTarget(overseasTarget)} valuation to enter overseas markets`, target: overseasTarget, read: valueOfCompany },
         { id: 'billion', title: 'Unicorn', goal: 'Reach a £1bn valuation', target: 1000000000, read: valueOfCompany }
@@ -502,7 +621,8 @@ const Simulation = (() => {
         const options = [
             { id: 'standard', label: 'Keep the plan', detail: 'Use your listed prices and usual production costs.' }
         ];
-        if (game.products.some(p => p.active)) {
+        const staffed = sites(game).some(site => site.employees.length);
+        if (sites(game).some(site => site.products.some(p => p.active))) {
             const price = { id: 'sale', label: 'Run a flash sale', detail: 'Cut prices 10% for this week and attract 20% more demand.', price: 0.9, demand: 1.2 };
             const quality = { id: 'quality', label: 'Focus on quality', detail: 'Reach 10% fewer customers. Earn 50% more reputation per sale, capped at two.', demand: 0.9, reputation: 1.5 };
             const outreach = { id: 'outreach', label: 'Host a launch event', detail: 'Spend £250 to lift demand 40% this week.', cost: 250, demand: 1.4 };
@@ -510,8 +630,8 @@ const Simulation = (() => {
             const rotation = game.event === 'slowdown' ? [price, quality] :
                 [[price, outreach], [quality, premium], [outreach, quality], [premium, price]][(game.week - 1) % 4];
             options.push(...rotation);
-            if (game.employees.length) options.push({ id: 'rest', label: 'Shorten shifts', detail: 'Improve morale by 12. Demand falls 15% and wages stay the same.', morale: 12, demand: 0.85 });
-        } else if (game.employees.length) {
+            if (staffed) options.push({ id: 'rest', label: 'Shorten shifts', detail: 'Improve morale by 12. Demand falls 15% and wages stay the same.', morale: 12, demand: 0.85 });
+        } else if (staffed) {
             options.push({ id: 'morale', label: 'Run a team workshop', detail: 'Pay £100 to add 12 morale while sales are on hold.', cost: 100, morale: 12 });
         }
         return options;
@@ -521,9 +641,36 @@ const Simulation = (() => {
         if (game.bankrupt) return null;
         const plan = decisions(game).find(o => o.id === choice);
         if (!plan || (plan.cost && game.money < plan.cost)) return null;
+        // A single company decision, paid once from the location where it was made.
+        if (plan.cost) transaction(game, plan.label, -plan.cost);
+        const names = locationNames(game);
+        const pool = [];
+        for (const name of names) {
+            const saved = game.otherLocations[name];
+            // All locations trade against the same week and economy. Keep the
+            // selected workspace fixed, even when closing other locations.
+            const site = name === game.activeLocation ? game : {
+                ...saved, week: game.week, industry: game.industry, expansions: game.expansions,
+                strategy: { ...game.strategy, ...saved.strategy }
+            };
+            tradeWeek(site, random, plan);
+            if (names.length > 1) site.event = drawEvent(pool, random, site.event);
+            if (site !== game) game.otherLocations[name] = locationState(site);
+        }
+        game.deficitWeeks = totalCash(game) < 0 ? game.deficitWeeks + 1 : 0;
+        game.bankrupt = game.deficitWeeks >= 3;
+        closeEconomy(game, game.lastWeek, random);
+        closeInvestors(game);
+        for (const title of award(game)) game.lastWeek.news.push('Achievement unlocked · ' + title);
+        if (names.length === 1) game.event = nextEvent(game, random);
+        game.strategy.exchangeRates = rollExchangeRates(random);
+        game.week++;
+        return game.lastWeek;
+    }
+
+    function tradeWeek(game, random, plan) {
         const week = { week: game.week, news: [], missed: 0, sold: 0, revenue: 0, production: 0, wages: payroll(game) };
         closeContracts(game, week);
-        if (plan.cost) transaction(game, plan.label, -plan.cost);
         if (plan.id !== 'standard') week.news.push('Weekly decision · ' + plan.label);
         const event = events[game.event];
         if (game.event !== 'normal') week.news.push(event.name + ' · ' + event.description);
@@ -583,15 +730,8 @@ const Simulation = (() => {
         tradeRivals(game, week.sold, random);
         rivalStrategy(game);
         closeSupply(game, week, random);
-        closeEconomy(game, week, random);
-        closeInvestors(game);
         recordHistory(game, week);
         game.lastWeek = week;
-        for (const title of award(game)) week.news.push('Achievement unlocked · ' + title);
-        game.event = nextEvent(game, random);
-        game.strategy.exchangeRates = rollExchangeRates(random);
-        game.week++;
-        return week;
     }
 
     function exportCSV(game) {
@@ -707,6 +847,7 @@ const Simulation = (() => {
         if (!validAmount(cost, 0.01, game.money)) return false;
         award(game);
         transaction(game, 'International expansion: ' + c.name, -cost);
+        addBranch(game, c.name);
         game.strategy.countries.push(c.name);
         // Keep the same market order as saved games after restoring.
         game.strategy.countries = countries.filter(item => game.strategy.countries.includes(item.name)).map(item => item.name);
@@ -888,6 +1029,7 @@ const Simulation = (() => {
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
+        headquarters, locationNames, locationsUnlocked, swapLocation, transfer, totalCash,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, exportCSV
     };

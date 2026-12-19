@@ -87,7 +87,8 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
     const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 10);
+    assert.equal(pages.length, 11);
+    assert.ok(pages.includes('locations'));
     for (const page of pages) {
         ui.go(page);
         assert.match(ui.screen.innerHTML, /<h1 /);
@@ -129,9 +130,14 @@ test('controls change only the selected product or employee after confirmation',
     assert.equal(ui.game().employees.length, 0);
     ui.go('business');
     assert.match(ui.screen.innerHTML, /Amesbury/);
-    assert.match(ui.screen.innerHTML, /UK expansion unlocks at £500k company value/);
-    assert.match(ui.screen.innerHTML, /Overseas expansion unlocks at £1m company value/);
-    assert.doesNotMatch(ui.screen.innerHTML, /data-action="expand"/);
+    assert.doesNotMatch(ui.screen.innerHTML, /branchCity|swap-location|enter-country/);
+    assert.equal(ui.get('locationLock').hidden, false);
+    ui.go('locations');
+    assert.match(ui.screen.innerHTML, /UK branches.*?Locked/s);
+    assert.match(ui.screen.innerHTML, /Overseas.*?Locked/s);
+    assert.match(ui.screen.innerHTML, /£500k/);
+    assert.match(ui.screen.innerHTML, /£1m/);
+    assert.doesNotMatch(ui.screen.innerHTML, /branchCity|transferAmount|data-action="(expand|swap-location|enter-country)"/);
     ui.go('achievements');
     assert.match(ui.screen.innerHTML, /£500k valuation to open UK branches/);
     assert.match(ui.screen.innerHTML, /£1m valuation to enter overseas markets/);
@@ -155,7 +161,10 @@ test('choose a new city, cancel or confirm it, then reload', () => {
     const localStorage = storage();
     localStorage.setItem(realKey, JSON.stringify({ products:[], money:500000, cities:['Amesbury'] }));
     const ui = workspace({localStorage});
-    ui.go('business');
+    ui.go('locations');
+    assert.equal(ui.get('locationLock').hidden, true);
+    assert.match(ui.screen.innerHTML, /Overseas.*?Locked/s);
+    assert.doesNotMatch(ui.screen.innerHTML, /newCountry|swap-location/);
     assert.doesNotMatch(ui.screen.innerHTML, /<option>Amesbury<\/option>/);
     ui.get('branchCity').value = 'Manchester';
     ui.click('expand');
@@ -164,6 +173,8 @@ test('choose a new city, cancel or confirm it, then reload', () => {
     ui.click('expand');
     ui.confirm();
     assert.equal(ui.game().expansions, 1);
+    assert.equal(ui.game().activeLocation, 'Amesbury');
+    assert.match(ui.screen.innerHTML, /Swap location/);
     assert.deepEqual(workspace({localStorage}).game().cities, ['Amesbury','Manchester']);
     assert.match(ui.screen.innerHTML, /data-action="expand"/);
     assert.doesNotMatch(ui.screen.innerHTML, /<option>Manchester<\/option>/);
@@ -282,7 +293,7 @@ test('strategy controls render and investments, suppliers and contracts persist'
     const ui=workspace();
     createCompany(ui);launch(ui);
     ui.go('strategy');
-    assert.match(ui.screen.innerHTML,/International markets/);
+    assert.doesNotMatch(ui.screen.innerHTML,/International markets|strategy-country|enter-country/);
     ui.click('strategy-invest','0');ui.confirm();
     assert.equal(ui.game().strategy.ownership,90);
     ui.click('strategy-supplier','1');ui.confirm();
@@ -291,19 +302,25 @@ test('strategy controls render and investments, suppliers and contracts persist'
     ui.form('strategyBid',{cProduct:0,cOffer:0,cMarkup:1});
     assert.equal(ui.game().strategy.contracts[0].status,'Active');
     ui.go('strategy');
-    assert.match(ui.screen.innerHTML,/Locked until £1m/);
-    assert.match(ui.screen.innerHTML,/Reach £1m in company value/);
-    assert.match(ui.screen.innerHTML,/data-action="strategy-country" data-id="0" disabled/);
+    assert.doesNotMatch(ui.screen.innerHTML,/branchCity|newCountry|swap-location/);
+    ui.go('locations');
+    assert.match(ui.screen.innerHTML, /Overseas.*?Locked.*?£1m/s);
+    assert.doesNotMatch(ui.screen.innerHTML, /enter-country/);
 });
 
 test('international expansion controls work at £1m',()=>{
     const localStorage = storage();
     localStorage.setItem(realKey, JSON.stringify({ products:[], money:1000000, cities:['Belfast'] }));
     const ui=workspace({localStorage});
-    ui.go('strategy');
-    ui.click('strategy-country','0');ui.confirm();
-    assert.match(ui.screen.innerHTML,/Market open/);
-    assert.doesNotMatch(ui.screen.innerHTML,/Locked until/);
+    ui.go('locations');
+    ui.click('enter-country','0');ui.confirm();
+    assert.equal(ui.game().activeLocation,'Belfast');
+    assert.equal(ui.get('swapTarget').value,'Ireland');
+    assert.doesNotMatch(ui.screen.innerHTML,/class="lock-label"|<option value="0">Ireland/);
+    ui.click('swap-location');
+    assert.equal(ui.game().activeLocation,'Ireland');
+    assert.equal(ui.game().money,0);
+    assert.equal(workspace({localStorage}).game().activeLocation,'Ireland');
     assert.deepEqual(ui.game().strategy.countries,['Ireland']);
 });
 
@@ -311,7 +328,7 @@ test('older companies can label existing locations before unlocking new ones', (
     const localStorage = storage();
     localStorage.setItem(realKey, JSON.stringify({ products:[], money:67000, expansions:1 }));
     const ui = workspace({localStorage});
-    ui.go('business');
+    ui.go('locations');
     for (const city of ['Glasgow', 'Amesbury']) {
         ui.get('branchCity').value = city;
         ui.click('name-location');
@@ -323,19 +340,75 @@ test('older companies can label existing locations before unlocking new ones', (
     assert.deepEqual(saved.cities, ['Glasgow','Amesbury']);
 });
 
-test('international cards and confirmation show the actual GBP quote and local product price', () => {
+test('international preview and confirmation show the actual GBP quote and local product price', () => {
     const localStorage = storage();
     localStorage.setItem(realKey, JSON.stringify({products:[{name:'One',price:73}], money:10000000,
         cities:['London'], strategy:{exchangeRates:{EUR:0.73,JPY:0.0045}}}));
     const ui=workspace({localStorage});
-    ui.go('strategy');
-    assert.equal(ui.screen.innerHTML.match(/1 EUR = £0.73/g).length, 2);
-    assert.match(ui.screen.innerHTML,/1 JPY = £0.0045/);
-    assert.match(ui.screen.innerHTML,/One · €100.00/);
+    ui.go('locations');
+    assert.match(ui.screen.innerHTML,/1 EUR = £0.73/);
+    const selectMarket = value => ui.screen.events.change({target: {id:'newCountry', value}});
+    selectMarket('2');
+    assert.match(ui.get('marketPreview').innerHTML,/1 JPY = £0.0045/);
+    selectMarket('3');
+    assert.match(ui.get('marketPreview').innerHTML,/1 EUR = £0.73/);
+    selectMarket('0');
+    assert.match(ui.get('marketPreview').innerHTML,/One at €100.00/);
     assert.match(ui.screen.innerHTML,/£15,242.40/);
-    ui.click('strategy-country','0');
+    ui.click('enter-country','0');
     assert.match(ui.get('dialog').innerHTML,/£15,242.40/);
     ui.confirm();
     assert.equal(ui.game().money,9984757.60);
     assert.equal(workspace({localStorage}).game().strategy.exchangeRates.EUR,0.73);
+});
+
+test('only Swap location changes the workspace, including reports, strategy, funds and reloaded saves', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({products:[], money:510000, cities:['Amesbury']}));
+    const ui = workspace({localStorage});
+    ui.go('new-product');
+    launch(ui);
+    ui.go('employees');
+    ui.form('hire',{employeeName:'HQ hire',employeeRole:'Sales',employeeSalary:450});
+    ui.go('locations');
+    ui.get('branchCity').value = 'Leeds';
+    ui.click('expand'); ui.confirm();
+    ui.form('transfer',{transferAmount:10000, transferDirection:'deposit'});
+    assert.equal(ui.game().sharedMoney,10000);
+    ui.get('swapTarget').value = 'Leeds';
+    ui.screen.events.change({target:ui.get('swapTarget')});
+    assert.equal(ui.game().activeLocation,'Amesbury');
+    ui.click('swap-location');
+    assert.equal(ui.game().activeLocation,'Leeds');
+    assert.equal(ui.game().money,0);
+    ui.form('transfer',{transferAmount:10001, transferDirection:'withdraw'});
+    assert.match(ui.get('transferError').textContent,/10,000.00/);
+    ui.form('transfer',{transferAmount:7500.50, transferDirection:'withdraw'});
+    assert.equal(ui.game().money,7500.50);
+    assert.equal(ui.game().sharedMoney,2499.50);
+    for (const route of ['dashboard','products','warehouse','employees','strategy','finances','business']) {
+        ui.go(route);
+        assert.match(ui.screen.innerHTML,/Leeds/);
+        assert.doesNotMatch(ui.screen.innerHTML,/A1|HQ hire|data-action="swap-location"/);
+    }
+    ui.go('new-product');
+    ui.form('launch',{productName:'Local item',productCategory:'Other',productDescription:'Local',
+        developmentCost:500,unitCost:10,sellingPrice:30});
+    ui.click('advance');
+    assert.match(ui.get('dialog').innerHTML,/applies to all 2 locations/);
+    ui.get('cancel').onclick();
+    ui.advance('sale');
+    const restored = workspace({localStorage});
+    assert.equal(restored.game().activeLocation,'Leeds');
+    assert.equal(restored.game().products[0].name,'Local item');
+    restored.go('locations');
+    restored.get('swapTarget').value='Amesbury';
+    restored.click('swap-location');
+    restored.go('products');
+    assert.doesNotMatch(restored.screen.innerHTML,/Local item/);
+    assert.match(restored.screen.innerHTML,/A1/);
+    assert.equal(restored.game().employees[0].name,'HQ hire');
+    assert.equal(restored.game().week,2);
+    assert.ok(restored.game().lastWeek.news.some(n=>n.includes('flash sale')));
+    assert.notEqual(restored.game().event,ui.game().event);
 });
