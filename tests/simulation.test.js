@@ -1,0 +1,218 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const sim = require('../simulation.js');
+const fixed = () => 0.5;
+
+function start() {
+    return sim.migrate({ name: 'One', industry: 'Technology', description: 'Devices', products: [] });
+}
+function product(changes = {}) {
+    return { name: 'A', category: 'Electronics', description: 'Speaker', price: 49, unitCost: 20, developmentCost: 5000, ...changes };
+}
+function trading() {
+    const game = start();
+    assert.ok(sim.launch(game, product()));
+    return game;
+}
+function reload(game) {
+    return sim.migrate(JSON.parse(JSON.stringify(game)));
+}
+function checkBalance(game) {
+    assert.equal(game.money, sim.round(50000 + game.finances.revenue - game.finances.expenses));
+    assert.equal(game.finances.revenue, sim.round(game.products.reduce((s, p) => s + p.revenue, 0)));
+}
+
+test('original saves keep cash, descriptions and reputation and recover development costs only once', () => {
+    const old = { name: 'Old company', industry: 'Retail', products: [product({ unitCost: undefined })], money: 45000, reputation: 5 };
+    const game = sim.migrate(old);
+    assert.equal(game.money, old.money);
+    assert.equal(game.reputation, 5);
+    assert.equal(game.products[0].unitCost, 19.6);
+    assert.equal(game.products[0].description, 'Speaker');
+    assert.equal(game.finances.expenses, 5000);
+    assert.equal(game.finances.revenue, 0);
+    assert.equal(game.finances.transactions.length, 2);
+    assert.deepEqual(reload(game), game);
+    checkBalance(game);
+});
+
+test('0.2 saves retain staff, ledger, paused products and remaining campaign weeks', () => {
+    const game = trading();
+    sim.hire(game, 'Skye', 'Sales', 450);
+    sim.campaign(game, 'Summer', 'Social media', 1000);
+    sim.advance(game, fixed);
+    game.products[0].active = false;
+    delete game.expansions;
+    delete game.competitors;
+    delete game.lastWeek;
+    const converted = reload(game);
+    assert.equal(converted.expansions, 0);
+    assert.equal(converted.competitors.length, 3);
+    assert.deepEqual(converted.finances, game.finances);
+    assert.deepEqual(converted.employees, game.employees);
+    assert.equal(converted.campaigns[0].weeksRemaining, 3);
+    assert.equal(sim.advance(converted, fixed).sold, 0);
+    checkBalance(converted);
+});
+
+test('product launches change valuation, charge once and award no reputation', () => {
+    const game = start();
+    assert.equal(sim.valueOfCompany(game), 50000);
+    for (let i = 0; i < 10; i++) assert.ok(sim.launch(game, product({ developmentCost: 100 })));
+    assert.equal(game.reputation, 0);
+    assert.equal(sim.valueOfCompany(game), 49500);
+    assert.equal(game.money, 49000);
+    assert.equal(game.finances.revenue, 0);
+    checkBalance(game);
+});
+
+test('invalid amounts and overspending never mutate the game', () => {
+    const game = start();
+    for (const n of [NaN, Infinity, -1, 0, 0.001, 1000001]) {
+        for (const key of ['price', 'unitCost', 'developmentCost']) {
+            assert.equal(sim.launch(game, product({ [key]: n })), false);
+        }
+        assert.equal(sim.campaign(game, 'test', 'Social media', n), false);
+        assert.equal(sim.hire(game, 'A', 'Sales', n), false);
+    }
+    assert.equal(sim.launch(game, product({ developmentCost: 50001 })), false);
+    assert.equal(sim.campaign(game, 'Test', 'Social media', 50001), false);
+    assert.equal(sim.hire(game, '', 'Sales', 100), false);
+    assert.deepEqual(game, start());
+});
+
+test('sales, production costs, wages and trading results balance to the penny', () => {
+    const game = trading();
+    sim.hire(game, 'Lee', 'Sales', 433.21);
+    game.products[0].price = 48.99;
+    const week = sim.advance(game, fixed);
+    assert.ok(week.sold > 0);
+    assert.equal(week.revenue, sim.round(week.sold * 48.99));
+    assert.equal(week.production, week.sold * 20);
+    assert.equal(week.wages, 433.21);
+    assert.equal(game.week, 2);
+    assert.ok(game.reputation > 0 && game.reputation <= 2);
+    assert.deepEqual(reload(game), game);
+    checkBalance(game);
+});
+
+test('pausing stops sales and reputation gains while payroll and rivals continue', () => {
+    const game = trading();
+    game.products[0].active = false;
+    sim.hire(game, 'Jo', 'Sales', 450);
+    const week = sim.advance(game, fixed);
+    assert.equal(week.sold, 0);
+    assert.equal(game.reputation, 0);
+    assert.equal(game.money, 44550);
+    assert.ok(game.competitors.every(r => r.unitsSold && r.revenue));
+    game.products[0].active = true;
+    assert.ok(sim.advance(game, fixed).sold > 0);
+    checkBalance(game);
+});
+
+test('pricing changes demand and a million-pound listing cannot print cash', () => {
+    const game = trading();
+    const normal = sim.advance(reload(game), fixed).sold;
+    game.products[0].price = 25;
+    assert.ok(sim.advance(reload(game), fixed).sold > normal);
+    game.products[0].price = 1000000;
+    assert.equal(sim.advance(game, fixed).sold, 0);
+    assert.equal(game.money, 45000);
+});
+
+test('each marketing channel runs exactly four weeks and charges once', () => {
+    for (const channel of Object.keys(sim.channels)) {
+        const game = trading();
+        assert.ok(sim.campaign(game, 'Campaign', channel, 1000));
+        assert.equal(game.money, 44000);
+        for (let i = 1; i <= 5; i++) {
+            const baseline = reload(game);
+            baseline.campaigns = [];
+            const sales = sim.advance(game, fixed).sold;
+            const organic = sim.advance(baseline, fixed).sold;
+            if (i <= 4) assert.ok(sales > organic);
+            else assert.equal(sales, organic);
+            assert.equal(game.campaigns[0].weeksRemaining, Math.max(0, 4 - i));
+            assert.equal(game.finances.transactions.filter(t => t.description.startsWith('Marketing')).length, 1);
+            checkBalance(game);
+        }
+    }
+});
+
+test('all four staff roles benefit the relevant activity and removal stops payroll', () => {
+    for (const [role, salary] of Object.entries(sim.salaries)) {
+        const game = trading();
+        if (role === 'Marketing') sim.campaign(game, 'Advert', 'Local promotion', 1000);
+        const baseline = sim.advance(reload(game), fixed);
+        assert.ok(sim.hire(game, 'Jo', role, salary));
+        const week = sim.advance(game, fixed);
+        assert.equal(week.wages, salary);
+        if (role === 'Operations') assert.ok(week.production < baseline.production);
+        else assert.ok(week.sold > baseline.sold);
+        game.employees = [];
+        assert.equal(sim.advance(game, fixed).wages, 0);
+        checkBalance(game);
+    }
+});
+
+test('expansion charges the displayed amount, increases demand, persists and rejects overspending', () => {
+    const game = trading();
+    assert.equal(sim.expansionCost(game), 12000);
+    const base = sim.advance(reload(game), fixed).sold;
+    assert.ok(sim.expand(game));
+    assert.equal(game.money, 33000);
+    assert.equal(sim.expansionCost(game), 20000);
+    assert.ok(sim.advance(game, fixed).sold > base);
+    assert.ok(sim.expand(game));
+    const before = reload(game);
+    assert.equal(sim.expand(game), false);
+    assert.deepEqual(game, before);
+    checkBalance(game);
+});
+
+test('rivals affect player demand, respond to sales and rank by score', () => {
+    const strong = trading();
+    const weak = trading();
+    strong.competitors.forEach(r => r.reputation = 100);
+    weak.competitors.forEach(r => r.reputation = 0);
+    assert.ok(sim.advance(weak, fixed).sold > sim.advance(strong, fixed).sold);
+    const game = trading();
+    const idle = start();
+    for (let i = 0; i < 8; i++) {
+        sim.advance(game, fixed);
+        sim.advance(idle, fixed);
+    }
+    assert.ok(game.competitors.every((r, i) => r.unitsSold < idle.competitors[i].unitsSold));
+    const ranking = sim.rankings(game);
+    assert.equal(ranking.length, 4);
+    assert.equal(ranking.filter(r => r.player).length, 1);
+    assert.ok(ranking.every((r, i) => !i || r.score <= ranking[i - 1].score));
+    assert.deepEqual(reload(game), game);
+});
+
+test('CSV is chronological, quotes user text, protects formula-like names and keeps negative amounts numeric', () => {
+    const game = start();
+    sim.launch(game, product({ name: '=X,"hello"' }));
+    sim.advance(game, fixed);
+    const csv = sim.exportCSV(game);
+    assert.ok(csv.startsWith('Week,Description,Amount\r\n"Week 1","Starting owner capital",50000.00'));
+    assert.ok(csv.includes('"\'=X,""hello"": '));
+    assert.ok(csv.includes(',-5000.00'));
+    assert.equal(csv.split('\r\n').length, game.finances.transactions.length + 1);
+});
+
+test('long runs bound reputation and ledger size without discarding totals', () => {
+    const game = trading();
+    sim.hire(game, 'Uma', 'Operations', 404.75);
+    for (let i = 0; i < 600; i++) {
+        sim.advance(game);
+        checkBalance(game);
+    }
+    assert.equal(game.finances.transactions.length, sim.LEDGER_LIMIT);
+    assert.ok(game.finances.trimmed);
+    assert.equal(game.reputation, 100);
+    assert.ok(game.competitors.every(r => r.reputation <= 100));
+    assert.deepEqual(reload(game), game);
+});

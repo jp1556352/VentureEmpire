@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-GB">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0b0e14">
     <meta name="description" content="Build and manage your own company in Venturely, a business simulation game.">
     <title>Venturely | Business Simulator</title>
-    <link rel="stylesheet" href="style.css?v=0.3.1">
+    <link rel="stylesheet" href="style.css?v=0.4">
 </head>
 <body>
     <div class="app">
@@ -22,16 +22,24 @@
                 <a href="#employees" data-page="employees">Employees</a>
                 <a href="#finances" data-page="finances">Finances</a>
             </nav>
-            <div class="sidebar-bottom"><p>VENTURELY SIMULATOR</p><span>Version 0.3.1</span></div>
+            <div class="sidebar-bottom">
+                <p>VENTURELY SIMULATOR</p>
+                <span>Version 0.4</span>
+            </div>
         </aside>
-        <main class="main-content" aria-live="polite">
-            <header class="topbar"><div><p class="eyebrow">BUSINESS MANAGEMENT</p><h1>Dashboard</h1></div><div class="profile"><div class="avatar">J</div><span>My Account</span></div></header>
-            <section class="welcome"><div><p class="eyebrow">YOUR NEXT BIG IDEA STARTS HERE</p><h2>Build something<br><span>worth building.</span></h2><p>Create a company, develop products and turn your idea into a successful business.</p><button data-action="create">Create your business ↗</button></div><div class="welcome-graphic"><div class="graphic-circle"></div><div class="graphic-card"><span>YOUR FUTURE COMPANY</span><strong>01</strong><small>START SOMETHING NEW</small></div></div></section>
-            <section class="stats"><div class="stat-card"><span>AVAILABLE CAPITAL</span><h3>£50,000.00</h3><small>Your starting funds</small></div><div class="stat-card"><span>COMPANY VALUE</span><h3>£0.00</h3><small>Not established yet</small></div><div class="stat-card"><span>PRODUCTS</span><h3>0</h3><small>Nothing launched yet</small></div><div class="stat-card"><span>REPUTATION</span><h3>0 / 100</h3><small>Build your reputation</small></div></section>
-            <section class="lower-section"><div class="section-heading"><p class="eyebrow">GET STARTED</p><h2>Your business journey</h2></div><div class="journey-grid"><div class="journey-card"><span class="number">01</span><h3>Choose your industry</h3><p>Decide what kind of company you want to create.</p></div><div class="journey-card"><span class="number">02</span><h3>Develop a product</h3><p>Create something customers actually want.</p></div><div class="journey-card"><span class="number">03</span><h3>Grow your company</h3><p>Make decisions, compete and expand.</p></div></div></section>
-            <div class="footer">VENTURELY © 2026 <span>Build your own future.</span></div>
+        <main class="main-content">
+            <div id="mode"></div>
+            <div id="saveWarning" role="alert" hidden></div>
+            <div id="notice" role="status" hidden></div>
+            <div id="screen">
+                <h1>Venturely</h1>
+                <p>Loading your workspace…</p>
+                <noscript>Enable JavaScript to play Venturely.</noscript>
+            </div>
         </main>
     </div>
-    <script src="script.js?v=0.3.1"></script>
+    <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+    <script src="simulation.js?v=0.4"></script>
+    <script src="script.js?v=0.4"></script>
 </body>
 </html>

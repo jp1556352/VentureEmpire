@@ -1,38 +1,31 @@
-# Venturely 🚀
+# Venturely
 
-**Build your business. Make your decisions. Become an entrepreneur.**
+[Play Venturely](https://jp1556352.github.io/Venturely/) · [Try practice mode](https://jp1556352.github.io/Venturely/?practice=1)
 
-Venturely is a browser-based business simulation game. Create a company, develop products, attract customers, build a team, compete with rival businesses and manage your finances as you grow.
+A browser business simulator. Start with £50,000 and compete with three simulated companies. Time moves when you choose **Advance week**.
 
-## Features in version 0.3
+## Playing version 0.4
 
-- Company creation with industry selection and £50,000 starting capital.
-- Product development with one-off development budgets, per-unit production costs and selling prices.
-- Weekly sales simulation. Prices, reputation, rival pressure, marketing and employee roles influence demand and costs.
-- Product controls to pause/resume sales and change prices.
-- Four-week marketing campaigns across multiple channels.
-- Employee recruitment, role effects, weekly payroll and removal.
-- Rival businesses that trade each week and compete for market position.
-- Business expansion: invest in new locations to increase future sales demand.
-- Company dashboard, reputation and a dynamic estimated valuation.
-- Finance ledger with revenue, costs, net profit and CSV export.
-- Automatic browser saving, migration of older saves and an in-game reset option.
+1. Create a company and choose an industry. Launch a product with a one-off development budget, a production cost and a selling price. The price guide shows the effect on your margin.
+2. Advance a week to see sales, production costs and wages. The trading result on the dashboard excludes one-off purchases. **Finances** includes them in total profit.
+3. Change prices or pause products under **Products**. Campaigns cost money up front and run for four trading weeks. Staff collect wages each week, including weeks with no sales.
+4. Compare weekly market share and lifetime scores in **Competition**. Open another location under **My Business**. The first costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand.
+5. Check **Finances** for transactions and a CSV download. Starting funds are excluded from profit. The ledger and export retain up to 1,000 recent entries. Lifetime totals continue beyond that.
 
-## Built with
+A larger development budget increases the guide price up to £70. Higher prices lower demand and prices above ten times the guide price attract no buyers. Active products share customers. Sales build reputation by 0.08 per unit, up to two points per week and 100 overall. Stronger rivals reduce demand and your sales reduce theirs.
 
-- HTML
-- CSS
-- JavaScript
-- Browser local storage
+## Saving and restarting
 
-## Play
+Progress saves in the current browser under `venturelyBusiness`. The original company, products and cash carry over. Older products without a production cost start at 40% of their selling price. Clearing site data or confirming a reset under **My Business** removes your company. Practice uses separate storage for the current tab only.
 
-Open the [Venturely simulator](https://jp1556352.github.io/Venturely/).
+## Local development
 
-Your save is stored in the browser on the device you play on. Clearing that browser's site data will remove it.
+The site uses plain HTML, CSS and JavaScript. Serve this directory with a static server such as `python3 -m http.server 8000` and open [localhost](http://localhost:8000/). There is no build step.
 
-## Development status
+The economy and save migration live in `simulation.js`. Rendering, browser storage and controls live in `script.js`. Run the tests with Node.js 20 or later, with no dependencies to install.
 
-Venturely is an evolving project. Version 0.3 includes the main business loop and a lightweight competitor market simulation. Deeper customer behaviour, loans, supply chains and advanced product research can be future additions.
+```sh
+node --test tests/*.test.js
+```
 
-**Repository:** https://github.com/jp1556352/Venturely
+The tests cover the simulation and use in-memory browser objects for the UI handlers. For a manual check, open practice mode in a fresh tab, create a business, trade, reload, confirm that progress is still there, then reset the practice company.
