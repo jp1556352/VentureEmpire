@@ -2,30 +2,45 @@
 
 [Play Venturely](https://jp1556352.github.io/Venturely/) · [Try practice mode](https://jp1556352.github.io/Venturely/?practice=1)
 
-A browser business simulator. Start with £50,000 and compete with three simulated companies. Time moves when you choose **Advance week**.
+Start with £50,000 and compete with three simulated companies. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 0.4
+## Playing version 0.5
 
-1. Create a company and choose an industry. Launch a product with a one-off development budget, a production cost and a selling price. The price guide shows the effect on your margin.
-2. Advance a week to see sales, production costs and wages. The trading result on the dashboard excludes one-off purchases. **Finances** includes them in total profit.
-3. Change prices or pause products under **Products**. Campaigns cost money up front and run for four trading weeks. Staff collect wages each week, including weeks with no sales.
-4. Compare weekly market share and lifetime scores in **Competition**. Open another location under **My Business**. The first costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand.
-5. Check **Finances** for transactions and a CSV download. Starting funds are excluded from profit. The ledger and export retain up to 1,000 recent entries. Lifetime totals continue beyond that.
+| Section | Decisions and results |
+| --- | --- |
+| Dashboard | Check weekly results, market events and your charts. Move the pointer, tap the chart or use the arrow keys to inspect a week. |
+| My Business | Review your industry's advantage and your valuation. A second location costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand. |
+| Products | Choose your budget and price. Pause sales or research automation, a premium edition and wider distribution. Each project costs money once and takes one to four weeks. |
+| Warehouse | Manufacturing in batches saves 10%, or 20% for Food & Drink. Orders use stock first. Switch to stock only to stop selling when the warehouse runs out. |
+| Marketing | Pay once for four trading weeks of extra demand. Marketing staff improve the reach of active campaigns. |
+| Competition | Compare weekly share and lifetime scores. Rivals introduce new products and respond to your prices. |
+| Employees | Staff collect wages every week. Train employees to improve their performance and qualify them for promotion. Low pay or negative cash reduces morale. Employees resign at zero morale. |
+| Finances | Track revenue, profit, costs, closing cash and share of units sold. Review loan repayments and export the most recent 1,000 cash transactions as CSV. |
+| Achievements | Unlock nine permanent milestones for your company, from the first sale to a £1bn valuation. |
 
-A larger development budget increases the guide price up to £70. Higher prices lower demand and prices above ten times the guide price attract no buyers. Active products share customers. Sales build reputation by 0.08 per unit, up to two points per week and 100 overall. Stronger rivals reduce demand and your sales reduce theirs.
+## Reading the numbers
 
-## Saving and restarting
+The charts keep up to 104 completed weeks. One-off purchases can change cash before a week closes. Weekly trading results reflect revenue less the production cost of units sold and wages. Net profit also includes other costs such as campaigns, development, interest and expansion.
 
-Progress saves in the current browser under `venturelyBusiness`. The original company, products and cash carry over. Older products without a production cost start at 40% of their selling price. Clearing site data or confirming a reset under **My Business** removes your company. Practice uses separate storage for the current tab only.
+Stock is paid for when manufactured and expensed as it sells. Loan principal moves cash without affecting profit. An active loan charges 1% of the remaining balance per simulated week. You can repay it early. Ending three consecutive weeks below £0 ends trading, while your company and its figures remain available until you reset.
 
-## Local development
+## Saving
 
-The site uses plain HTML, CSS and JavaScript. Serve this directory with a static server such as `python3 -m http.server 8000` and open [localhost](http://localhost:8000/). There is no build step.
+Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices and products. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
 
-The economy and save migration live in `simulation.js`. Rendering, browser storage and controls live in `script.js`. Run the tests with Node.js 20 or later, with no dependencies to install.
+## Development
+
+Serve this directory with a static server such as `python3 -m http.server 8000` and open [localhost](http://localhost:8000/). There is no build step.
+
+- `simulation.js` contains the trading rules, accounting and save migration.
+- `script.js` handles browser storage, navigation and controls.
+- `trends.js` renders the interactive charts and accessible weekly tables.
+- `growth.js` contains warehouse, bank, achievement, research and weekly planning panels.
+
+Use Node.js 20 or later to run the tests without installing packages.
 
 ```sh
 node --test tests/*.test.js
 ```
 
-The tests cover the simulation and use in-memory browser objects for the UI handlers. For a manual check, open practice mode in a fresh tab, create a business, trade, reload, confirm that progress is still there, then reset the practice company.
+The suite covers trading, controls, save compatibility, and two simulated years in each of the eight industries. For a browser check, open practice mode in a fresh tab, sell products for a few weeks, switch chart metrics, reload, and check that the totals and stock match.

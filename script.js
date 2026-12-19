@@ -11,14 +11,11 @@ const cash = amount => moneyFormat.format(amount);
 const units = amount => amount.toLocaleString('en-GB');
 const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
-const industries = [
-    'Technology', 'Fashion & Clothing', 'Food & Drink', 'Automotive', 'Entertainment',
-    'Health & Fitness', 'Retail', 'Other Services'
-];
-const categories = ['Electronics', 'Clothing', 'Food & Drink', 'Software', 'Accessories', 'Services', 'Other'];
+const industries = Object.keys(sim.sectors);
+const categories = ['Electronics', 'Automotive', 'Clothing', 'Food & Drink', 'Software', 'Accessories', 'Services', 'Other'];
 const screens = {
     dashboard, business: companyPage, products: productsPage, 'new-product': productForm,
-    marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
+    achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 
 function esc(value) {
@@ -56,7 +53,10 @@ function load() {
     if (lastRaw === null) return null;
     try {
         const loaded = sim.migrate(JSON.parse(lastRaw));
-        if (loaded) return loaded;
+        if (loaded) {
+            sim.award(loaded);
+            return loaded;
+        }
     } catch { /* Preserve the damaged save until a reset is confirmed. */ }
     unreadable = true;
     return null;
@@ -107,7 +107,14 @@ function show(route, notice = '') {
             <button class="danger-button" data-action="reset">Reset saved game</button></section>`;
         return;
     }
-    main.innerHTML = screens[route]();
+    const alert = game && !game.bankrupt && game.event !== 'normal' ? marketAlert() : '';
+    main.innerHTML = (game ? cashWarning() : '') + alert + screens[route]();
+    if (game?.bankrupt) {
+        for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange), button:not([data-action="reset"],[data-action="metric"],[data-action="more"])')) {
+            control.disabled = true;
+        }
+    }
+    if (game && route === 'warehouse' && game.products.length) batchGuide();
     if (game && route === 'new-product') priceGuide();
     if (game && route === 'marketing') boostGuide();
     if (game && route === 'employees') roleGuide();
@@ -122,6 +129,8 @@ function navigate(route, notice) {
 }
 
 function finish(route, notice) {
+    const unlocked = sim.award(game);
+    if (unlocked.length) notice = [notice, 'Unlocked · ' + unlocked.join(', ')].filter(Boolean).join(' ');
     save();
     navigate(route, notice);
 }
@@ -129,7 +138,7 @@ function finish(route, notice) {
 function header(label, title, allowAdvance = true) {
     const controls = game ? `<div class="header-actions">
         <span class="week-pill">WEEK ${units(game.week)}</span>
-        ${allowAdvance ? '<button class="small-button" data-action="advance">Advance week ↗</button>' : ''}
+        ${allowAdvance && !game.bankrupt ? '<button class="small-button" data-action="advance">Advance week ↗</button>' : ''}
     </div>` : '';
     return `<header class="topbar"><div><p class="eyebrow">${label}</p>
         <h1 tabindex="-1">${title}</h1></div>${controls}</header>`;
@@ -181,7 +190,7 @@ function landing() {
             <div class="journey-grid">
                 <div class="journey-card"><span class="number">01</span><h3>Choose your industry</h3><p>Name your company and decide what you want to sell.</p></div>
                 <div class="journey-card"><span class="number">02</span><h3>Develop a product</h3><p>Pay for development once. Set a selling price that covers your production costs.</p></div>
-                <div class="journey-card"><span class="number">03</span><h3>Advance the week</h3><p>See your sales and wages, check your ranking and decide where to invest next.</p></div>
+                <div class="journey-card"><span class="number">03</span><h3>Advance the week</h3><p>Pick a weekly plan. Check your graphs, reinvest profits and compete for first place.</p></div>
             </div>
         </section>`;
 }
@@ -191,7 +200,7 @@ function weeklyResults() {
     const active = game.products.filter(p => p.active).length;
     if (!w) {
         return `<section class="content-panel"><p class="eyebrow">FIRST STEPS</p><h2>${active ? 'Ready to trade' : 'Ready to launch?'}</h2>
-            <p class="muted">${active ? 'Choose Advance week to make sales and see how your rivals perform.'
+            <p class="muted">${active ? 'Choose Advance week and pick a trading plan to see your first results.'
                 : 'Put a product on sale before advancing the week. Wages are paid even if you sell nothing.'}</p></section>`;
     }
     const result = sim.round(w.revenue - w.production - w.wages);
@@ -206,7 +215,10 @@ function weeklyResults() {
             ${detail('Revenue', cash(w.revenue))}${detail('Production', cash(w.production))}
             ${detail('Wages', cash(w.wages))}${detail('Trading result', cash(result), tone(result))}
         </div>
-        <p class="muted">${feedback} See Finances for one-off spending and total profit.</p>
+        ${w.principal ? `<p class="muted">Loan payment · ${cash(w.principal)} principal and ${cash(w.interest)} interest.</p>` : ''}
+        ${w.news.map(item => `<p class="week-news">${esc(item)}</p>`).join('')}
+        ${w.missed ? `<p class="negative">${units(w.missed)} orders lost because stock ran out. <a href="#warehouse">Restock</a></p>` : ''}
+        <p class="muted">${w.missed ? '' : feedback} See Finances for one-off spending and total profit.</p>
     </section>`;
 }
 
@@ -224,7 +236,8 @@ function dashboard() {
         </div><div class="welcome-graphic" aria-hidden="true"><div class="graphic-circle"></div>
             <div class="graphic-card"><span>MARKET POSITION</span><strong>#${position}</strong><small>OF ${rankings.length} COMPANIES</small></div>
         </div></section>
-        ${stats()}${weeklyResults()}
+        ${stats()}
+        <div class="performance-grid">${Trends.panel(game)}${weeklyResults()}</div>
         <section class="content-panel"><p class="eyebrow">BUSINESS OVERVIEW</p><h2>Your company</h2>
             <div class="detail-grid compact-grid">
                 ${detail('Market rank', '#' + position + ' of ' + rankings.length)}
@@ -246,6 +259,7 @@ function setup() {
             <label for="companyName">Company name</label><input id="companyName" maxlength="40" placeholder="e.g. Nova Technologies" required>
             <label for="industry">Choose your industry</label>
             <select id="industry" required><option value="">Select an industry</option>${options(industries)}</select>
+            <p id="industryGuide" class="muted preview" aria-live="polite"></p>
             <label for="description">What will your company do?</label>
             <textarea id="description" maxlength="240" placeholder="Describe your business idea..." required></textarea>
             <button>Continue ↗</button><p id="errorMessage" role="alert"></p>
@@ -265,9 +279,10 @@ function companyPage() {
                 ${detail('Locations', units(game.expansions + 1))}
                 ${detail('Units sold', units(game.products.reduce((n, p) => n + p.unitsSold, 0)))}
             </div>
+            <div class="description-block"><span>Industry advantage</span><p>${sim.sector(game).perk}</p></div>
             <div class="description-block"><span>What your company does</span><p>${esc(game.description)}</p></div>
-            <details><summary>How is the company valued?</summary><p class="muted">We add your cash, half of product development spending,
-                £6,000 per extra location, half of any positive lifetime profit and £200 per reputation point. The minimum value is £0.</p></details>
+            <details><summary>How is the company valued?</summary><p class="muted">We add your cash and stock at cost, half of product development spending,
+                £6,000 per extra location, half of any positive lifetime profit and £200 per reputation point. Outstanding loans are subtracted. The minimum value is £0.</p></details>
         </section>
         <section class="content-panel">
             <p class="eyebrow">EXPANSION</p><h2>Open another location</h2>
@@ -295,9 +310,9 @@ function productForm() {
                 <div><label for="developmentCost">Development budget</label>
                     <input id="developmentCost" type="number" min="100" max="${Math.max(0, game.money)}" step="0.01" value="${Math.min(5000, Math.max(100, game.money))}" required></div>
                 <div><label for="unitCost">Production cost per unit</label>
-                    <input id="unitCost" type="number" min="0.01" max="1000000" step="0.01" value="20" required></div>
+                    <input id="unitCost" type="number" min="0.01" max="1000000" step="0.01" value="${sim.round(20 * sim.sector(game).scale)}" required></div>
                 <div><label for="sellingPrice">Selling price</label>
-                    <input id="sellingPrice" type="number" min="0.01" max="1000000" step="0.01" value="49" required></div>
+                    <input id="sellingPrice" type="number" min="0.01" max="1000000" step="0.01" value="${sim.round(49 * sim.sector(game).scale)}" required></div>
             </div>
             <p class="muted preview" id="priceGuide" aria-live="polite"></p>
             <div class="button-row"><button>Launch product ↗</button>
@@ -314,14 +329,15 @@ function priceGuide() {
         byId('priceGuide').textContent = 'Enter a valid budget, cost and selling price to see your margin.';
         return;
     }
-    const guide = sim.referencePrice(budget);
+    const guide = sim.referencePrice(budget, game);
     if (price > guide * 10) {
         byId('priceGuide').textContent = 'The guide price is ' + cash(guide) + '. No one will buy at more than ten times that price.';
         return;
     }
+    const actual = Math.max(0.01, sim.round(unitCost * sim.productionFactor(game)));
     byId('priceGuide').textContent = 'Guide price ' + cash(guide) + '. ' +
-        (price < unitCost ? 'Each sale loses ' + cash(unitCost - price) : 'Each sale earns ' + cash(price - unitCost)) +
-        ' before staff costs or savings. Higher prices reduce demand.';
+        (price < actual ? 'Each sale loses ' + cash(actual - price) : 'Each sale earns ' + cash(price - actual)) +
+        ' at this week’s production cost before wages. Higher prices reduce demand.';
 }
 
 function productsPage() {
@@ -332,15 +348,18 @@ function productsPage() {
             </div>
             <p class="muted">${esc(p.description)}</p>
             <div class="detail-grid compact-grid">
-                ${detail('Selling price', cash(p.price))}${detail('Unit cost', cash(p.unitCost))}
-                ${detail('Guide price', cash(sim.referencePrice(p.developmentCost)))}
+                ${detail('Selling price', cash(p.price))}${detail('Current unit cost', cash(Math.max(0.01, sim.round(p.unitCost * sim.productionFactor(game,p)))))}
+                ${detail('Guide price', cash(sim.referencePrice(p.developmentCost, game, p)))}
                 ${detail('Last week', units(p.lastSold) + ' sold')}
+                ${detail('In stock', units(p.stock))}${detail('Missed orders', units(p.missed))}
                 ${detail('Units sold', units(p.unitsSold))}${detail('Sales revenue', cash(p.revenue))}
             </div>
             <div class="button-row">
+                <a class="inline-link" href="#warehouse">Manage stock</a>
                 <button class="secondary-button" data-action="edit-price" data-id="${esc(p.id)}">Change price</button>
                 <button class="secondary-button" data-action="toggle-product" data-id="${esc(p.id)}">${p.active ? 'Pause sales' : 'Resume sales'}</button>
             </div>
+            ${researchPanel(p)}
         </article>`);
     return header('PRODUCT PORTFOLIO', 'Products') + `
         <div class="section-heading page-intro"><div><p class="eyebrow">YOUR RANGE</p><h2>Manage your products</h2></div>
@@ -388,9 +407,19 @@ function employeesPage() {
     const cards = game.employees.map(e => `
         <article class="item-card"><div class="item-card-heading">
             <div><span class="number">${esc(e.role)}</span><h3>${esc(e.name)}</h3></div>
-            <span class="status status-live">Employed</span></div>
+            <span class="status ${e.morale < 35 ? 'negative' : 'status-live'}">${sim.grades[e.level]}</span></div>
             <div class="detail-grid compact-grid">
+                ${detail('Morale', e.morale + ' / 100', e.morale < 35 ? 'negative' : '')}
+                ${detail('Effectiveness', Math.round(sim.performance(e) * 100) + '%')}
                 ${detail('Weekly salary', cash(e.salary))}${detail('Annual salary', cash(e.salary * 52))}
+            </div>
+            <p class="muted">Training ${e.skill}/3 · Standard pay ${cash(sim.salaries[e.role] || 400)}
+                ${e.salary < (sim.salaries[e.role] || 400) ? '<span class="negative"> · Underpaid</span>' : ''}</p>
+            <div class="button-row">
+                <button data-action="train" data-id="${esc(e.id)}" ${e.skill >= 3 || game.money < sim.trainingCost(e) ? 'disabled' : ''}>
+                    ${e.skill >= 3 ? 'Fully trained' : 'Train · ' + cash(sim.trainingCost(e))}</button>
+                <button class="secondary-button" data-action="promote" data-id="${esc(e.id)}" ${e.level >= 2 || e.skill <= e.level ? 'disabled' : ''}>
+                    ${e.level >= 2 ? 'Lead grade' : e.skill > e.level ? 'Promote' : 'Train to promote'}</button>
             </div>
             <button class="danger-button" data-action="fire" data-id="${esc(e.id)}">Remove employee</button>
         </article>`);
@@ -403,7 +432,8 @@ function employeesPage() {
         </section>
         <form class="setup-panel" id="hire" novalidate>
             <p class="eyebrow">RECRUITMENT</p><h2>Hire a team member</h2>
-            <p class="setup-description">Wages are paid every week, including weeks with no sales.</p>
+            <p class="setup-description">Wages are paid every week. Below standard pay, morale falls by 9 each week.
+                Morale below 35 reduces effectiveness by 30%. Staff resign at zero. Training and promotions improve morale and performance.</p>
             <label for="employeeName">Employee name</label><input id="employeeName" maxlength="40" placeholder="e.g. Alex Morgan" required>
             <label for="employeeRole">Role</label><select id="employeeRole">${options(Object.keys(sim.salaries))}</select>
             <p class="muted preview" id="roleGuide"></p>
@@ -423,7 +453,7 @@ function roleGuide() {
         Sales: 'Adds 10 potential customers per week before other effects.',
         Marketing: 'Adds 20% to the reach of active campaigns, up to 100% extra.',
         Operations: 'Cuts production costs by 5% of the base cost, up to 25% off.',
-        'Product development': 'Raises product demand by 8% of base demand, up to 50% extra.'
+        'Product development': 'Raises demand by 8% of base demand, up to 50% extra. One full-strength developer cuts new research by a week.'
     }[role];
 }
 
@@ -439,10 +469,13 @@ function financesPage() {
             ${stat('TOTAL EXPENSES', cash(f.expenses), 'All one-off and weekly costs')}
             ${stat('NET PROFIT', cash(profit), 'Revenue minus expenses', tone(profit))}
         </section>
+        ${Trends.panel(game)}
+        ${bankPanel()}
         <section class="content-panel finance-panel">
             <div class="section-heading page-intro"><h2>Transaction history</h2>
                 <a class="secondary-button export-link" href="${esc(csvURL)}" download="${esc(filename)}">Export transactions (CSV)</a></div>
-            <p class="muted">Starting capital is owner funding and is excluded from revenue.
+            <p class="muted">Starting capital and loan payments of principal are excluded from profit. Interest counts as a cost.
+                Stored units count as an expense when sold, so your cash flow may differ from your profit.
                 ${f.trimmed ? 'The ledger and CSV contain the latest ' + units(f.transactions.length) + ' saved entries. Totals cover all weeks.' : ''}</p>
             <div class="transaction-list" id="ledger">${f.transactions.slice(0, 50).map(transactionRow).join('') || empty('No transactions yet', 'Your activity will appear here.')}</div>
             ${f.transactions.length > 50 ? '<button class="secondary-button" data-action="more">Show older transactions</button>' : ''}
@@ -462,13 +495,15 @@ function competitionPage() {
                 ${detail('Sales revenue', cash(r.revenue))}${detail('Units sold', units(r.unitsSold))}
                 ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Score', units(r.score))}
             </div>
+            ${!r.player ? `<p class="muted">${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
             ${total ? `<div class="market-share"><span>Last week · ${units(r.lastSold)} sold</span><strong>${share.toFixed(1)}% share</strong></div>
                 <progress value="${share}" max="100" aria-label="Share of units sold last week"></progress>` : ''}
         </article>`;
     });
     return header('MARKET POSITION', 'Competition') + `
         <section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are #${position} of ${rankings.length}</h2>
-            <p class="muted">Stronger rivals reduce your demand. Selling more takes customers from your rivals.
+            <p class="muted">Rival prices and product ranges are reducing demand by ${(sim.rivalPressure(game)*100).toFixed(1)}% this week.
+                Sales take customers from your rivals, who can respond with price cuts or new launches.
                 Rankings use total revenue in pounds plus 20 points per unit sold and 100 per reputation point.</p>
         </section>
         <section class="lower-section"><div class="section-heading"><h2>Businesses in ${esc(game.industry)}</h2></div>
@@ -479,6 +514,7 @@ function competitionPage() {
 function submit(event) {
     event.preventDefault();
     const form = event.target.id;
+    if (form === 'batch') return orderBatch(event.target);
     if (form === 'create' && !game) {
         const name = value('companyName');
         const industry = value('industry');
@@ -516,6 +552,7 @@ function submit(event) {
 }
 
 function ask(title, copy, label, onConfirm, price = null) {
+    dialog.className = '';
     dialog.innerHTML = `<form class="setup-panel" novalidate><h2 id="dialogTitle">${esc(title)}</h2>
         <p class="muted">${esc(copy)}</p>
         ${price === null ? '' : `<label for="newPrice">New selling price</label>
@@ -542,16 +579,47 @@ function ask(title, copy, label, onConfirm, price = null) {
 function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
+    if (el.dataset.action === 'metric') return Trends.choose(game, el);
     const p = game?.products.find(item => item.id === el.dataset.id);
     switch (el.dataset.action) {
+        case 'research': {
+            const offer = sim.researchOffer(game,p);
+            ask('Research ' + offer.name + '?', 'Invest ' + cash(offer.cost) + ' in ' + p.name + '. ' + offer.effect,
+                'Start research', () => {
+                    if (sim.research(game,p)) finish('products', offer.name + ' research started for ' + p.name + '.');
+                });
+            break;
+        }
+        case 'borrow': {
+            const index = Number(el.dataset.id);
+            const offer = sim.loanOffers[index];
+            const due = sim.payment({ balance: offer.amount, weeksLeft: offer.weeks });
+            ask('Borrow ' + cash(offer.amount) + '?', 'The first payment of ' + cash(due.total) +
+                ' is due when you advance. Pay back the principal over ' + offer.weeks + ' weeks plus 1% weekly interest on the balance.',
+                'Take loan', () => {
+                    if (sim.borrow(game, index)) finish('finances', 'Loan received. Your next payment is ' + cash(due.total) + '.');
+                });
+            break;
+        }
+        case 'payoff':
+            ask('Pay off the loan?', 'Repay ' + cash(game.loan.balance) + ' now without further interest.', 'Pay off loan', () => {
+                if (sim.payOff(game)) finish('finances', 'Your company is debt free.');
+            });
+            break;
+        case 'stock-mode':
+            p.stockOnly = !p.stockOnly;
+            finish('warehouse', p.name + (p.stockOnly ? ' will only sell units in stock.' : ' will be made to order when stock runs out.'));
+            break;
+        case 'warehouse-upgrade':
+            ask('Add 250 storage spaces?', 'Pay ' + cash(sim.warehousePrice(game)) + ' once to expand the warehouse.', 'Expand warehouse', () => {
+                if (sim.growWarehouse(game)) finish('warehouse', 'Warehouse expanded.');
+            });
+            break;
         case 'create': navigate('business'); break;
         case 'new-product': navigate('new-product'); break;
         case 'cancel-product': navigate('products'); break;
         case 'competition': navigate('competition'); break;
-        case 'advance':
-            sim.advance(game);
-            finish('dashboard');
-            break;
+        case 'advance': planWeek(); break;
         case 'expand': {
             const cost = sim.expansionCost(game);
             ask('Open location ' + (game.expansions + 2) + '?',
@@ -566,12 +634,24 @@ function action(event) {
             finish('products', p.name + (p.active ? ' is back on sale.' : ' has been paused.'));
             break;
         case 'edit-price':
-            ask('Change price', p.name + ' has a unit cost of ' + cash(p.unitCost) + ' and a guide price of ' +
-                cash(sim.referencePrice(p.developmentCost)) + '.', 'Save price', price => {
+            ask('Change price', p.name + ' has a unit cost of ' + cash(Math.max(0.01, sim.round(p.unitCost * sim.productionFactor(game,p)))) + ' and a guide price of ' +
+                cash(sim.referencePrice(p.developmentCost, game, p)) + '.', 'Save price', price => {
                     p.price = price;
                     finish('products', p.name + ' is now priced at ' + cash(price) + '.');
                 }, p.price);
             break;
+        case 'train':
+        case 'promote': {
+            const e = game.employees.find(e => e.id === el.dataset.id);
+            const training = el.dataset.action === 'train';
+            const copy = training ? 'Spend ' + cash(sim.trainingCost(e)) + ' to add 20% of base effectiveness and 12 morale.'
+                : 'Weekly pay rises to ' + cash(sim.payAfterPromotion(e)) + '. They gain 30% of base effectiveness and 20 morale.';
+            const verb = training ? 'Train' : 'Promote';
+            ask(verb + ' ' + e.name + '?', copy, verb, () => {
+                if (training ? sim.train(game, e) : sim.promote(game, e)) finish('employees', e.name + (training ? ' completed training.' : ' was promoted.'));
+            });
+            break;
+        }
         case 'fire': {
             const employee = game.employees.find(e => e.id === el.dataset.id);
             ask('Remove employee?', employee.name + ' will leave your team and stop receiving wages.', 'Remove employee', () => {
@@ -599,11 +679,17 @@ function action(event) {
 
 main.addEventListener('submit', submit);
 main.addEventListener('click', action);
+main.addEventListener('pointermove', e => Trends.pointer(game, e));
 main.addEventListener('input', e => {
+    if (e.target.id === 'batchSize') batchGuide();
+    if (e.target.id === 'trendWeek') Trends.select(game, Number(e.target.value));
     if (['developmentCost', 'sellingPrice', 'unitCost'].includes(e.target.id)) priceGuide();
     if (e.target.id === 'campaignBudget') boostGuide();
 });
 main.addEventListener('change', e => {
+    if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
+    if (e.target.id === 'batchItem') batchGuide();
+    if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
     if (e.target.id === 'employeeRole') roleGuide();
     if (e.target.id === 'campaignChannel') boostGuide();
 });

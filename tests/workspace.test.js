@@ -58,10 +58,15 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
         for (const [id, value] of Object.entries(values)) get(id).value = String(value);
         screen.events.submit({ preventDefault() {}, target: get(name) });
     }
+    function advance(plan = 'standard') {
+        click('advance');
+        assert.ok(get('dialog').open);
+        get('form').onsubmit({ preventDefault() {}, submitter: { value: plan } });
+    }
     const go = route => vm.runInContext('navigate(' + JSON.stringify(route) + ')', context);
     const confirm = () => get('form').onsubmit({ preventDefault() {} });
     const game = () => JSON.parse(vm.runInContext('JSON.stringify(game)', context));
-    return { screen, get, click, go, form, confirm, game };
+    return { screen, get, click, go, form, confirm, game, advance };
 }
 
 function createCompany(ui) {
@@ -82,7 +87,7 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
     const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 7);
+    assert.equal(pages.length, 9);
     for (const page of pages) {
         ui.go(page);
         assert.match(ui.screen.innerHTML, /<h1 /);
@@ -106,7 +111,7 @@ test('controls change only the selected product, employee or location after conf
     ui.confirm();
     assert.equal(ui.game().products[0].price, 45.1);
     ui.click('toggle-product', id);
-    ui.click('advance');
+    ui.advance();
     assert.equal(ui.game().lastWeek.sold, 0);
     ui.go('products');
     ui.click('toggle-product', id);
@@ -114,7 +119,7 @@ test('controls change only the selected product, employee or location after conf
     ui.form('campaign', { campaignName: 'Summer', campaignBudget: 1000, campaignChannel: 'Social media' });
     ui.go('employees');
     ui.form('hire', { employeeName: 'Jo', employeeRole: 'Sales', employeeSalary: 450 });
-    ui.click('advance');
+    ui.advance();
     assert.equal(ui.game().lastWeek.wages, 450);
     assert.equal(ui.game().campaigns[0].weeksRemaining, 3);
     assert.ok(ui.game().lastWeek.sold > 0);
@@ -183,7 +188,7 @@ test('Finances links directly to a CSV of the current save and releases it on na
     const ui = workspace();
     createCompany(ui);
     launch(ui);
-    ui.click('advance');
+    ui.advance();
     ui.go('finances');
     const link = ui.screen.innerHTML.match(/href="(blob:[^"]+)" download="([^"]+)"/);
     assert.ok(link);
@@ -193,4 +198,49 @@ test('Finances links directly to a CSV of the current save and releases it on na
     assert.equal(await csv.text(), require('../simulation').exportCSV(ui.game()));
     ui.go('products');
     assert.equal(resolveObjectURL(link[1]), undefined);
+});
+
+test('weekly changes need a choice and cancelling a plan does not spend money or advance time', () => {
+    const ui=workspace();
+    createCompany(ui);launch(ui);
+    const before=ui.game();
+    ui.click('advance');
+    assert.match(ui.get('dialog').innerHTML,/Run a flash sale/);
+    ui.get('cancel').onclick();
+    assert.deepEqual(ui.game(),before);
+    ui.advance('outreach');
+    assert.equal(ui.game().week,2);
+    assert.equal(ui.game().history[0].expenses,5250+ui.game().lastWeek.production);
+    assert.ok(ui.game().lastWeek.news.some(n=>n.includes('launch event')));
+});
+
+test('new controls manufacture stock, develop a product, promote staff, service a loan and show charts', () => {
+    const ui=workspace();
+    createCompany(ui); launch(ui);
+    const id = ui.game().products[0].id;
+    ui.click('research',id);ui.confirm();
+    ui.go('warehouse');
+    ui.form('batch',{batchItem:0,batchSize:50});
+    assert.equal(ui.game().products[0].stock,50);
+    ui.click('stock-mode',id);
+    ui.click('warehouse-upgrade');ui.confirm();
+    assert.equal(ui.game().warehouses,1);
+    ui.go('employees');
+    ui.form('hire',{ employeeName: 'A',employeeRole:'Sales',employeeSalary:450 });
+    const employee=ui.game().employees[0].id;
+    ui.click('train',employee);ui.confirm();
+    ui.click('promote',employee);ui.confirm();
+    assert.equal(ui.game().employees[0].level,1);
+    ui.go('finances');
+    ui.click('borrow','0');ui.confirm();
+    assert.equal(ui.game().loan.balance,5000);
+    ui.advance('sale');ui.advance();
+    ui.go('finances');
+    assert.match(ui.screen.innerHTML,/viewBox="0 0 1000 180"/);
+    assert.match(ui.screen.innerHTML,/Loan interest/);
+    ui.click('payoff');ui.confirm();
+    assert.equal(ui.game().loan,null);
+    ui.go('achievements');
+    assert.match(ui.screen.innerHTML,/Stocked up/);
+    assert.equal(ui.game().products[0].tier,1);
 });
