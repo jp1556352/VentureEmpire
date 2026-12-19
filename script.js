@@ -229,7 +229,7 @@ function dashboard() {
     const campaigns = game.campaigns.filter(c => c.weeksRemaining > 0).length;
     return header('BUSINESS MANAGEMENT', 'Dashboard') + `
         <section class="welcome company-welcome"><div>
-            <p class="eyebrow">${esc(game.industry)} · ${units(game.expansions + 1)} ${game.expansions ? 'LOCATIONS' : 'LOCATION'}</p>
+            <p class="eyebrow">${esc(game.industry)} · ${game.cities.length ? esc(game.cities[0]) + ' HQ · ' : ''}${units(game.expansions + 1)} UK ${game.expansions ? 'LOCATIONS' : 'LOCATION'}</p>
             <h2>${esc(game.name)}</h2><p>${esc(game.description)}</p>
             <div class="button-row"><button data-action="new-product">Develop a product ↗</button>
                 <button class="secondary-button" data-action="competition">View competition</button></div>
@@ -255,8 +255,12 @@ function setup() {
     return header('NEW VENTURE', 'Create your business') + `
         <form class="setup-panel" id="create" novalidate>
             <p class="eyebrow">STEP 01 / COMPANY DETAILS</p><h2>Let's build your company.</h2>
-            <p class="setup-description">Choose a name and industry. You start with ${cash(sim.STARTING_CAPITAL)}.</p>
-            <label for="companyName">Company name</label><input id="companyName" maxlength="40" placeholder="e.g. Nova Technologies" required>
+            <p class="setup-description">Choose your headquarters and industry. You start with ${cash(sim.STARTING_CAPITAL)}.</p>
+            <div class="form-grid city-grid">
+                <div><label for="companyName">Company name</label><input id="companyName" maxlength="40" placeholder="e.g. Nova Technologies" required></div>
+                <div><label for="city">Location</label>
+                    <select id="city" required><option value="">Choose a UK city</option>${options(sim.ukCities)}</select></div>
+            </div>
             <label for="industry">Choose your industry</label>
             <select id="industry" required><option value="">Select an industry</option>${options(industries)}</select>
             <p id="industryGuide" class="muted preview" aria-live="polite"></p>
@@ -266,30 +270,60 @@ function setup() {
         </form>`;
 }
 
+function expansionProgress(title, target) {
+    const current = sim.valueOfCompany(game);
+    return `<p class="muted">${title} unlocks at £${target / 1000000}m company value. ${cash(target - current)} to go.</p>
+        <progress aria-label="${title}" value="${current}" max="${target}"></progress>`;
+}
+
+function locationPanel() {
+    const remaining = sim.ukCities.filter(city => !game.cities.includes(city));
+    const naming = game.cities.length < game.expansions + 1;
+    const cost = sim.expansionCost(game);
+    const label = !game.cities.length ? 'Headquarters' : naming ? 'Existing branch' : 'New branch';
+    let controls = '';
+    if (!remaining.length) {
+        controls = '<p class="muted">You operate in every available UK city.</p>';
+    } else if (naming || sim.ukUnlocked(game)) {
+        controls = `${naming ? '<p class="muted">Choose a city for your existing location at no cost.</p>' : ''}
+            <label for="branchCity">${label}</label>
+            <select id="branchCity"><option value="">Choose a UK city</option>${options(remaining)}</select>
+            <button data-action="${naming ? 'name-location' : 'expand'}" ${!naming && cost > game.money ? 'disabled' : ''}>
+                ${naming ? 'Set location' : 'Open branch for ' + cash(cost)}</button>
+            ${!naming && cost > game.money ? '<p class="muted">You need another ' + cash(cost - game.money) + ' in cash.</p>' : ''}
+            <p id="errorMessage" role="alert"></p>`;
+    }
+    return `<section class="content-panel locations">
+        <p class="eyebrow">EXPANSION</p><h2>UK locations</h2>
+        <p class="muted">Each new branch adds 12% of base demand. Current bonus +${game.expansions * 12}%.</p>
+        ${game.cities.length > 1 ? '<div class="description-block"><span>Branches</span><p>' + esc(game.cities.slice(1).join(', ')) + '</p></div>' : ''}
+        ${controls}
+        ${sim.ukUnlocked(game) ? '' : expansionProgress('UK expansion', sim.ukTarget)}
+        <div class="description-block"><h2>International markets</h2>
+        ${game.strategy.countries.length ? '<p>Operating in ' + esc(game.strategy.countries.join(', ')) + '</p>' : ''}
+        ${sim.overseasUnlocked(game) ? '<button class="secondary-button" data-action="markets">View overseas markets ↗</button>'
+            : expansionProgress('Overseas expansion', sim.overseasTarget)}</div>
+    </section>`;
+}
+
 function companyPage() {
     if (!game) return setup();
-    const cost = sim.expansionCost(game);
-    const shortfall = cost - game.money;
     return header('COMPANY PROFILE', 'My Business') + stats() + `
         <section class="content-panel profile-panel">
             <p class="eyebrow">COMPANY DETAILS</p><h2>${esc(game.name)}</h2>
             <div class="detail-grid">
                 ${detail('Industry', esc(game.industry))}${detail('Trading week', units(game.week))}
                 ${detail('Products', units(game.products.length))}${detail('Employees', units(game.employees.length))}
-                ${detail('Locations', units(game.expansions + 1))}
+                ${detail('Headquarters', esc(game.cities[0] || 'Choose below'))}
+                ${detail('UK locations', units(game.expansions + 1))}
                 ${detail('Units sold', units(game.products.reduce((n, p) => n + p.unitsSold, 0)))}
             </div>
             <div class="description-block"><span>Industry advantage</span><p>${sim.sector(game).perk}</p></div>
             <div class="description-block"><span>What your company does</span><p>${esc(game.description)}</p></div>
-            <details><summary>How is the company valued?</summary><p class="muted">We add your cash and stock at cost, half of product development spending,
+            <details><summary>How is the company valued?</summary><p class="muted">We add cash, stock at cost, prepaid orders, acquisition values, half of product development spending,
                 £6,000 per extra location, half of any positive lifetime profit and £200 per reputation point. Outstanding loans are subtracted. The minimum value is £0.</p></details>
         </section>
-        <section class="content-panel">
-            <p class="eyebrow">EXPANSION</p><h2>Open another location</h2>
-            <p class="muted">Each extra location adds 12% of your original demand. Your current bonus is +${game.expansions * 12}%.</p>
-            <button data-action="expand" ${shortfall > 0 ? 'disabled' : ''}>Open location ${game.expansions + 2} for ${cash(cost)}</button>
-            ${shortfall > 0 ? '<p class="muted">You need another ' + cash(shortfall) + ' to expand.</p>' : ''}
-        </section>
+        ${locationPanel()}
         <section class="content-panel danger-panel"><h2>Business controls</h2>
             <p class="muted">${PRACTICE ? 'Resetting only clears this practice run.' : 'Resetting permanently deletes this company from this browser.'}</p>
             <button class="danger-button" data-action="reset">Reset and start a new business</button>
@@ -525,7 +559,9 @@ function submit(event) {
         const industry = value('industry');
         const description = value('description');
         if (!name || !industry || !description) return formError('Please complete all fields.');
-        game = sim.migrate({ name, industry, description, products: [] });
+        const city = value('city');
+        if (!sim.ukCities.includes(city)) return formError('Choose a UK city for your headquarters.');
+        game = sim.migrate({ name, industry, description, cities: [city], products: [] });
         finish('new-product');
     } else if (form === 'launch') {
         const product = {
@@ -626,12 +662,23 @@ function action(event) {
         case 'cancel-product': navigate('products'); break;
         case 'competition': navigate('competition'); break;
         case 'advance': planWeek(); break;
+        case 'markets':
+            navigate('strategy');
+            byId('internationalMarkets').scrollIntoView({ block: 'start' });
+            break;
+        case 'name-location':
         case 'expand': {
+            const city = value('branchCity');
+            if (!sim.ukCities.includes(city) || game.cities.includes(city)) return formError('Choose an available UK city.');
+            const naming = el.dataset.action === 'name-location';
             const cost = sim.expansionCost(game);
-            ask('Open location ' + (game.expansions + 2) + '?',
-                'This costs ' + cash(cost) + ' and will leave you with ' + cash(game.money - cost) + '.',
-                'Open location', () => {
-                    if (sim.expand(game)) finish('business', 'Location opened. Your demand bonus is now +' + game.expansions * 12 + '%.');
+            ask(naming ? 'Set ' + city + ' as your ' + (game.cities.length ? 'branch' : 'headquarters') + '?' : 'Open a branch in ' + city + '?',
+                naming ? 'This location is permanent. There is no charge.' :
+                    'This costs ' + cash(cost) + ' and will leave you with ' + cash(game.money - cost) + '.',
+                naming ? 'Set location' : 'Open branch', () => {
+                    if (naming && sim.nameLocation(game, city)) finish('business', 'Location set to ' + city + '.');
+                    else if (!naming && sim.expand(game, city)) finish('business', city + ' branch opened. Your demand bonus is now +' + game.expansions * 12 + '%.');
+                    else formError('This location is unavailable. Check your cash and company value.');
                 });
             break;
         }

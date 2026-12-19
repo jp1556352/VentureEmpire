@@ -213,7 +213,11 @@ test('two years in all eight sectors reconcile graphs, inventory, loans, ledger 
         for (let i = 0; i < 104; i++) {
             if (!(i % 5)) sim.manufacture(g,p,Math.min(25,sim.capacity(g)-p.stock));
             if (!(i % 15) && i < 45) sim.research(g,p);
-            if (i === 46) sim.expand(g);
+            if (i === 46) {
+                assert.ok(sim.nameLocation(g, 'Amesbury'));
+                const eligible = sim.ukUnlocked(g) && g.money >= sim.expansionCost(g);
+                assert.equal(sim.expand(g, 'Bristol'), eligible);
+            }
             const choices = sim.decisions(g).filter(c => !c.cost || c.cost<=g.money);
             const choice = choices[Math.floor(random()*choices.length)];
             assert.ok(sim.advance(g,random,choice.id),industry+' week '+i);

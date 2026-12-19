@@ -160,15 +160,17 @@ test('staff roles benefit the relevant activity and removal stops payroll', () =
 
 test('expansion charges the displayed amount, increases demand, persists and rejects overspending', () => {
     const game = trading();
+    assert.ok(sim.nameLocation(game, 'London'));
+    game.awards.uk = 1;
     assert.equal(sim.expansionCost(game), 12000);
     const base = sim.advance(reload(game), fixed).sold;
-    assert.ok(sim.expand(game));
+    assert.ok(sim.expand(game, 'Leeds'));
     assert.equal(game.money, 33000);
     assert.equal(sim.expansionCost(game), 20000);
     assert.ok(sim.advance(game, fixed).sold > base);
-    assert.ok(sim.expand(game));
+    assert.ok(sim.expand(game, 'Amesbury'));
     const before = reload(game);
-    assert.equal(sim.expand(game), false);
+    assert.equal(sim.expand(game, 'Glasgow'), false);
     assert.deepEqual(game, before);
     checkBalance(game);
 });
@@ -216,4 +218,55 @@ test('long runs bound reputation and ledger size without discarding totals', () 
     assert.equal(game.reputation, 100);
     assert.ok(game.competitors.every(r => r.reputation <= 100));
     assert.deepEqual(reload(game), game);
+});
+
+test('UK expansion uses company value and stays unlocked after paying the branch fee', () => {
+    const g = sim.migrate({ products: [], cities: ['Amesbury'], money: 4999799.99, reputation: 1 });
+    assert.equal(sim.valueOfCompany(g), 4999999.99);
+    const before = reload(g);
+    assert.equal(sim.expand(g, 'London'), false);
+    assert.deepEqual(g, before);
+    g.money = 4999800;
+    assert.equal(sim.valueOfCompany(g), 5000000);
+    for (const city of ['Paris', 'Amesbury', undefined, '']) assert.equal(sim.expand(g, city), false);
+    assert.ok(sim.expand(g, 'London'));
+    assert.equal(g.money, 4987800);
+    assert.ok(sim.valueOfCompany(g) < 5000000);
+    const saved = reload(g);
+    assert.ok(sim.ukUnlocked(saved));
+    assert.equal(sim.expand(saved, 'London'), false);
+    assert.ok(sim.expand(saved, 'Cardiff'));
+    assert.deepEqual(saved.cities, ['Amesbury', 'London', 'Cardiff']);
+    assert.equal(sim.strategyAPI.enterCountry(saved, 0), false);
+});
+
+test('overseas markets unlock at £10m without requiring a UK branch', () => {
+    const g = sim.migrate({ products: [], cities: ['London'], money: 9999999.99 });
+    const api = sim.strategyAPI;
+    assert.equal(api.enterCountry(g, 0), false);
+    assert.equal(g.money, 9999999.99);
+    g.money = 10000000;
+    assert.ok(api.enterCountry(g, 0));
+    assert.equal(g.money, 9982000);
+    const saved = reload(g);
+    assert.ok(sim.ukUnlocked(saved));
+    assert.ok(sim.overseasUnlocked(saved));
+    assert.ok(api.enterCountry(saved, 1));
+    saved.money = 10;
+    assert.equal(api.enterCountry(saved, 2), false);
+});
+
+test('legacy locations keep their demand and can be named for free without adding branches', () => {
+    const g = sim.migrate({products: [], expansions:1, strategy:{countries:['Ireland']}});
+    assert.equal(sim.nameLocation(g, 'Paris'), false);
+    assert.ok(sim.nameLocation(g, 'Amesbury'));
+    assert.equal(sim.nameLocation(g, 'Amesbury'), false);
+    assert.ok(sim.nameLocation(g, 'Edinburgh'));
+    assert.equal(sim.nameLocation(g, 'Belfast'), false);
+    assert.equal(sim.expand(g, 'Belfast'), false);
+    assert.equal(g.money, 50000);
+    assert.equal(g.expansions, 1);
+    assert.deepEqual(reload(g).cities, ['Amesbury','Edinburgh']);
+    assert.deepEqual(reload(g).strategy.countries, ['Ireland']);
+    assert.equal(sim.strategyAPI.enterCountry(g, 1), false);
 });

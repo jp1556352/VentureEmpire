@@ -71,7 +71,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
 
 function createCompany(ui) {
     ui.click('create');
-    ui.form('create', { companyName: 'A <b>name</b>', industry: 'Technology', description: 'Computers' });
+    ui.form('create', { companyName: 'A <b>name</b>', city: 'Amesbury', industry: 'Technology', description: 'Computers' });
 }
 
 function launch(ui) {
@@ -98,7 +98,7 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     assert.match(ui.screen.innerHTML, /A &lt;b&gt;name/);
 });
 
-test('controls change only the selected product, employee or location after confirmation', () => {
+test('controls change only the selected product or employee after confirmation', () => {
     const ui = workspace();
     createCompany(ui);
     launch(ui);
@@ -128,12 +128,41 @@ test('controls change only the selected product, employee or location after conf
     ui.confirm();
     assert.equal(ui.game().employees.length, 0);
     ui.go('business');
+    assert.match(ui.screen.innerHTML, /Amesbury/);
+    assert.match(ui.screen.innerHTML, /£5m company value/);
+    assert.doesNotMatch(ui.screen.innerHTML, /data-action="expand"/);
+});
+
+test('setup requires a city from the UK list and saves the chosen HQ', () => {
+    const ui = workspace();
+    ui.click('create');
+    assert.match(ui.screen.innerHTML, /<option>Amesbury<\/option>/);
+    const fields = { companyName:'NovaTech', industry:'Technology', description:'Computers' };
+    for (const city of ['', 'Paris']) {
+        ui.form('create', {...fields, city});
+        assert.equal(ui.game(), null);
+        assert.match(ui.get('errorMessage').textContent, /Choose a UK city/);
+    }
+    ui.form('create', {...fields, city:'Amesbury'});
+    assert.deepEqual(ui.game().cities, ['Amesbury']);
+});
+
+test('choose a new city, cancel or confirm it, then reload', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({ products:[], money:5000000, cities:['Amesbury'] }));
+    const ui = workspace({localStorage});
+    ui.go('business');
+    assert.doesNotMatch(ui.screen.innerHTML, /<option>Amesbury<\/option>/);
+    ui.get('branchCity').value = 'Manchester';
     ui.click('expand');
     ui.get('cancel').onclick();
     assert.equal(ui.game().expansions, 0);
     ui.click('expand');
     ui.confirm();
     assert.equal(ui.game().expansions, 1);
+    assert.deepEqual(workspace({localStorage}).game().cities, ['Amesbury','Manchester']);
+    assert.match(ui.screen.innerHTML, /data-action="expand"/);
+    assert.doesNotMatch(ui.screen.innerHTML, /<option>Manchester<\/option>/);
 });
 
 test('practice survives a reload but cannot read, replace or reset the normal company', () => {
@@ -258,6 +287,33 @@ test('strategy controls render and investments, suppliers and contracts persist'
     ui.form('strategyBid',{cProduct:0,cOffer:0,cMarkup:1});
     assert.equal(ui.game().strategy.contracts[0].status,'Active');
     ui.go('strategy');
+    assert.match(ui.screen.innerHTML,/Locked until £10m/);
+    assert.match(ui.screen.innerHTML,/data-action="strategy-country" data-id="0" disabled/);
+});
+
+test('international expansion controls work at £10m',()=>{
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({ products:[], money:10000000, cities:['Belfast'] }));
+    const ui=workspace({localStorage});
+    ui.go('strategy');
     ui.click('strategy-country','0');ui.confirm();
+    assert.match(ui.screen.innerHTML,/Market open/);
+    assert.doesNotMatch(ui.screen.innerHTML,/Locked until/);
     assert.deepEqual(ui.game().strategy.countries,['Ireland']);
+});
+
+test('older companies can label existing locations before unlocking new ones', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({ products:[], money:67000, expansions:1 }));
+    const ui = workspace({localStorage});
+    ui.go('business');
+    for (const city of ['Glasgow', 'Amesbury']) {
+        ui.get('branchCity').value = city;
+        ui.click('name-location');
+        ui.confirm();
+    }
+    assert.doesNotMatch(ui.screen.innerHTML, /data-action="(name-location|expand)"/);
+    const saved = workspace({localStorage}).game();
+    assert.equal(saved.money, 67000);
+    assert.deepEqual(saved.cities, ['Glasgow','Amesbury']);
 });

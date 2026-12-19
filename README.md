@@ -2,21 +2,27 @@
 
 [Play Venturely](https://jp1556352.github.io/Venturely/) · [Try practice mode](https://jp1556352.github.io/Venturely/?practice=1)
 
-Start with £50,000 and compete with three simulated companies. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
+Start with £50,000 and compete with three simulated companies. Choose your headquarters from 23 UK locations, including Amesbury. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 0.6
+## Playing version 0.6.1
 
 | Section | Decisions and results |
 | --- | --- |
 | Dashboard | Check weekly results, market events and your charts. Move the pointer, tap the chart or use the arrow keys to inspect a week. |
-| My Business | Review your industry's advantage and your valuation. A second location costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand. |
+| My Business | Review your industry's advantage and your valuation. At £5m company value you can open branches in other UK cities. A second location costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand. |
 | Products | Choose your budget and price. Pause sales or research automation, a premium edition and wider distribution. Each project costs money once and takes one to four weeks. |
 | Warehouse | Manufacturing in batches saves 10%, or 20% for Food & Drink. Orders use stock first. Switch to stock only to stop selling when the warehouse runs out. |
 | Marketing | Pay once for four trading weeks of extra demand. Marketing staff improve the reach of active campaigns. |
 | Competition | Compare weekly share and lifetime scores. Rivals introduce new products and respond to your prices. |
 | Employees | Staff collect wages every week. Train employees to improve their performance and qualify them for promotion. Low pay or negative cash reduces morale. Employees resign at zero morale. |
 | Finances | Track revenue, profit, costs, closing cash and share of units sold. Review loan repayments and export the most recent 1,000 cash transactions as CSV. |
-| Achievements | Unlock nine permanent milestones for your company, from the first sale to a £1bn valuation. |
+| Achievements | Unlock eleven permanent milestones for your company, from the first sale to a £1bn valuation. |
+
+## Expanding your business
+
+Check **My Business** for location choices and progress. Each UK city can host one location. At £10m company value, open **Company strategy → International markets** to enter Ireland, Canada, Japan or France. You can expand overseas directly from your headquarters. Both unlocks are permanent, even if your valuation falls. You still need enough cash to pay each opening fee.
+
+Companies saved before 0.6.1 keep their locations, demand bonuses and open international markets. Choose cities for existing locations for free in **My Business**.
 
 ## Reading the numbers
 

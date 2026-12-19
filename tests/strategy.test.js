@@ -28,6 +28,7 @@ test('investors dilute ownership, listing raises cash and share price tracks val
 });
 test('country entry, acquisition and design affect future trading',()=>{
     const g=start(), base=reload(g);
+    g.money=10000000;
     assert.ok(api.enterCountry(g,0));
     assert.equal(api.enterCountry(g,0),false);
     assert.ok(api.setFeature(g,g.products[0],1));

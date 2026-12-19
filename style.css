@@ -355,7 +355,7 @@ button:hover {
     margin: 12px 0 30px;
 }
 
-.setup-panel label {
+.setup-panel label, .locations label {
     display: block;
     font-size: 12px;
     font-weight: 700;
@@ -364,6 +364,7 @@ button:hover {
 
 .setup-panel input,
 .setup-panel select,
+.locations select,
 .setup-panel textarea {
     width: 100%;
     background: #0b1018;
@@ -378,6 +379,7 @@ button:hover {
 
 .setup-panel input:focus,
 .setup-panel select:focus,
+.locations select:focus,
 .setup-panel textarea:focus {
     border-color: var(--accent);
 }
@@ -488,6 +490,12 @@ button:hover {
     grid-template-columns: repeat(3,minmax(0,1fr));
     gap: 14px;
 }
+
+.city-grid { grid-template-columns: 3fr 2fr; }
+.locations select { max-width: 300px; margin-right: 12px; }
+.locations .muted { margin: 12px 0; }
+.locations progress { accent-color: var(--accent); }
+#internationalMarkets { scroll-margin-top: 20px; }
 
 .form-grid label {
     margin-top: 22px;
@@ -862,7 +870,7 @@ button:disabled { opacity: .55; cursor: not-allowed; transform: none; }
     .button-row, .welcome .button-row { gap: 10px; margin-top: 18px; }
     .button-row button, .welcome .button-row button { margin-top: 0; padding-inline: 12px; }
     dialog .button-row, .setup-panel .button-row { margin-top: 18px; }
-    .setup-panel input, .setup-panel select, .setup-panel textarea { font-size: 16px; }
+    .setup-panel input, .setup-panel select, .locations select, .setup-panel textarea { font-size: 16px; }
     .form-grid { grid-template-columns: 1fr; gap: 0; }
     .stat-card h3 { font-size: clamp(14px, 4vw, 18px); }
     .header-actions .small-button { font-size: 12px; min-height: 40px; }

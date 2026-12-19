@@ -3,6 +3,14 @@
 // The same rules run in the browser and in the dependency-free test suite.
 const Simulation = (() => {
     const STARTING_CAPITAL = 50000;
+    const ukCities = [
+        'Amesbury', 'Belfast', 'Birmingham', 'Bradford', 'Brighton', 'Bristol',
+        'Cambridge', 'Cardiff', 'Coventry', 'Edinburgh', 'Glasgow', 'Leeds',
+        'Leicester', 'Liverpool', 'London', 'Manchester', 'Newcastle upon Tyne',
+        'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
+    ];
+    const ukTarget = 5000000;
+    const overseasTarget = 10000000;
     const LEDGER_LIMIT = 1000;
     const HISTORY_LIMIT = 104;
     const salaries = { Management: 800, Sales: 450, Marketing: 500, Operations: 400, 'Product development': 550 };
@@ -88,8 +96,12 @@ const Simulation = (() => {
         }));
         const unreported = transactions.reduce((sum, t) =>
             t.date === 'Week ' + week && t.amount < 0 ? sum - t.amount : sum, 0);
+        // Older saves have a location count but no names. Keep their existing bonuses.
+        const expansions = count(data.expansions);
+        const cities = Array.isArray(data.cities)
+            ? [...new Set(data.cities.filter(city => ukCities.includes(city)))].slice(0, expansions + 1) : [];
         return {
-            strategy: restoreStrategy(data.strategy),
+            cities, expansions, strategy: restoreStrategy(data.strategy),
             awards: Object.fromEntries(milestones.filter(m => count(data.awards?.[m.id])).map(m => [m.id, count(data.awards[m.id])])),
             name: text(data.name, 'My Business'), industry, description: text(data.description),
             money: round(number(data.money, STARTING_CAPITAL)),
@@ -100,7 +112,7 @@ const Simulation = (() => {
                 balance: round(number(data.loan.balance)), weeksLeft: Math.max(1, count(data.loan.weeksLeft)), rate: number(data.loan.rate, 0.01)
             } : null,
             deficitWeeks: Math.min(3, count(data.deficitWeeks)), bankrupt: Boolean(data.bankrupt),
-            expansions: count(data.expansions), competitors: rivals(industry, list(data.competitors)),
+            competitors: rivals(industry, list(data.competitors)),
             products,
             employees: list(data.employees).map((e, i) => ({
                 id: text(e.id, 'e-' + i), name: text(e.name, 'Team member'), role: text(e.role, 'Operations'),
@@ -348,11 +360,24 @@ const Simulation = (() => {
     const payroll = game => round(game.employees.reduce((total, e) => total + e.salary, 0));
     const expansionCost = game => 12000 + game.expansions * 8000;
 
-    function expand(game) {
-        if (game.bankrupt) return false;
+    const ukUnlocked = game => Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
+    const overseasUnlocked = game => Boolean(game.awards.overseas) || valueOfCompany(game) >= overseasTarget;
+    const availableCity = (game, city) => ukCities.includes(city) && !game.cities.includes(city);
+
+    function nameLocation(game, city) {
+        if (game.bankrupt || game.cities.length >= game.expansions + 1 || !availableCity(game, city)) return false;
+        game.cities.push(city);
+        return true;
+    }
+
+    function expand(game, city) {
+        if (game.bankrupt || !ukUnlocked(game) || game.cities.length !== game.expansions + 1 ||
+            !availableCity(game, city)) return false;
         const cost = expansionCost(game);
         if (game.money < cost) return false;
-        transaction(game, 'Business expansion: new location', -cost);
+        award(game); // Record the qualifying valuation before deducting the entry fee.
+        transaction(game, 'Business expansion: ' + city, -cost);
+        game.cities.push(city);
         game.expansions++;
         return true;
     }
@@ -457,6 +482,8 @@ const Simulation = (() => {
         { id: 'trust', title: 'Household name', goal: 'Reach 75 reputation', target: 75, read: g => g.reputation },
         { id: 'leader', title: 'Market leader', goal: 'Rank first in your industry', target: 1, read: g => rankings(g)[0].player ? 1 : 0 },
         { id: 'million', title: 'Seven figures', goal: 'Reach £1m in sales', target: 1000000, read: g => g.finances.revenue },
+        { id: 'uk', title: 'UK expansion', goal: 'Reach a £5m valuation to open UK branches', target: ukTarget, read: valueOfCompany },
+        { id: 'overseas', title: 'International expansion', goal: 'Reach a £10m valuation to enter overseas markets', target: overseasTarget, read: valueOfCompany },
         { id: 'billion', title: 'Unicorn', goal: 'Reach a £1bn valuation', target: 1000000000, read: valueOfCompany }
     ];
     function award(game) {
@@ -638,7 +665,9 @@ const Simulation = (() => {
     }
     function enterCountry(game, index) {
         const c = countries[index];
-        if (game.bankrupt || !Number.isInteger(index) || !c || game.strategy.countries.includes(c.name) || game.money < c.cost) return false;
+        if (game.bankrupt || !overseasUnlocked(game) || !Number.isInteger(index) || !c ||
+            game.strategy.countries.includes(c.name) || game.money < c.cost) return false;
+        award(game);
         transaction(game, 'International expansion: ' + c.name, -c.cost);
         game.strategy.countries.push(c.name);
         return true;
@@ -818,6 +847,7 @@ const Simulation = (() => {
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
+        ukCities, ukTarget, overseasTarget, ukUnlocked, overseasUnlocked, nameLocation,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, exportCSV
     };

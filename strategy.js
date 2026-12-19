@@ -9,10 +9,11 @@ function strategyPage() {
         <h2>${title}</h2><p class="muted">${description}</p></div><div class="item-grid">${cards.join('')}</div></section>`;
     const equity = api.investors.map((o,i) => card(o.name, `<p class="muted">${cash(o.amount)} for ${o.percent}% ownership.</p>
         ${btn('invest',i,'Accept investment',s.listed || s.ownership-o.percent<50)}`));
+    const overseas = sim.overseasUnlocked(game);
     const countryCards = api.countries.map((c,i) => card(c.name, `<p class="muted">Entry ${cash(c.cost)} · ${c.currency}
         · £1 = ${c.rate} ${c.currency} (fixed game rate). Extra 15% reach, plus 10% for ${esc(c.preference)}.</p>
         <p>At your list price: ${game.products[0] ? new Intl.NumberFormat('en-GB',{style:'currency',currency:c.currency}).format(game.products[0].price*c.rate) : 'Launch a product first'}</p>
-        ${btn('country',i,s.countries.includes(c.name) ? 'Market open' : 'Enter market',s.countries.includes(c.name)||game.money<c.cost)}`));
+        ${btn('country',i,s.countries.includes(c.name) ? 'Market open' : overseas ? 'Enter market' : 'Locked until £10m',!overseas||s.countries.includes(c.name)||game.money<c.cost)}`));
     const rivalCards = game.competitors.map((r,i) => card(r.name, `<p class="muted">${esc(r.strategy)} strategy ·
         ${units(r.lines)} products · ${cash(r.revenue)} lifetime sales.</p>
         ${btn('acquire',i,s.acquisitions.includes(r.id) ? 'Acquired' : 'Acquire · ' + cash(sim.strategyAPI.acquisitionPrice ? sim.strategyAPI.acquisitionPrice(game,i) : 0),s.acquisitions.includes(r.id)||game.money<api.acquisitionPrice(game,i))}`));
@@ -34,7 +35,10 @@ function strategyPage() {
         ${s.listed ? btn('issue',0,'Issue 100 shares',s.ownership<50||s.sharePrice<=0) : ''}
         <p class="muted">Economic cycle · ${esc(s.cycle)} · inflation ${s.inflation}% · benchmark rate ${s.rates}% · price index ${s.index.toFixed(2)}</p></section>
         ${section('Private investment','Accept funding in exchange for a stake.',equity)}
-        ${section('International markets','Entry costs are in pounds. Exchange rates are fixed for this simulation.',countryCards)}
+        <div id="internationalMarkets">
+            ${section('International markets',overseas ? 'Entry costs are in pounds. Exchange rates are fixed for this simulation.'
+                : 'Reach £10m in company value to enter new markets. Current value ' + cash(sim.valueOfCompany(game)) + '.',countryCards)}
+        </div>
         ${section('Takeovers','Acquire a rival and its product range. Each acquisition adds 10% to reach.',rivalCards)}
         ${section('Suppliers','Choose a supplier for new orders. Failed deliveries are refunded.',supplierCards)}
         <section class="content-panel"><h2>Supply orders</h2>
