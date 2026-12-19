@@ -15,7 +15,7 @@ const industries = Object.keys(sim.sectors);
 const categories = ['Electronics', 'Automotive', 'Clothing', 'Food & Drink', 'Software', 'Accessories', 'Services', 'Other'];
 const screens = {
     dashboard, business: companyPage, products: productsPage, 'new-product': productForm,
-    achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
+    strategy: strategyPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 
 function esc(value) {
@@ -359,6 +359,8 @@ function productsPage() {
                 <button class="secondary-button" data-action="edit-price" data-id="${esc(p.id)}">Change price</button>
                 <button class="secondary-button" data-action="toggle-product" data-id="${esc(p.id)}">${p.active ? 'Pause sales' : 'Resume sales'}</button>
             </div>
+            <p class="muted">Product design · ${sim.strategyAPI.featureOptions[p.features].name}</p>
+            <a class="inline-link" href="#strategy">Customise product design</a>
             ${researchPanel(p)}
         </article>`);
     return header('PRODUCT PORTFOLIO', 'Products') + `
@@ -450,6 +452,7 @@ function roleGuide() {
     const role = value('employeeRole');
     byId('employeeSalary').value = sim.salaries[role];
     byId('roleGuide').textContent = {
+        Management: 'Each manager improves other staff effectiveness by 10%, up to 30% extra.',
         Sales: 'Adds 10 potential customers per week before other effects.',
         Marketing: 'Adds 20% to the reach of active campaigns, up to 100% extra.',
         Operations: 'Cuts production costs by 5% of the base cost, up to 25% off.',
@@ -514,6 +517,8 @@ function competitionPage() {
 function submit(event) {
     event.preventDefault();
     const form = event.target.id;
+    if (form === 'strategyOrder') return strategyOrder();
+    if (form === 'strategyBid') return strategyBid();
     if (form === 'batch') return orderBatch(event.target);
     if (form === 'create' && !game) {
         const name = value('companyName');
@@ -579,6 +584,7 @@ function ask(title, copy, label, onConfirm, price = null) {
 function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
+    if (el.dataset.action.startsWith('strategy-')) return strategyAction(el);
     if (el.dataset.action === 'metric') return Trends.choose(game, el);
     const p = game?.products.find(item => item.id === el.dataset.id);
     switch (el.dataset.action) {
@@ -595,7 +601,7 @@ function action(event) {
             const offer = sim.loanOffers[index];
             const due = sim.payment({ balance: offer.amount, weeksLeft: offer.weeks });
             ask('Borrow ' + cash(offer.amount) + '?', 'The first payment of ' + cash(due.total) +
-                ' is due when you advance. Pay back the principal over ' + offer.weeks + ' weeks plus 1% weekly interest on the balance.',
+                ' is due when you advance. Pay back the principal over ' + offer.weeks + ' weeks plus ' + (sim.loanRate(game)*100).toFixed(2) + '% weekly interest on the balance.',
                 'Take loan', () => {
                     if (sim.borrow(game, index)) finish('finances', 'Loan received. Your next payment is ' + cash(due.total) + '.');
                 });

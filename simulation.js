@@ -5,7 +5,7 @@ const Simulation = (() => {
     const STARTING_CAPITAL = 50000;
     const LEDGER_LIMIT = 1000;
     const HISTORY_LIMIT = 104;
-    const salaries = { Sales: 450, Marketing: 500, Operations: 400, 'Product development': 550 };
+    const salaries = { Management: 800, Sales: 450, Marketing: 500, Operations: 400, 'Product development': 550 };
     const channels = { 'Social media': 1, 'Search advertising': 1.1, 'Influencer promotion': 1.25, 'Local promotion': 0.8 };
     const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
     const clamp = (n, max) => Math.max(0, Math.min(max, n));
@@ -43,6 +43,7 @@ const Simulation = (() => {
                 averagePrice: Math.max(0.01, round(number(r.averagePrice, price * sector({industry}).scale))),
                 unitsSold: count(r.unitsSold), revenue: round(Math.max(0, number(r.revenue))),
                 lines: Math.max(1, count(r.lines)), move: text(r.move, 'Standard pricing'),
+                strategy: text(r.strategy, ['Growth','Value','Premium'][firms.findIndex(f => f[0] === id)]),
                 lastSold: count(r.lastSold)
             };
         });
@@ -58,6 +59,7 @@ const Simulation = (() => {
                 category: text(p.category, 'Other'), description: text(p.description),
                 developmentCost: Math.max(0, round(number(p.developmentCost))),
                 unitCost: Math.max(0.01, round(number(p.unitCost, price * 0.4))),
+                features: restoreFeatures(p.features),
                 tier: Math.min(upgrades.length, count(p.tier)), research: count(p.research),
                 priceScale: clamp(number(p.priceScale, 1), 15) || 1,
                 stock: count(p.stock), stockValue: count(p.stock) ? Math.max(0, round(number(p.stockValue))) : 0,
@@ -87,6 +89,7 @@ const Simulation = (() => {
         const unreported = transactions.reduce((sum, t) =>
             t.date === 'Week ' + week && t.amount < 0 ? sum - t.amount : sum, 0);
         return {
+            strategy: restoreStrategy(data.strategy),
             awards: Object.fromEntries(milestones.filter(m => count(data.awards?.[m.id])).map(m => [m.id, count(data.awards[m.id])])),
             name: text(data.name, 'My Business'), industry, description: text(data.description),
             money: round(number(data.money, STARTING_CAPITAL)),
@@ -94,7 +97,7 @@ const Simulation = (() => {
             event: Object.hasOwn(events, data.event) ? data.event : 'normal',
             warehouses: count(data.warehouses),
             loan: data.loan && number(data.loan.balance) > 0 ? {
-                balance: round(number(data.loan.balance)), weeksLeft: Math.max(1, count(data.loan.weeksLeft))
+                balance: round(number(data.loan.balance)), weeksLeft: Math.max(1, count(data.loan.weeksLeft)), rate: number(data.loan.rate, 0.01)
             } : null,
             deficitWeeks: Math.min(3, count(data.deficitWeeks)), bankrupt: Boolean(data.bankrupt),
             expansions: count(data.expansions), competitors: rivals(industry, list(data.competitors)),
@@ -191,7 +194,7 @@ const Simulation = (() => {
 
     function productionFactor(game, p) {
         const ops = staffPower(game, 'Operations');
-        return Math.max(0.75, 1 - ops * 0.05) * (p?.tier >= 1 ? 0.85 : 1) * (events[game.event].cost || 1);
+        return Math.max(0.75, 1 - ops * 0.05) * supplyFactor(game) * featureCost(p) * economyFactor(game) * (p?.tier >= 1 ? 0.85 : 1) * (events[game.event].cost || 1);
     }
     const batchDiscount = game => game.industry === 'Food & Drink' ? 20 : 10;
     function batchCost(game, p, quantity) {
@@ -200,7 +203,7 @@ const Simulation = (() => {
     function manufacture(game, p, quantity) {
         if (game.bankrupt) return false;
         if (!game.products.includes(p) || !Number.isSafeInteger(quantity) || quantity < 1 ||
-            quantity + stocked(game) > capacity(game)) return false;
+            quantity + stocked(game) + game.strategy.orders.reduce((n,o) => n+o.quantity,0) > capacity(game)) return false;
         const cost = batchCost(game, p, quantity);
         if (!validAmount(cost, 0.01, game.money)) return false;
         transaction(game, p.name + ': manufactured ' + quantity + ' units', -cost, true);
@@ -210,8 +213,12 @@ const Simulation = (() => {
     }
     // Stock is an asset until sold. Moving its weighted cost into expenses
     // must not deduct the cash a second time.
+    function reservedStock(game, p) {
+        return Math.min(p.stock, game.strategy.contracts.filter(c => c.status === 'Active' && c.product === p.id)
+            .reduce((n,c) => n + c.quantity, 0));
+    }
     function fulfil(game, p, units) {
-        const held = Math.min(p.stock, units);
+        const held = Math.min(p.stock - reservedStock(game,p), units);
         const prepaid = held ? round(p.stockValue * held / p.stock) : 0;
         p.stock -= held;
         p.stockValue = round(p.stockValue - prepaid);
@@ -225,16 +232,17 @@ const Simulation = (() => {
     const loanOffers = [
         { amount: 5000, weeks: 12 }, { amount: 15000, weeks: 24 }, { amount: 30000, weeks: 36 }
     ];
+    const loanRate = game => Math.max(0.005, (game.strategy.rates - 3) / 100);
     function payment(loan) {
         if (!loan) return { principal: 0, interest: 0, total: 0 };
         const principal = round(loan.balance / loan.weeksLeft);
-        const interest = round(loan.balance * 0.01);
+        const interest = round(loan.balance * (loan.rate ?? 0.01));
         return { principal, interest, total: round(principal + interest) };
     }
     function borrow(game, offerIndex) {
         const offer = loanOffers[offerIndex];
         if (game.bankrupt || !Number.isInteger(offerIndex) || game.loan || !offer) return false;
-        game.loan = { balance: offer.amount, weeksLeft: offer.weeks };
+        game.loan = { balance: offer.amount, weeksLeft: offer.weeks, rate: loanRate(game) };
         transaction(game, 'Loan received', offer.amount, true);
         return true;
     }
@@ -264,7 +272,7 @@ const Simulation = (() => {
     function valueOfCompany(game) {
         const assets = game.products.reduce((sum, p) => sum + p.developmentCost * 0.5, 0);
         const profit = game.finances.revenue - game.finances.expenses;
-        return round(Math.max(0, game.money - (game.loan?.balance || 0) + inventory(game) + assets + game.expansions * 6000 +
+        return round(Math.max(0, game.money - (game.loan?.balance || 0) + inventory(game) + Object.values(game.strategy.acquisitionValues).reduce((a,b) => a+b, 0) + game.strategy.orders.reduce((a,o) => a+o.cost, 0) + assets + game.expansions * 6000 +
             Math.max(0, profit) * 0.5 + game.reputation * 200));
     }
 
@@ -274,7 +282,7 @@ const Simulation = (() => {
             !validAmount(product.developmentCost, 100, game.money) ||
             !validAmount(product.unitCost) || !validAmount(product.price)) return false;
         transaction(game, 'Product development: ' + product.name, -product.developmentCost);
-        game.products.push({ ...product, tier: 0, research: 0, priceScale: sector(game).scale, stock: 0, stockValue: 0, stockOnly: false, missed: 0,
+        game.products.push({ ...product, features: restoreFeatures(product.features), tier: 0, research: 0, priceScale: sector(game).scale, stock: 0, stockValue: 0, stockOnly: false, missed: 0,
             id: id('p'), unitsSold: 0, lastSold: 0, revenue: 0, active: true });
         return true;
     }
@@ -320,7 +328,9 @@ const Simulation = (() => {
         return (1 + e.skill * 0.2 + e.level * 0.3) * (e.morale < 35 ? 0.7 : 1);
     }
     function staffPower(game, role) {
-        const multiplier = game.industry === 'Other Services' ? 1.25 : 1;
+        const managers = game.employees.filter(e => e.role === 'Management').length;
+        const multiplier = (game.industry === 'Other Services' ? 1.25 : 1) *
+            (role === 'Management' ? 1 : 1 + Math.min(0.3, managers * 0.1));
         return multiplier * game.employees.reduce((sum, e) => sum + (e.role === role ? performance(e) : 0), 0);
     }
     function updateMorale(game, week, change) {
@@ -383,7 +393,7 @@ const Simulation = (() => {
 
     function rivalPressure(game) {
         const base = marketPrice(game);
-        return game.competitors.reduce((sum, r) => sum +
+        return game.competitors.filter(r => !game.strategy.acquisitions.includes(r.id)).reduce((sum, r) => sum +
             Math.max(0, 1 - r.averagePrice / base) * 0.12 + Math.min(0.04, (r.lines - 1) * 0.006), 0);
     }
 
@@ -397,9 +407,12 @@ const Simulation = (() => {
         const prices = game.products.filter(p => p.active).map(p => p.price);
         const playerPrice = prices.length ? Math.min(...prices) : base;
         for (const [index, rival] of game.competitors.entries()) {
-            const appeal = Math.max(0.8, Math.min(1.35, base / rival.averagePrice));
+            const tactics = ['Growth','Value','Premium'][index];
+            rival.strategy = game.strategy.cycle === 'Recession' ? 'Cost control' : tactics;
+            const appeal = Math.max(0.8, Math.min(1.35, base / rival.averagePrice)) *
+                (tactics === 'Growth' ? 1.08 : tactics === 'Value' ? 1.04 : 0.96);
             const variety = 1 + Math.min(0.35, (rival.lines - 1) * 0.04);
-            const units = Math.floor((11 + rival.reputation / 4 + random() * 12) * (1 - pressure) *
+            const units = game.strategy.acquisitions.includes(rival.id) ? 0 : Math.floor((11 + rival.reputation / 4 + random() * 12) * (1 - pressure) *
                 appeal * variety / Math.pow(sector(game).scale, 0.9));
             rival.lastSold = units;
             rival.unitsSold += units;
@@ -407,7 +420,9 @@ const Simulation = (() => {
             rival.reputation = round(Math.min(100, rival.reputation + units * 0.035));
 
             // Rival moves are visible before the player sets next week's prices.
-            const target = base * [0.94, 0.78, 1.12][index];
+            const cycle = game.strategy.cycle === 'Recession' ? 0.93 :
+                game.strategy.cycle === 'Expansion' && index === 0 ? 1.06 : 1;
+            const target = base * [0.94, 0.78, 1.12][index] * cycle;
             if ((game.week + index * 2) % 6 === 0) {
                 rival.lines++;
                 rival.move = 'Launched product ' + rival.lines;
@@ -428,7 +443,7 @@ const Simulation = (() => {
             unitsSold: game.products.reduce((sum, p) => sum + p.unitsSold, 0),
             lastSold: game.lastWeek?.sold || 0, player: true
         };
-        return [player, ...game.competitors]
+        return [player, ...game.competitors.filter(r => !game.strategy.acquisitions.includes(r.id))]
             .map(r => ({ ...r, score: round(r.revenue + r.unitsSold * 20 + r.reputation * 100) }))
             .sort((a, b) => b.score - a.score);
     }
@@ -479,6 +494,7 @@ const Simulation = (() => {
         const plan = decisions(game).find(o => o.id === choice);
         if (!plan || (plan.cost && game.money < plan.cost)) return null;
         const week = { week: game.week, news: [], missed: 0, sold: 0, revenue: 0, production: 0, wages: payroll(game) };
+        closeContracts(game, week);
         if (plan.cost) transaction(game, plan.label, -plan.cost);
         if (plan.id !== 'standard') week.news.push('Weekly decision · ' + plan.label);
         const event = events[game.event];
@@ -489,7 +505,7 @@ const Simulation = (() => {
             (game.industry === 'Entertainment' ? 1.5 : 1);
         const campaignDemand = game.campaigns.reduce((sum, c) => sum + (c.weeksRemaining ? c.boost : 0), 0);
         const rivalRep = game.competitors.reduce((sum, r) => sum + r.reputation, 0) / game.competitors.length;
-        const reach = (1 + game.expansions * 0.12) * (1 - rivalRep / 400) * (1 - rivalPressure(game)) * development;
+        const reach = strategyReach(game) * economyDemand(game) * (1 + game.expansions * 0.12) * (1 - rivalRep / 400) * (1 - rivalPressure(game)) * development;
 
         // Products share an audience. Additional choices attract some extra
         // customers, but a single campaign or salesperson is counted only once.
@@ -507,14 +523,14 @@ const Simulation = (() => {
             if (!p.active) continue;
             const price = Math.max(0.01, round(p.price * (plan.price || 1)));
             const ratio = price / referencePrice(p.developmentCost, game, p);
-            const demand = perProduct * (p.tier >= 3 ? 1.25 : 1) * 2 /
+            const demand = perProduct * featureAppeal(p) * (p.tier >= 3 ? 1.25 : 1) * 2 /
                 ((1 + Math.pow(ratio, 2.4)) * Math.pow(p.priceScale, 0.9));
             // A fractional order from another product must never turn an
             // unaffordable listing into an accidental windfall.
             if (ratio > 10) continue;
             const wanted = Math.floor(demand + carry);
             carry += demand - wanted;
-            const units = p.stockOnly ? Math.min(wanted, p.stock) : wanted;
+            const units = p.stockOnly ? Math.min(wanted, p.stock - reservedStock(game,p)) : wanted;
             p.missed = wanted - units;
             week.missed += p.missed;
             if (!units) continue;
@@ -537,6 +553,10 @@ const Simulation = (() => {
         game.reputation = round(Math.min(100, previous + Math.min(2, week.sold * (plan.reputation || 1) * (game.industry === 'Health & Fitness' ? 0.1 : 0.08))));
         week.reputationChange = round(game.reputation - previous);
         tradeRivals(game, week.sold, random);
+        rivalStrategy(game);
+        closeSupply(game, week, random);
+        closeEconomy(game, week, random);
+        closeInvestors(game);
         recordHistory(game, week);
         game.lastWeek = week;
         for (const title of award(game)) week.news.push('Achievement unlocked · ' + title);
@@ -556,8 +576,245 @@ const Simulation = (() => {
         return ['Week,Description,Amount', ...rows].join('\r\n');
     }
 
+    // Fictional company ownership and market simulation.
+    const countries = [
+        { name: 'Ireland', cost: 18000, currency: 'EUR', rate: 1.16, preference: 'Technology' },
+        { name: 'Canada', cost: 26000, currency: 'CAD', rate: 1.72, preference: 'Health & Fitness' },
+        { name: 'Japan', cost: 35000, currency: 'JPY', rate: 190, preference: 'Automotive' },
+        { name: 'France', cost: 22000, currency: 'EUR', rate: 1.16, preference: 'Fashion & Clothing' }
+    ];
+    const suppliers = [
+        { name: 'Local Works', factor: 1, reliability: 1, weeks: 1 },
+        { name: 'Value Manufacturing', factor: 0.8, reliability: 0.75, weeks: 3 },
+        { name: 'Express Supply', factor: 1.15, reliability: 0.98, weeks: 1 }
+    ];
+    const featureOptions = [
+        { name: 'Standard finish', cost: 1, appeal: 1 },
+        { name: 'Premium materials', cost: 1.2, appeal: 1.18 },
+        { name: 'Repairable design', cost: 1.12, appeal: 1.12 },
+        { name: 'Compact packaging', cost: 0.95, appeal: 1.04 }
+    ];
+    const investors = [
+        { name: 'Seed Partners', amount: 10000, percent: 10 },
+        { name: 'Growth Capital', amount: 30000, percent: 20 },
+        { name: 'Venture Group', amount: 60000, percent: 30 }
+    ];
+    const contractOffers = [
+        { name: 'Retail order', quantity: 20, multiplier: 1.15, weeks: 3 },
+        { name: 'Distributor order', quantity: 45, multiplier: 1.25, weeks: 4 },
+        { name: 'Regional order', quantity: 80, multiplier: 1.35, weeks: 6 }
+    ];
+    function restoreFeatures(f) {
+        return Math.min(featureOptions.length - 1, count(f));
+    }
+    function restoreStrategy(s = {}) {
+        s = s || {};
+        return {
+            countries: Array.isArray(s.countries) ? countries.filter(c => s.countries.includes(c.name)).map(c => c.name) : [],
+            supplier: Math.min(suppliers.length - 1, count(s.supplier)),
+            orders: list(s.orders).map(o => ({ product: text(o.product), quantity: count(o.quantity),
+                weeks: count(o.weeks), cost: round(number(o.cost)), reliability: number(o.reliability, 1) })),
+            contracts: list(s.contracts).map(c => ({ id: text(c.id), product: text(c.product),
+                quantity: count(c.quantity), price: number(c.price), due: count(c.due), status: text(c.status, 'Active') })),
+            ownership: Math.min(100, Math.max(0, number(s.ownership, 100))),
+            shareholders: list(s.shareholders).map(x => ({ name: text(x.name), percent: number(x.percent) })),
+            listed: Boolean(s.listed), shares: Math.max(1000, count(s.shares)),
+            sharePrice: Math.max(0, number(s.sharePrice)), index: Math.max(0, number(s.index, 100)) || 100,
+            inflation: number(s.inflation, 2), rates: number(s.rates, 4), cycle: text(s.cycle, 'Stable'),
+            acquisitionValues: s.acquisitionValues || {},
+            acquisitions: Array.isArray(s.acquisitions) ? s.acquisitions.filter(x => typeof x === 'string') : [],
+            department: text(s.department, 'Operations'), interviews: list(s.interviews).map(x => ({
+                name: text(x.name), role: text(x.role), score: count(x.score), salary: number(x.salary)
+            }))
+        };
+    }
+    function featureCost(p) { return featureOptions[restoreFeatures(p?.features)].cost; }
+    function featureAppeal(p) { return featureOptions[restoreFeatures(p?.features)].appeal; }
+    function setFeature(game, p, index) {
+        if (game.bankrupt || !game.products.includes(p) || !Number.isInteger(index) ||
+            !featureOptions[index] || p.stock > 0) return false;
+        p.features = index;
+        return true;
+    }
+    function enterCountry(game, index) {
+        const c = countries[index];
+        if (game.bankrupt || !Number.isInteger(index) || !c || game.strategy.countries.includes(c.name) || game.money < c.cost) return false;
+        transaction(game, 'International expansion: ' + c.name, -c.cost);
+        game.strategy.countries.push(c.name);
+        return true;
+    }
+    function strategyReach(game) {
+        return 1 + game.strategy.countries.reduce((n, name) => {
+            const c = countries.find(c => c.name === name);
+            return n + 0.15 + (c?.preference === game.industry ? 0.1 : 0);
+        }, 0) + game.strategy.acquisitions.length * 0.1;
+    }
+    function chooseSupplier(game, index) {
+        if (game.bankrupt || !Number.isInteger(index) || !suppliers[index]) return false;
+        game.strategy.supplier = index;
+        return true;
+    }
+    function supplyFactor(game) { return suppliers[game.strategy.supplier].factor; }
+    function orderSupply(game, p, quantity) {
+        const supplier = suppliers[game.strategy.supplier];
+        const reserved = game.strategy.orders.reduce((n,o) => n + o.quantity, 0);
+        if (game.bankrupt || !game.products.includes(p) || !Number.isSafeInteger(quantity) ||
+            quantity < 1 || stocked(game) + reserved + quantity > capacity(game)) return false;
+        const cost = round(quantity * p.unitCost * supplyFactor(game));
+        if (!validAmount(cost, 0.01, game.money)) return false;
+        transaction(game, 'Supplier order: ' + p.name, -cost, true);
+        game.strategy.orders.push({ product: p.id, quantity, weeks: supplier.weeks, cost,
+            reliability: supplier.reliability });
+        return true;
+    }
+    function closeSupply(game, week, random) {
+        game.strategy.orders = game.strategy.orders.filter(o => {
+            if (--o.weeks > 0) return true;
+            const p = game.products.find(p => p.id === o.product);
+            if (!p || random() >= (o.reliability ?? suppliers[game.strategy.supplier].reliability)) {
+                game.money = round(game.money + o.cost);
+                game.finances.transactions.unshift({date:'Week ' + game.week, description:'Supplier refund', amount:o.cost});
+                week.news.push('Supplier order refunded after a delivery failure.');
+                return false;
+            }
+            p.stock += o.quantity;
+            p.stockValue = round(p.stockValue + o.cost);
+            week.news.push('Supplier delivered ' + o.quantity + ' units of ' + p.name + '.');
+            return false;
+        });
+    }
+    function bid(game, index, productId, markup = 1) {
+        const o = contractOffers[index], p = game.products.find(p => p.id === productId);
+        if (game.bankrupt || !o || !p || ![1, 1.1, 1.2].includes(markup) || game.strategy.contracts.some(c => c.status === 'Active' && c.product === p.id)) return false;
+        // Higher bids pay more when accepted, with a greater chance of rejection.
+        const accepted = Math.random() < (markup === 1 ? 1 : markup === 1.1 ? 0.75 : 0.45);
+        game.strategy.contracts.push({ id:id('contract'), product:p.id, quantity:o.quantity,
+            price:round(p.price * o.multiplier * markup), due:game.week + o.weeks - 1,
+            status:accepted ? 'Active' : 'Declined' });
+        return accepted;
+    }
+    function closeContracts(game, week) {
+        for (const c of game.strategy.contracts) {
+            if (c.status !== 'Active' || c.due > game.week) continue;
+            const p = game.products.find(p => p.id === c.product);
+            if (!p || p.stock < c.quantity) {
+                c.status = 'Missed';
+                week.news.push('Contract missed. Reserve enough stock before the deadline.');
+                continue;
+            }
+            const cost = round(p.stockValue * c.quantity / p.stock);
+            p.stock -= c.quantity;
+            p.stockValue = round(p.stockValue - cost);
+            recordCost(game, cost);
+            const income = round(c.quantity * c.price);
+            transaction(game, 'Contract delivery: ' + p.name, income);
+            p.unitsSold += c.quantity;
+            p.revenue = round(p.revenue + income);
+            week.revenue = round(week.revenue + income);
+            week.sold += c.quantity;
+            week.production = round(week.production + cost);
+            c.status = 'Completed';
+            week.news.push('Contract delivered: ' + p.name + '.');
+        }
+    }
+    function invest(game, index) {
+        const offer = investors[index], s = game.strategy;
+        if (game.bankrupt || s.listed || !offer || s.ownership - offer.percent < 50) return false;
+        s.ownership -= offer.percent;
+        s.shareholders.push({name:offer.name, percent:offer.percent});
+        transaction(game, 'Equity investment: ' + offer.name, offer.amount, true);
+        return true;
+    }
+    function listCompany(game) {
+        const s = game.strategy;
+        if (game.bankrupt || s.listed || s.ownership < 60 || valueOfCompany(game) < 100000) return false;
+        const valuation = valueOfCompany(game);
+        s.listed = true;
+        s.sharePrice = round(valuation / s.shares);
+        s.shares += 250;
+        s.ownership = round(s.ownership * 1000 / s.shares);
+        s.shareholders = s.shareholders.map(x => ({ ...x, percent: round(x.percent * 1000 / s.shares) }));
+        s.shareholders.push({name:'Public shareholders', percent:20});
+        transaction(game, 'Public listing · new shares', round(250 * s.sharePrice), true);
+        return true;
+    }
+    function issueShares(game) {
+        const s = game.strategy;
+        if (game.bankrupt || !s.listed || s.ownership < 50 || s.sharePrice <= 0) return false;
+        const factor = s.shares / (s.shares + 100);
+        s.ownership = round(s.ownership * factor);
+        s.shareholders = s.shareholders.map(x => ({ ...x, percent: round(x.percent * factor) }));
+        const publicStake = s.shareholders.find(x => x.name === 'Public shareholders');
+        if (publicStake) publicStake.percent = round(publicStake.percent + 100 * (1 - factor));
+        s.shares += 100;
+        transaction(game, 'Public share issue', round(100 * s.sharePrice), true);
+        return true;
+    }
+    function closeInvestors(game) {
+        const s = game.strategy;
+        if (s.listed) s.sharePrice = round(valueOfCompany(game) / s.shares);
+    }
+    function economyFactor(game) { return 1 + Math.max(0, game.strategy.inflation - 2) / 100; }
+    function economyDemand(game) { return game.strategy.cycle === 'Recession' ? 0.8 : game.strategy.cycle === 'Expansion' ? 1.15 : 1; }
+    function closeEconomy(game, week, random) {
+        if (game.week % 4) return;
+        const s = game.strategy;
+        s.cycle = ['Recession','Stable','Expansion'][Math.min(2, Math.floor(random()*3))];
+        s.inflation = s.cycle === 'Recession' ? 4 : s.cycle === 'Expansion' ? 3 : 2;
+        s.rates = s.inflation + 2;
+        s.index = round(s.index * (1 + s.inflation / 1300));
+        week.news.push('Economy · ' + s.cycle + ' · inflation ' + s.inflation + '%.');
+    }
+    function rivalStrategy(game) {
+        for (const [i,r] of game.competitors.entries()) {
+            if (game.strategy.acquisitions.includes(r.id)) continue;
+            const strategy = ['Growth','Value','Premium'][i];
+            r.strategy = strategy;
+            if (game.week % (4+i) === 0) {
+                r.reputation = Math.min(100, round(r.reputation + 1 + i));
+                if (game.strategy.cycle === 'Expansion' && i === 0) r.lines++;
+                r.move = strategy + ' investment';
+            }
+        }
+    }
+    function acquire(game, index) {
+        const r = game.competitors[index], s = game.strategy;
+        if (game.bankrupt || !r || s.acquisitions.includes(r.id)) return false;
+        const price = acquisitionPrice(game, index);
+        if (game.money < price) return false;
+        transaction(game, 'Acquisition: ' + r.name, -price, true);
+        s.acquisitions.push(r.id);
+        s.acquisitionValues[r.id] = price;
+        game.reputation = Math.min(100, round(game.reputation + 3));
+        game.products.push({id:id('acquired'), name:r.name + ' range', category:'Other',
+            description:'Acquired product range', developmentCost:0, unitCost:round(r.averagePrice * 0.4),
+            price:r.averagePrice, priceScale:sector(game).scale, features:0, tier:0, research:0,
+            stock:0, stockValue:0, stockOnly:false, missed:0, unitsSold:0, lastSold:0, revenue:0, active:true });
+        return true;
+    }
+    function acquisitionPrice(game,index) {
+        const r = game.competitors[index];
+        return round(Math.max(25000, r.revenue * 0.5 + r.reputation * 400));
+    }
+    function interview(game, role) {
+        if (game.bankrupt || !Object.hasOwn(salaries, role) || game.money < 150) return false;
+        transaction(game, 'Recruitment interviews', -150);
+        game.strategy.interviews.push({name:'Candidate ' + (game.strategy.interviews.length + 1),
+            role, score:60 + Math.floor(Math.random()*36), salary:salaries[role]});
+        return true;
+    }
+    function hireCandidate(game,index) {
+        const c = game.strategy.interviews[index];
+        if (!c || !hire(game,c.name,c.role,c.salary)) return false;
+        game.employees.at(-1).skill = Math.min(3, Math.floor((c.score-50)/15));
+        game.strategy.interviews.splice(index,1);
+        return true;
+    }
+    const strategyAPI = { countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
+        setFeature, enterCountry, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
+        acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand };
     return {
-        decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, loanOffers, payment, borrow, payOff,
+        strategyAPI, loanRate, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, loanOffers, payment, borrow, payOff,
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,

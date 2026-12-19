@@ -4,7 +4,7 @@
 
 Start with £50,000 and compete with three simulated companies. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 0.5
+## Playing version 0.6
 
 | Section | Decisions and results |
 | --- | --- |
@@ -44,3 +44,11 @@ node --test tests/*.test.js
 ```
 
 The suite covers trading, controls, save compatibility, and two simulated years in each of the eight industries. For a browser check, open practice mode in a fresh tab, sell products for a few weeks, switch chart metrics, reload, and check that the totals and stock match.
+
+## Company strategy in version 0.6
+
+Open **Company strategy** to manage private investors, public share issues, international markets, takeovers, suppliers, product designs, contract bids and hiring interviews. The game uses fixed exchange rates for country price displays. Higher contract bids have a chance of rejection. Accepted contracts reserve stock automatically and pay on delivery.
+
+Supplier orders reserve warehouse space and take time to arrive. Failed deliveries are refunded. Acquisitions add the rival's product range and customer reach. The economic cycle changes every four weeks and affects demand, production costs and the rate on new loans. Existing loans keep their original rate.
+
+Public listing requires a £100,000 valuation and 60% founder ownership. Issuing further shares raises simulated capital and dilutes existing owners. All investors, currencies and market prices are part of the game.

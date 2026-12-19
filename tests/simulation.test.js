@@ -141,14 +141,15 @@ test('each marketing channel runs exactly four weeks and charges once', () => {
     }
 });
 
-test('all four staff roles benefit the relevant activity and removal stops payroll', () => {
+test('staff roles benefit the relevant activity and removal stops payroll', () => {
     for (const [role, salary] of Object.entries(sim.salaries)) {
         const game = trading();
+        if (role === 'Management') sim.hire(game, 'Sales colleague', 'Sales', 450);
         if (role === 'Marketing') sim.campaign(game, 'Advert', 'Local promotion', 1000);
         const baseline = sim.advance(reload(game), fixed);
         assert.ok(sim.hire(game, 'Jo', role, salary));
         const week = sim.advance(game, fixed);
-        assert.equal(week.wages, salary);
+        assert.equal(week.wages, salary + (role === 'Management' ? 450 : 0));
         if (role === 'Operations') assert.ok(week.production < baseline.production);
         else assert.ok(week.sold > baseline.sold);
         game.employees = [];

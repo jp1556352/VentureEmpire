@@ -67,7 +67,7 @@ function bankPanel() {
     const due = sim.payment(loan);
     return `<section class="content-panel"><p class="eyebrow">BANKING</p>
         <h2>${loan ? 'Outstanding loan' : 'Business loans'}</h2>
-        <p class="muted">One loan at a time. Each week you repay part of the amount borrowed plus 1% of the outstanding balance in interest.
+        <p class="muted">One loan at a time. New loans charge ${(sim.loanRate(game)*100).toFixed(2)}% per week. Each week you repay part of the amount borrowed plus a fixed rate on the outstanding balance. New loans use the current economy rate.
         Three consecutive weeks ending with negative cash cause bankruptcy.</p>
         ${loan ? `<div class="detail-grid compact-grid">
                 ${detail('Outstanding',cash(loan.balance))}${detail('Weeks left', loan.weeksLeft)}
@@ -75,7 +75,7 @@ function bankPanel() {
             </div>
             <button data-action="payoff" ${game.money < loan.balance ? 'disabled' : ''}>Pay off loan · ${cash(loan.balance)}</button>`
         : game.bankrupt ? '' : `<div class="offers">${sim.loanOffers.map((offer,i) => {
-            const payment = sim.payment({ balance: offer.amount, weeksLeft: offer.weeks });
+            const payment = sim.payment({ balance: offer.amount, weeksLeft: offer.weeks, rate: sim.loanRate(game) });
             return `<div><h3>${cash(offer.amount)}</h3><p class="muted">${offer.weeks} weeks<br>First payment ${cash(payment.total)}</p>
                 <button class="secondary-button spaced" data-action="borrow" data-id="${i}">Borrow £${units(offer.amount)}</button></div>`;
         }).join('')}</div>`}

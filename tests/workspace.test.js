@@ -87,7 +87,7 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
     const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 9);
+    assert.equal(pages.length, 10);
     for (const page of pages) {
         ui.go(page);
         assert.match(ui.screen.innerHTML, /<h1 /);
@@ -243,4 +243,21 @@ test('new controls manufacture stock, develop a product, promote staff, service 
     ui.go('achievements');
     assert.match(ui.screen.innerHTML,/Stocked up/);
     assert.equal(ui.game().products[0].tier,1);
+});
+
+test('strategy controls render and investments, suppliers and contracts persist', () => {
+    const ui=workspace();
+    createCompany(ui);launch(ui);
+    ui.go('strategy');
+    assert.match(ui.screen.innerHTML,/International markets/);
+    ui.click('strategy-invest','0');ui.confirm();
+    assert.equal(ui.game().strategy.ownership,90);
+    ui.click('strategy-supplier','1');ui.confirm();
+    ui.form('strategyOrder',{sProduct:0,sQty:25});
+    assert.equal(ui.game().strategy.orders[0].quantity,25);
+    ui.form('strategyBid',{cProduct:0,cOffer:0,cMarkup:1});
+    assert.equal(ui.game().strategy.contracts[0].status,'Active');
+    ui.go('strategy');
+    ui.click('strategy-country','0');ui.confirm();
+    assert.deepEqual(ui.game().strategy.countries,['Ireland']);
 });

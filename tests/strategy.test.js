@@ -1,0 +1,115 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const sim = require('../simulation');
+const api = sim.strategyAPI;
+const tick = g => sim.advance(g,()=>0.5);
+const reload = g => sim.migrate(JSON.parse(JSON.stringify(g)));
+function start() {
+    const g=sim.migrate({name:'Arc',industry:'Technology',products:[]});
+    sim.launch(g,{name:'Speaker',category:'Electronics',description:'Audio',price:49,unitCost:20,developmentCost:5000});
+    return g;
+}
+test('investors dilute ownership, listing raises cash and share price tracks valuation',()=>{
+    const g=start();
+    assert.equal(api.listCompany(g),false);
+    assert.ok(api.invest(g,0));
+    assert.equal(g.strategy.ownership,90);
+    assert.equal(g.finances.revenue,0);
+    g.money=120000;
+    assert.ok(api.listCompany(g));
+    assert.equal(g.strategy.ownership,72);
+    assert.equal(g.strategy.shares,1250);
+    assert.equal(g.strategy.shareholders.reduce((a,b)=>a+b.percent,0)+g.strategy.ownership,100);
+    assert.equal(api.invest(g,0),false);
+    tick(g);
+    assert.equal(g.strategy.sharePrice,sim.round(sim.valueOfCompany(g)/1250));
+    assert.deepEqual(reload(g),g);
+});
+test('country entry, acquisition and design affect future trading',()=>{
+    const g=start(), base=reload(g);
+    assert.ok(api.enterCountry(g,0));
+    assert.equal(api.enterCountry(g,0),false);
+    assert.ok(api.setFeature(g,g.products[0],1));
+    assert.equal(sim.productionFactor(g,g.products[0]),1.2);
+    assert.ok(tick(g).sold > 0);
+    assert.ok(api.acquire(base,0));
+    assert.equal(base.products.length,2);
+    assert.equal(api.acquire(base,0),false);
+    tick(base);
+    assert.equal(base.competitors[0].lastSold,0);
+    assert.equal(sim.rankings(base).length,3);
+    assert.deepEqual(reload(base),base);
+});
+test('supplier orders reserve space, arrive after lead time and refund failures',()=>{
+    const g=start();
+    api.chooseSupplier(g,1);
+    assert.ok(api.orderSupply(g,g.products[0],100));
+    assert.equal(api.orderSupply(g,g.products[0],151),false);
+    g.products[0].active=false;
+    tick(g);tick(g);
+    assert.equal(g.products[0].stock,0);
+    const saved=reload(g);
+    assert.deepEqual(saved,g);
+    tick(g);
+    assert.equal(g.products[0].stock,100);
+    const failed=reload(saved), cash=failed.money;
+    sim.advance(failed,()=>0.99);
+    assert.equal(failed.money,cash+1600);
+    assert.equal(failed.products[0].stock,0);
+});
+test('contracts deliver from reserved stock before retail sales and account for cost',()=>{
+    const g=start();
+    assert.ok(sim.manufacture(g,g.products[0],25));
+    assert.ok(api.bid(g,0,g.products[0].id));
+    tick(g);tick(g);
+    const w=tick(g);
+    assert.equal(g.strategy.contracts[0].status,'Completed');
+    assert.ok(w.news.some(n=>n.includes('Contract delivered')));
+    assert.deepEqual(reload(g),g);
+});
+test('interviews produce trained hires and economy cycles affect costs',()=>{
+    const g=start();
+    assert.ok(api.interview(g,'Sales'));
+    assert.ok(api.hireCandidate(g,0));
+    assert.equal(g.employees.length,1);
+    for(let i=0;i<4;i++) sim.advance(g,()=>0);
+    assert.equal(g.strategy.cycle,'Recession');
+    assert.equal(api.economyDemand(g),0.8);
+    assert.ok(sim.productionFactor(g,g.products[0])>1);
+    assert.deepEqual(reload(g),g);
+});
+
+test('public issues dilute existing holders and do not count as sales',()=>{
+    const g=start();
+    g.money=120000;
+    assert.ok(api.listCompany(g));
+    const ownership=g.strategy.ownership, revenue=g.finances.revenue, cash=g.money;
+    const price=g.strategy.sharePrice;
+    assert.ok(api.issueShares(g));
+    assert.ok(g.strategy.ownership<ownership);
+    assert.equal(g.strategy.shares,1350);
+    assert.equal(g.money,sim.round(cash+100*price));
+    assert.equal(g.finances.revenue,revenue);
+    assert.deepEqual(reload(g),g);
+});
+test('new loans lock their rate at origination through economic changes',()=>{
+    const g=start();
+    g.strategy.rates=6;
+    assert.ok(sim.borrow(g,0));
+    const payment=sim.payment(g.loan);
+    assert.equal(payment.interest,150);
+    g.strategy.rates=4;
+    assert.equal(sim.payment(g.loan).interest,150);
+    assert.deepEqual(reload(g),g);
+});
+test('high contract bids may be rejected and can be retried',()=>{
+    const g=start();
+    const random=Math.random;
+    try {
+        Math.random=()=>0.99;
+        assert.equal(api.bid(g,0,g.products[0].id,1.2),false);
+        assert.equal(g.strategy.contracts[0].status,'Declined');
+        assert.ok(api.bid(g,0,g.products[0].id,1));
+    } finally { Math.random=random; }
+});
