@@ -722,8 +722,10 @@ const Simulation = (() => {
         const listings = game.products.filter(p => p.active);
         const price = listings.length ? round(listings.reduce((sum,p) => sum + p.price, 0) / listings.length) : null;
         const sold = rows.reduce((sum,r) => sum + r.lastSold, 0);
+        const quality = listings.length ? round(listings.reduce((sum,p) => sum + Math.min(100, 50 + [0,20,12,0][restoreFeatures(p.features)] + (p.tier >= 2 ? 30 : 0)), 0) / listings.length) : null;
         return rows.map((r,i) => ({
             ...r, rank: i + 1, averagePrice: r.player ? price : r.averagePrice,
+            quality: r.player ? quality : Math.min(100, Math.max(0, round(35 + r.reputation * 0.45 + (r.strategy === 'Premium' ? 20 : r.strategy === 'Value' ? -10 : 0)))),
             lines: r.player ? listings.length : r.lines,
             difficulty: r.player ? null : rivalRating(game, r),
             share: sold ? 100 * r.lastSold / sold : null
@@ -926,8 +928,8 @@ const Simulation = (() => {
     function marketCSV(rows) {
         const lines = rows.map(r => [r.rank, quote(r.name), r.difficulty ?? '', r.averagePrice?.toFixed(2) ?? '',
             r.reputation.toFixed(2), r.lines, r.lastSold, r.share == null ? '' : r.share.toFixed(2),
-            r.unitsSold, r.revenue.toFixed(2), r.score.toFixed(2)].join(','));
-        return ['Rank,Company,AI rating (out of 5),Average price (GBP),Reputation,Active lines,Last week units,Share (%),Total units,Revenue (GBP),Score', ...lines].join('\r\n');
+            r.unitsSold, r.revenue.toFixed(2), r.score.toFixed(2), r.quality?.toFixed(2) ?? ''].join(','));
+        return ['Rank,Company,AI rating (out of 5),Average price (GBP),Reputation,Active lines,Last week units,Share (%),Total units,Revenue (GBP),Score,Quality (out of 100)', ...lines].join('\r\n');
     }
 
     function exportCSV(game) {
