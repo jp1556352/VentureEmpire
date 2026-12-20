@@ -90,6 +90,9 @@ const Studio = (() => {
         return `<div class="design-workbench">
             <div id="designPreview">${preview(category,d,'editor')}</div>
             <div class="design-tools">
+                <label for="designSearch">Search product shapes</label>
+                <input type="search" id="designSearch" placeholder="Search shapes in this category" autocomplete="off">
+                <small id="designSearchStatus" aria-live="polite"></small>
                 <label for="designShape">Style</label>
                 <select id="designShape">${choices(Object.hasOwn(sim.designs,category) ? sim.designs[category] : sim.designs.Other,d.shape)}</select>
                 <label for="designPattern">Finish</label>
@@ -110,6 +113,20 @@ const Studio = (() => {
             label: value('designLabel'), specs:[value('spec0'),value('spec1')] };
     }
     function update(category) {
+        const search = byId('designSearch');
+        const select = byId('designShape');
+        if (search && select) {
+            const query = search.value.trim().toLowerCase();
+            const styles = Object.hasOwn(sim.designs,category) ? sim.designs[category] : sim.designs.Other;
+            const matches = styles.filter(shape => shape.toLowerCase().includes(query));
+            const current = select.value;
+            const available = matches.length ? matches : styles;
+            const chosen = available.includes(current) ? current : available[0];
+            const markup = choices(available,chosen);
+            if (select.innerHTML !== markup) select.innerHTML = markup;
+            select.value = chosen;
+            byId('designSearchStatus').textContent = matches.length ? matches.length + ' matching shapes' : 'No matching shapes in this category';
+        }
         const d = read();
         byId('designPreview').innerHTML = preview(category,d,'editor');
         for (const chip of document.querySelectorAll('[data-action="paint"]')) chip.setAttribute('aria-pressed',String(chip.dataset.id === d.colour));
