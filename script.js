@@ -12,9 +12,9 @@ const units = amount => amount.toLocaleString('en-GB');
 const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
-const categories = ['Electronics', 'Automotive', 'Clothing', 'Food & Drink', 'Software', 'Accessories', 'Services', 'Other'];
+const categories = Object.keys(sim.designs);
 const screens = {
-    dashboard, business: companyPage, locations: locationsPage, products: productsPage, 'new-product': productForm,
+    dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 
@@ -83,13 +83,16 @@ function save(clear = false) {
 }
 
 function show(route, notice = '') {
+    if (route.startsWith('multiplayer/')) route = 'multiplayer';
+    const multiplayer = route === 'multiplayer';
+    if (!multiplayer) Multiplayer.leave();
     if (!Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
     if (csvURL) {
         URL.revokeObjectURL(csvURL);
         csvURL = null;
     }
-    if (!game && route !== 'dashboard') {
+    if (!multiplayer && !game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
     }
@@ -102,15 +105,15 @@ function show(route, notice = '') {
     }
     updateLocationsNav();
     message('notice', notice);
-    if (unreadable) {
+    if (unreadable && !multiplayer) {
         main.innerHTML = `<section class="content-panel danger-panel"><h1>Save could not be read</h1>
             <p class="muted">Your saved data is still in this browser. Try reloading before resetting it.</p>
             <button class="danger-button" data-action="reset">Reset saved game</button></section>`;
         return;
     }
-    const alert = game && !game.bankrupt && game.event !== 'normal' ? marketAlert() : '';
-    main.innerHTML = (game ? cashWarning() : '') + alert + screens[route]();
-    if (game?.bankrupt) {
+    const alert = game && !multiplayer && !game.bankrupt && game.event !== 'normal' ? marketAlert() : '';
+    main.innerHTML = (game && !multiplayer ? cashWarning() : '') + alert + screens[route]();
+    if (game?.bankrupt && !multiplayer && route !== 'market' && route !== 'achievements') {
         for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange, #swapTarget), button:not([data-action="reset"],[data-action="metric"],[data-action="more"],[data-action="swap-location"])')) {
             control.disabled = true;
         }
@@ -184,7 +187,8 @@ function landing() {
             <p class="eyebrow">YOUR NEXT BIG IDEA STARTS HERE</p>
             <h2>Build something<br><span>worth building.</span></h2>
             <p>Start with £50,000. Launch a product, set your price and compete with three rival businesses.</p>
-            <button data-action="create">Create your business ↗</button>
+            <div class="button-row"><button data-action="create">Create your business ↗</button>
+                <a class="inline-link" href="#multiplayer">Play multiplayer</a></div>
         </div>
         <div class="welcome-graphic" aria-hidden="true"><div class="graphic-circle"></div>
             <div class="graphic-card"><span>YOUR FUTURE COMPANY</span><strong>01</strong><small>START SOMETHING NEW</small></div>
@@ -267,6 +271,7 @@ function setup() {
             <label for="industry">Choose your industry</label>
             <select id="industry" required><option value="">Select an industry</option>${options(industries)}</select>
             <p id="industryGuide" class="muted preview" aria-live="polite"></p>
+            ${difficultyControl('Standard')}
             <label for="description">What will your company do?</label>
             <textarea id="description" maxlength="240" placeholder="Describe your business idea..." required></textarea>
             <button>Continue ↗</button><p id="errorMessage" role="alert"></p>
@@ -304,6 +309,7 @@ function productForm() {
             <label for="productName">Product name</label><input id="productName" maxlength="50" placeholder="e.g. Nova One" required>
             <label for="productCategory">Product category</label>
             <select id="productCategory" required><option value="">Choose a category</option>${options(categories)}</select>
+            <div id="designEditor" hidden>${Studio.editor('Other')}</div>
             <label for="productDescription">Product description</label>
             <textarea id="productDescription" maxlength="240" placeholder="What does your product do?" required></textarea>
             <div class="form-grid">
@@ -341,28 +347,44 @@ function priceGuide() {
 }
 
 function productsPage() {
-    const cards = game.products.map(p => `
-        <article class="item-card">
-            <div class="item-card-heading"><div><span class="number">${esc(p.category)}</span><h3>${esc(p.name)}</h3></div>
-                <span class="status ${p.active ? 'status-live' : 'status-paused'}">${p.active ? 'On sale' : 'Paused'}</span>
+    const cards = game.products.map((p, i) => {
+        const cost = Math.max(0.01, sim.round(p.unitCost * sim.productionFactor(game,p)));
+        const margin = sim.round(p.price - cost);
+        return `<article class="item-card product-sheet">
+            <div class="item-card-heading"><div><span class="number">${esc(p.category)} · ${esc(p.design.shape)}</span><h3>${esc(p.name)}</h3></div>
+                <span class="status ${p.active ? 'status-live' : 'status-paused'}">${p.active ? 'On sale' : 'Paused'}</span></div>
+            <div class="product-summary">
+                ${Studio.preview(p.category,p.design,i)}
+                <div><p class="muted">${esc(p.description)}</p>
+                ${Studio.fields(p.category).map((field,j) => p.design.specs[j] ? `<p class="muted">${field} · ${esc(p.design.specs[j])}</p>` : '').join('')}
+                <button class="secondary-button spaced" data-action="design" data-id="${esc(p.id)}">Edit design</button></div>
             </div>
-            <p class="muted">${esc(p.description)}</p>
-            <div class="detail-grid compact-grid">
-                ${detail('Selling price', cash(p.price))}${detail('Current unit cost', cash(Math.max(0.01, sim.round(p.unitCost * sim.productionFactor(game,p)))))}
-                ${detail('Guide price', cash(sim.referencePrice(p.developmentCost, game, p)))}
-                ${detail('Last week', units(p.lastSold) + ' sold')}
-                ${detail('In stock', units(p.stock))}${detail('Missed orders', units(p.missed))}
-                ${detail('Units sold', units(p.unitsSold))}${detail('Sales revenue', cash(p.revenue))}
-            </div>
-            <div class="button-row">
-                <a class="inline-link" href="#warehouse">Manage stock</a>
-                <button class="secondary-button" data-action="edit-price" data-id="${esc(p.id)}">Change price</button>
-                <button class="secondary-button" data-action="toggle-product" data-id="${esc(p.id)}">${p.active ? 'Pause sales' : 'Resume sales'}</button>
-            </div>
-            <p class="muted">Product design · ${sim.strategyAPI.featureOptions[p.features].name}</p>
-            <a class="inline-link" href="#strategy">Customise product design</a>
-            ${researchPanel(p)}
-        </article>`);
+            <section class="product-box">
+                <h4>Pricing</h4>
+                <div class="detail-grid compact-grid">
+                    ${detail('Selling price', cash(p.price))}${detail('Current unit cost', cash(cost))}
+                    ${detail('Guide price', cash(sim.referencePrice(p.developmentCost, game, p)))}
+                    ${detail('Unit margin',cash(margin),tone(margin))}
+                </div>
+                <div class="button-row">
+                    <button class="secondary-button" data-action="edit-price" data-id="${esc(p.id)}">Change price</button>
+                    <button class="secondary-button" data-action="toggle-product" data-id="${esc(p.id)}">${p.active ? 'Pause sales' : 'Resume sales'}</button>
+                </div>
+            </section>
+            <section class="product-box"><h4>Sales &amp; stock</h4>
+                <div class="detail-grid compact-grid">
+                    ${detail('Last week', units(p.lastSold) + ' sold')}${detail('In stock', units(p.stock))}
+                    ${detail('Units sold', units(p.unitsSold))}${detail('Sales revenue', cash(p.revenue))}
+                    ${detail('Missed orders', units(p.missed))}${detail('Reserved',units(sim.reservedStock(game,p)))}
+                </div>
+                <button class="secondary-button spaced" data-action="manage-stock" data-id="${esc(p.id)}">Manage stock</button>
+            </section>
+            <section class="product-box"><h4>Development</h4>
+                <a class="inline-link" href="#strategy">${sim.strategyAPI.featureOptions[p.features].name} · Change materials</a>
+                ${researchPanel(p)}
+            </section>
+        </article>`;
+    });
     return header('PRODUCT PORTFOLIO', 'Products') + `
         <div class="section-heading page-intro"><div><p class="eyebrow">YOUR RANGE</p><h2>Manage your products</h2></div>
             <button data-action="new-product">Develop a product ↗</button></div>
@@ -376,6 +398,7 @@ function marketingPage() {
             <span class="status ${c.weeksRemaining ? 'status-live' : 'status-paused'}">
                 ${c.weeksRemaining ? c.weeksRemaining + (c.weeksRemaining === 1 ? ' week left' : ' weeks left') : 'Completed'}
             </span></div>
+            ${c.celebrity ? `<p class="muted">Featuring <strong>${esc(c.celebrity)}</strong></p>` : ''}
             <div class="detail-grid compact-grid">${detail('Budget spent', cash(c.budget))}${detail('Base demand', '+' + c.boost.toFixed(1))}</div>
         </article>`);
     return header('CUSTOMER GROWTH', 'Marketing') + `
@@ -384,6 +407,15 @@ function marketingPage() {
             <p class="setup-description">Pay once for four weeks of extra demand. You have ${cash(game.money)} available.</p>
             <label for="campaignName">Campaign name</label><input id="campaignName" maxlength="50" placeholder="e.g. Summer launch" required>
             <label for="campaignChannel">Marketing channel</label><select id="campaignChannel">${options(Object.keys(sim.channels))}</select>
+            <div id="celebrityFields" hidden>
+                <label for="celebrityName">Celebrity name</label>
+                <input id="celebrityName" list="partners" maxlength="50" placeholder="Pick a partner or type a name" autocomplete="off">
+                <datalist id="partners">${options(Object.keys(sim.celebrities))}</datalist>
+                <div class="partner-grid">${Object.entries(sim.celebrities).map(([name,sectors]) =>
+                    `<button type="button" class="secondary-button" data-action="partner" data-id="${name}" aria-pressed="false">
+                    ${esc(name)}<small>${esc(sectors.join(' · '))}</small>${sectors.includes(game.industry) ? '<span>+25% reach</span>' : ''}</button>`).join('')}</div>
+                <p class="muted preview">Choose a fictional partner who fits your industry for 25% extra reach or type any name. All promotions are simulated.</p>
+            </div>
             <label for="campaignBudget">Campaign budget</label>
             <input id="campaignBudget" type="number" min="100" max="${Math.max(0, game.money)}" step="0.01" value="1000" required>
             <p class="muted preview" id="boostGuide" aria-live="polite"></p>
@@ -396,10 +428,17 @@ function marketingPage() {
 
 function boostGuide() {
     const budget = Number(value('campaignBudget'));
+    const isStar = value('campaignChannel') === sim.celebrityChannel;
+    byId('celebrityFields').hidden = !isStar;
+    byId('celebrityName').required = isStar;
+    const partner = value('celebrityName');
+    if (isStar) {
+        for (const btn of document.querySelectorAll('[data-action="partner"]')) btn.setAttribute('aria-pressed',String(btn.dataset.id === partner));
+    }
     byId('boostGuide').textContent = !game.products.some(p => p.active)
         ? 'No products are on sale. The campaign will still use a week every time you advance.'
         : sim.validAmount(budget, 100, game.money)
-            ? '+' + sim.campaignBoost(budget, value('campaignChannel')).toFixed(1) +
+            ? '+' + sim.campaignBoost(budget, value('campaignChannel'), partner, game.industry).toFixed(1) +
                 ' potential customers a week before pricing, staff and competition. Each campaign adds up to 50.'
             : 'Enter a budget of at least £100 within your available cash.';
 }
@@ -449,14 +488,20 @@ function employeesPage() {
 }
 
 function roleGuide() {
-    const role = value('employeeRole');
+    const role = value('employeeRole') || 'Management';
     byId('employeeSalary').value = sim.salaries[role];
     byId('roleGuide').textContent = {
         Management: 'Each manager improves other staff effectiveness by 10%, up to 30% extra.',
         Sales: 'Adds 10 potential customers per week before other effects.',
         Marketing: 'Adds 20% to the reach of active campaigns, up to 100% extra.',
         Operations: 'Cuts production costs by 5% of the base cost, up to 25% off.',
-        'Product development': 'Raises demand by 8% of base demand, up to 50% extra. One full-strength developer cuts new research by a week.'
+        'Product development': 'Raises demand by 8% of base demand, up to 50% extra. One full-strength developer cuts new research by a week.',
+        'Human resources': 'Adds 3 morale to the local team each week, up to 6 extra.',
+        'Public relations': 'Earn up to 1 extra reputation per trading week with sales, starting at 0.5 per specialist.',
+        Procurement: 'Reduces supplier and production costs by 4% per specialist, up to 20%.',
+        'Customer support': 'Brings back 10% of last week’s customers as potential buyers, up to 30% of the first 100.',
+        'Quality assurance': 'Improves demand by 12% per specialist, up to 40%.',
+        Logistics: 'Cuts one week off new supplier orders per full-strength specialist, down to one week.'
     }[role];
 }
 
@@ -485,6 +530,12 @@ function financesPage() {
         </section>`;
 }
 
+function difficultyControl(level) {
+    return `<label for="difficulty">AI difficulty across all locations</label>
+        <select id="difficulty">${Object.keys(sim.difficulties).map(d => `<option${d === level ? ' selected' : ''}>${d}</option>`).join('')}</select>
+        <p class="muted preview">Higher levels boost rival sales, increase pressure on demand and give new competitors a bigger lead.</p>`;
+}
+
 function competitionPage() {
     const rankings = sim.rankings(game);
     const position = rankings.findIndex(r => r.player) + 1;
@@ -492,23 +543,26 @@ function competitionPage() {
     const cards = rankings.map((r, i) => {
         const share = total ? r.lastSold / total * 100 : 0;
         return `<article class="item-card ${r.player ? 'player-card' : ''}"><div class="item-card-heading">
-            <div><span class="number">${r.player ? 'YOUR COMPANY' : 'RIVAL BUSINESS'}</span><h3>${esc(r.name)}</h3></div>
+            <div><span class="number">${r.player ? 'YOUR COMPANY' : 'AI · ' + esc(r.strategy) + ' · Difficulty ' + sim.rivalRating(game,r) + '/5'}</span><h3>${esc(r.name)}</h3></div>
             <span class="status ${r.player ? 'status-live' : 'status-paused'}">#${i + 1}</span></div>
             <div class="detail-grid compact-grid">
                 ${detail('Sales revenue', cash(r.revenue))}${detail('Units sold', units(r.unitsSold))}
                 ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Score', units(r.score))}
             </div>
-            ${!r.player ? `<p class="muted">${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
+            ${!r.player ? `<p class="muted">${r.entered ? 'Joined week ' + r.entered + ' · ' : ''}${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
             ${total ? `<div class="market-share"><span>Last week · ${units(r.lastSold)} sold</span><strong>${share.toFixed(1)}% share</strong></div>
                 <progress value="${share}" max="100" aria-label="Share of units sold last week"></progress>` : ''}
         </article>`;
     });
     return header('MARKET POSITION', 'Competition') + `
         <section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are #${position} of ${rankings.length}</h2>
+            <p class="muted">A stronger competitor arrives at the end of week <strong>${Math.ceil(game.week / 10) * 10}</strong> and every 10 weeks after that.</p>
             <p class="muted">Rival prices and product ranges are reducing demand by ${(sim.rivalPressure(game)*100).toFixed(1)}% this week.
                 Sales take customers from your rivals, who can respond with price cuts or new launches.
                 Rankings use total revenue in pounds plus 20 points per unit sold and 100 per reputation point.</p>
+            <a class="inline-link" href="#market">View market map &amp; spreadsheet ↗</a>
         </section>
+        <section class="content-panel setup-panel difficulty">${difficultyControl(game.difficulty)}</section>
         <section class="lower-section"><div class="section-heading"><h2>Businesses in ${esc(game.industry)}</h2></div>
             <div class="item-grid">${cards.join('')}</div>
         </section>`;
@@ -517,6 +571,8 @@ function competitionPage() {
 function submit(event) {
     event.preventDefault();
     const form = event.target.id;
+    if (form === 'loanApplication') return applyForLoan();
+    if (form.startsWith('match')) return Multiplayer.submit(form);
     if (form === 'transfer') return moveMoney();
     if (form === 'strategyOrder') return strategyOrder();
     if (form === 'strategyBid') return strategyBid();
@@ -528,14 +584,14 @@ function submit(event) {
         if (!name || !industry || !description) return formError('Please complete all fields.');
         const city = value('city');
         if (!sim.ukCities.includes(city)) return formError('Choose a UK city for your headquarters.');
-        game = sim.migrate({ name, industry, description, cities: [city], products: [],
+        game = sim.migrate({ name, industry, description, cities: [city], products: [], difficulty: value('difficulty'),
             strategy: { exchangeRates: sim.strategyAPI.rollExchangeRates() } });
         finish('new-product');
     } else if (form === 'launch') {
         const product = {
             name: value('productName'), category: value('productCategory'), description: value('productDescription'),
             developmentCost: Number(value('developmentCost')), unitCost: Number(value('unitCost')),
-            price: Number(value('sellingPrice'))
+            price: Number(value('sellingPrice')), design: Studio.read()
         };
         if (!product.name || !product.category || !product.description) return formError('Please complete all product details.');
         if (game.money < 100) return formError('You need at least £100 to develop a product.');
@@ -546,7 +602,9 @@ function submit(event) {
         const name = value('campaignName');
         if (!name) return formError('Give your campaign a name.');
         if (game.money < 100) return formError('You need at least £100 to launch a campaign.');
-        if (!sim.campaign(game, name, value('campaignChannel'), Number(value('campaignBudget')))) {
+        const partner = value('celebrityName');
+        if (value('campaignChannel') === sim.celebrityChannel && !partner) return formError('Choose or enter a celebrity name.');
+        if (!sim.campaign(game, name, value('campaignChannel'), Number(value('campaignBudget')), partner)) {
             return formError('Enter a budget from £100 to ' + cash(game.money) + ' in pounds and pence.');
         }
         finish('marketing', name + ' launched. It will run for four weeks.');
@@ -592,6 +650,8 @@ function action(event) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
+    if (el.dataset.action.startsWith('market-')) return Market.action(el);
+    if (el.dataset.action.startsWith('match-')) return Multiplayer.action(el);
     if (el.dataset.action.startsWith('strategy-')) return strategyAction(el);
     if (el.dataset.action === 'metric') return Trends.choose(game, el);
     const p = game?.products.find(item => item.id === el.dataset.id);
@@ -604,19 +664,29 @@ function action(event) {
                 });
             break;
         }
-        case 'borrow': {
-            const index = Number(el.dataset.id);
-            const offer = sim.loanOffers[index];
-            const due = sim.payment({ balance: offer.amount, weeksLeft: offer.weeks });
-            ask('Borrow ' + cash(offer.amount) + '?', 'The first payment of ' + cash(due.total) +
-                ' is due when you advance. Pay back the principal over ' + offer.weeks + ' weeks plus ' + (sim.loanRate(game)*100).toFixed(2) + '% weekly interest on the balance.',
-                'Take loan', () => {
-                    if (sim.borrow(game, index)) finish('finances', 'Loan received. Your next payment is ' + cash(due.total) + '.');
-                });
+        case 'paint': Studio.paint(el,value('productCategory')); break;
+        case 'design': Studio.edit(p); break;
+        case 'manage-stock':
+            navigate('warehouse');
+            byId('batchItem').value = game.products.indexOf(p);
+            batchGuide();
+            break;
+        case 'partner':
+            byId('celebrityName').value = el.dataset.id;
+            boostGuide();
+            break;
+        case 'awards': {
+            let visible = 0;
+            for (const filter of main.querySelectorAll('[data-action="awards"]')) filter.setAttribute('aria-pressed', String(filter === el));
+            for (const card of main.querySelectorAll('#awardList article')) {
+                card.hidden = el.dataset.id !== '0' && (card.dataset.earned === 'true') !== (el.dataset.id === '2');
+                if (!card.hidden) visible++;
+            }
+            byId('awardEmpty').hidden = visible !== 0;
             break;
         }
         case 'payoff':
-            ask('Pay off the loan?', 'Repay ' + cash(game.loan.balance) + ' now without further interest.', 'Pay off loan', () => {
+            ask('Pay off the loan?', 'Repay ' + cash(sim.settlement(game.loan)) + ' now to settle the remaining balance.', 'Pay off loan', () => {
                 if (sim.payOff(game)) finish('finances', 'Your company is debt free.');
             });
             break;
@@ -686,24 +756,36 @@ main.addEventListener('submit', submit);
 main.addEventListener('click', action);
 main.addEventListener('pointermove', e => Trends.pointer(game, e));
 main.addEventListener('input', e => {
+    if (e.target.id.startsWith('design')) Studio.update(value('productCategory'));
+    if (['turnPrice','turnQuantity','turnAds'].includes(e.target.id)) Multiplayer.guide();
     if (e.target.id === 'batchSize') batchGuide();
     if (e.target.id === 'trendWeek') Trends.select(game, Number(e.target.value));
     if (['developmentCost', 'sellingPrice', 'unitCost'].includes(e.target.id)) priceGuide();
-    if (e.target.id === 'campaignBudget') boostGuide();
+    if (['loanAmount', 'loanWeeks'].includes(e.target.id)) byId('loanGuide').innerHTML = loanGuide(Number(value('loanAmount')), Number(value('loanWeeks')));
+    if (['campaignBudget','celebrityName'].includes(e.target.id)) boostGuide();
 });
 main.addEventListener('change', e => {
+    if (e.target.id === 'productCategory') {
+        const design = Studio.read();
+        byId('designEditor').hidden = !e.target.value;
+        byId('designEditor').innerHTML = Studio.editor(e.target.value, {...design,specs:[]});
+    }
     if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
     if (e.target.id === 'batchItem') batchGuide();
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
     if (e.target.id === 'employeeRole') roleGuide();
     if (e.target.id === 'campaignChannel') boostGuide();
+    if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
+        game.difficulty = e.target.value;
+        finish('competition','AI difficulty changed to ' + game.difficulty + ' across all locations.');
+    }
 });
 document.querySelector('.sidebar nav').addEventListener('click', event => {
     const link = event.target.closest('a[data-page]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (!game && link.dataset.page !== 'dashboard' && byId('create')) {
+    if (!game && !['dashboard','multiplayer'].includes(link.dataset.page) && byId('create')) {
         message('notice', 'Complete your company details to start playing.');
         return;
     }
@@ -711,6 +793,6 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
 });
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 byId('mode').innerHTML = PRACTICE
-    ? '<div class="mode-bar practice"><span>Practice · Saved in this tab only</span><a href="./">Back to game</a></div>'
+    ? '<div class="mode-bar practice"><span>Practice · Saved in this tab only</span><a href="?practice=0">Back to game</a></div>'
     : '<div class="mode-bar"><span>Autosave on this device</span><a href="?practice=1">Try practice mode</a></div>';
 show(location.hash.slice(1));

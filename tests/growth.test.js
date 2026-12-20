@@ -70,12 +70,13 @@ test('team development changes performance and payroll while low morale causes r
 });
 
 test('debt changes cash but never revenue or value, interest affects profit, and repayments clear every penny', () => {
-    for (const [index, offer] of sim.loanOffers.entries()) {
+    for (const offer of [{amount:5000,weeks:12}, {amount:15000,weeks:24}, {amount:30000,weeks:36}]) {
+        offer.purpose = 'Stock';
         const g = start();
         const initial = sim.valueOfCompany(g);
         g.products[0].active = false;
-        assert.ok(sim.borrow(g,index));
-        assert.equal(sim.borrow(g,0),false);
+        assert.ok(sim.borrow(g,offer));
+        assert.equal(sim.borrow(g,offer),false);
         assert.equal(sim.valueOfCompany(g),initial);
         assert.equal(g.finances.revenue,0);
         let principal = 0, interest = 0;
@@ -88,6 +89,7 @@ test('debt changes cash but never revenue or value, interest affects profit, and
             assert.deepEqual(reload(g),g);
         }
         assert.equal(principal,offer.amount);
+        assert.equal(interest,offer.amount < 10000 ? 500 : offer.amount * 0.15);
         assert.equal(g.money,sim.round(45000-interest));
         assert.equal(g.loan,null);
     }
@@ -99,14 +101,14 @@ test('negative cash gives a rescue window before bankruptcy and a closed company
     next(g);next(g);
     assert.equal(g.deficitWeeks,2);
     const rescued = reload(g);
-    assert.ok(sim.borrow(rescued,0));
+    assert.ok(sim.borrow(rescued,{amount:5000,weeks:12,purpose:'Wages'}));
     next(rescued);
     assert.equal(rescued.deficitWeeks,0);
     assert.ok(sim.payOff(Object.assign(rescued,{ money: 10000 })));
     next(g);
     assert.ok(g.bankrupt);
     assert.equal(next(g),null);
-    assert.equal(sim.borrow(g,1),false);
+    assert.equal(sim.borrow(g,{amount:15000,weeks:24,purpose:'Development'}),false);
     assert.deepEqual(reload(g),g);
 });
 
@@ -207,7 +209,7 @@ test('two years in all eight sectors reconcile graphs, inventory, loans, ledger 
         const p = g.products[0];
         p.price = sim.round(49 * sim.sector(g).scale);
         p.unitCost = sim.round(20.17 * sim.sector(g).scale);
-        assert.ok(sim.borrow(g,1));
+        assert.ok(sim.borrow(g,{amount:15000,weeks:24,purpose:'Development'}));
         sim.hire(g,'Jo','Operations',400);
         sim.campaign(g,'September','Search advertising',1000);
         for (let i = 0; i < 104; i++) {

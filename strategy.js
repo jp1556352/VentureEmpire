@@ -13,12 +13,12 @@ function strategyPage() {
         ${units(r.lines)} products · ${cash(r.revenue)} lifetime sales.</p>
         ${btn('acquire',i,s.acquisitions.includes(r.id) ? 'Acquired' : 'Acquire · ' + cash(sim.strategyAPI.acquisitionPrice ? sim.strategyAPI.acquisitionPrice(game,i) : 0),s.acquisitions.includes(r.id)||game.money<api.acquisitionPrice(game,i))}`));
     const supplierCards = api.suppliers.map((v,i) => card(v.name, `<p class="muted">Unit cost ${Math.round(v.factor*100)}% of base ·
-        ${v.weeks} weeks · ${Math.round(v.reliability*100)}% delivery reliability.</p>
+        ${sim.deliveryWeeks(game,v)} week${sim.deliveryWeeks(game,v) === 1 ? '' : 's'} · ${Math.round(v.reliability*100)}% delivery reliability.</p>
         ${btn('supplier',i,s.supplier===i ? 'Selected' : 'Select supplier',s.supplier===i)}`));
     const products = game.products.map((p,i) => `<option value="${i}">${esc(p.name)} · ${units(p.stock)} in stock</option>`).join('');
     const featureCards = game.products.map((p,i) => card(p.name, `<p class="muted">Design · ${api.featureOptions[p.features].name}</p>
         ${api.featureOptions.map((f,j)=>btn('feature',i+'-'+j,f.name+' · '+Math.round(f.cost*100)+'% cost / '+Math.round(f.appeal*100)+'% appeal',p.features===j||p.stock>0)).join(' ')}
-        <p class="muted">Sell existing stock before changing the design.</p>`));
+        <p class="muted">Sell existing stock before changing materials. <a href="#products">Edit colours and styling</a> any time.</p>`));
     const contracts = api.contractOffers.map(o => card(o.name, `<p class="muted">${o.quantity} units · ${o.weeks} weeks ·
         ${Math.round((o.multiplier-1)*100)}% above list price. Deliver from stock on the due week.</p>`));
     return header('GROWTH &amp; OWNERSHIP','Company strategy') + `

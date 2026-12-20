@@ -72,21 +72,56 @@ function bankPanel() {
         <p class="muted">One loan per company. <a href="#locations">Swap location</a> to ${esc(borrower)} to manage it.</p></section>`;
     const loan = game.loan;
     const due = sim.payment(loan);
-    return `<section class="content-panel"><p class="eyebrow">BANKING</p>
-        <h2>${loan ? 'Outstanding loan' : 'Business loans'}</h2>
-        <p class="muted">One loan at a time. New loans charge ${(sim.loanRate(game)*100).toFixed(2)}% per week. Each week you repay part of the amount borrowed plus a fixed rate on the outstanding balance. New loans use the current economy rate.
-            Three consecutive weeks with negative combined cash across all pots cause bankruptcy.</p>
-        ${loan ? `<div class="detail-grid compact-grid">
-                ${detail('Outstanding',cash(loan.balance))}${detail('Weeks left', loan.weeksLeft)}
-                ${detail('Next payment', cash(due.total))}${detail('Interest included',cash(due.interest))}
+    return `<section class="content-panel bank"><p class="eyebrow">BANKING</p>
+        <h2>${loan ? 'Outstanding loan' : 'Business loan application'}</h2>
+        ${loan ? `<p class="muted">${loan.purpose ? esc(loan.purpose) + ' · ' : ''}${(loan.rate*100).toFixed(2)}%
+            ${loan.interestLeft == null ? 'per week on the remaining balance (original terms)' :
+                'fixed over ' + loan.weeks + ' weeks on ' + cash(loan.amount) + '. Early repayment includes the remaining interest.'}</p>
+            <div class="detail-grid compact-grid">
+                ${detail('Principal left',cash(loan.balance))}${detail('Weeks left', loan.weeksLeft)}
+                ${detail('Next payment', cash(due.total))}${detail('Interest in next payment',cash(due.interest))}
             </div>
-            <button data-action="payoff" ${game.money < loan.balance ? 'disabled' : ''}>Pay off loan · ${cash(loan.balance)}</button>`
-        : game.bankrupt ? '' : `<div class="offers">${sim.loanOffers.map((offer,i) => {
-            const payment = sim.payment({ balance: offer.amount, weeksLeft: offer.weeks, rate: sim.loanRate(game) });
-            return `<div><h3>${cash(offer.amount)}</h3><p class="muted">${offer.weeks} weeks<br>First payment ${cash(payment.total)}</p>
-                <button class="secondary-button spaced" data-action="borrow" data-id="${i}">Borrow £${units(offer.amount)}</button></div>`;
-        }).join('')}</div>`}
+            <button data-action="payoff" ${game.money < sim.settlement(loan) ? 'disabled' : ''}>Pay off loan · ${cash(sim.settlement(loan))}</button>`
+        : game.bankrupt ? '<p class="muted">Trading has stopped.</p>' : `
+            <p class="muted">One loan across all branches. Interest for the entire term is 10% below £10,000 and 15% from £10,000.
+                Weekly payments come from ${esc(game.activeLocation)}. Paying early still costs the full interest.</p>
+            <form id="loanApplication" class="setup-panel" novalidate>
+                <label for="loanPurpose">What will you use the money for?</label>
+                <input id="loanPurpose" required maxlength="120" placeholder="e.g. Buy stock for the next launch">
+                <div class="form-grid city-grid">
+                    <div><label for="loanAmount">Amount (£100 to £1m)</label>
+                        <input id="loanAmount" type="number" min="100" max="1000000" step="0.01" value="5000" required></div>
+                    <div><label for="loanWeeks">Term (1 to 104 weeks)</label>
+                        <input id="loanWeeks" type="number" min="1" max="104" step="1" value="12" required></div>
+                </div>
+                <div id="loanGuide" aria-live="polite">${loanGuide(5000,12)}</div>
+                <button>Review application ↗</button>
+                <p id="errorMessage" role="alert"></p>
+            </form>`}
     </section>`;
+}
+
+function loanGuide(amount, weeks) {
+    const loan = sim.loanQuote(amount, weeks);
+    if (!loan) return '<p class="negative preview">Enter £100 to £1 million in pounds and pence and a whole number of weeks from 1 to 104.</p>';
+    return `<div class="detail-grid compact-grid">
+        ${detail('Fixed rate', (loan.rate * 100) + '%')}${detail('Total interest', cash(loan.interestLeft))}
+        ${detail('First payment', cash(sim.payment(loan).total))}${detail('Total to repay', cash(sim.settlement(loan)))}
+    </div>`;
+}
+
+function applyForLoan() {
+    const purpose = value('loanPurpose');
+    const amount = Number(value('loanAmount')), weeks = Number(value('loanWeeks'));
+    const loan = sim.loanQuote(amount, weeks);
+    if (!purpose || purpose.length > 120) return formError('Describe the purpose of the loan in up to 120 characters.');
+    if (!loan) return formError('Check the amount and number of weeks.');
+    ask('Borrow ' + cash(amount) + '?',
+        `${purpose} · ${weeks} weeks at ${loan.rate * 100}% fixed interest. Repay ${cash(sim.settlement(loan))} in total, including ${cash(loan.interestLeft)} interest. The first payment of ${cash(sim.payment(loan).total)} is due when you advance.`,
+        'Take loan', () => {
+            if (sim.borrow(game, {purpose,amount,weeks})) finish('finances','Loan received. ' + cash(amount) + ' added to the local pot.');
+            else formError('A company can have only one loan at a time.');
+        });
 }
 
 function achievementsPage() {
@@ -95,7 +130,7 @@ function achievementsPage() {
     const cards = sim.milestones.map(m => {
         const earned = game.awards[m.id];
         const progress = Math.max(0, Math.min(100, m.read(game) * 100 / m.target));
-        return `<article class="item-card ${earned ? 'player-card' : ''}">
+        return `<article data-earned="${Boolean(earned)}" class="item-card ${earned ? 'player-card' : ''}">
             <div class="item-card-heading"><h3>${m.title}</h3><span class="status ${earned ? 'status-live' : ''}">
                 ${earned ? '✓ Week ' + earned : Math.floor(progress) + '%'}</span></div>
             <p class="muted">${m.goal}</p>
@@ -106,7 +141,8 @@ function achievementsPage() {
         <section class="content-panel"><p class="eyebrow">YOUR PROGRESS</p>
             <h2>${count} of ${total} unlocked</h2><p class="muted">Once you earn a milestone, it stays with this company.</p>
         </section>
-        <section class="lower-section item-grid">${cards.join('')}</section>`;
+        <div class="metrics" aria-label="Filter achievements">${['All','In progress','Unlocked'].map((label,i) => `<button data-action="awards" data-id="${i}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
+        <section class="item-grid" id="awardList">${cards.join('')}</section><p class="muted" id="awardEmpty" hidden>No achievements in this group yet.</p>`;
 }
 
 function marketAlert() {

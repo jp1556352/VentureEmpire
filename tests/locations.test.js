@@ -87,11 +87,11 @@ test('only the current location can modify its team, stock, products, supplier, 
     assert.ok(api.orderSupply(g, p, 30));
     assert.ok(sim.manufacture(g,p,25));
     assert.ok(sim.research(g,p));
-    assert.ok(sim.borrow(g,0));
+    assert.ok(sim.borrow(g,{amount:5000,weeks:12,purpose:'Delivery'}));
     assert.ok(sim.swapLocation(g, 'Leeds'));
     assert.ok(sim.transfer(g,'withdraw',50000));
     assert.equal(g.loan,null);
-    assert.equal(sim.borrow(g,1),false);
+    assert.equal(sim.borrow(g,{amount:15000,weeks:24,purpose:'Delivery'}),false);
     assert.equal(sim.payOff(g),false);
     assert.equal(g.warehouses,0);
     assert.equal(g.strategy.supplier,0);
