@@ -60,14 +60,14 @@ const Simulation = (() => {
     const sector = game => Object.hasOwn(sectors, game.industry) ? sectors[game.industry] : sectors['Other Services'];
 
     const designs = {
-        Electronics: ['Phone', 'Laptop', 'Headphones'],
-        Automotive: ['Sport', 'SUV', 'Van'],
-        Clothing: ['T-shirt', 'Hoodie', 'Vest'],
-        'Food & Drink': ['Bottle', 'Can', 'Carton'],
-        Software: ['Mobile app', 'Desktop app', 'Web app'],
-        Accessories: ['Watch', 'Bag', 'Cap'],
-        Services: ['Membership', 'Booking', 'Gift card'],
-        Other: ['Box', 'Pouch', 'Tube']
+        Electronics: ['Phone', 'Laptop', 'Headphones', "Tablet", "Monitor", "Television", "Keyboard", "Mouse", "Controller", "Camera", "Speaker", "Microphone", "Router", "USB drive", "Printer"],
+        Automotive: ['Sport', 'SUV', 'Van', "Truck", "Bus", "Motorcycle", "Bicycle", "Scooter", "Tractor", "Caravan", "Boat", "Kayak", "Skateboard"],
+        Clothing: ['T-shirt', 'Hoodie', 'Vest', "Jeans", "Shorts", "Skirt", "Dress", "Coat", "Jacket", "Sweater", "Socks", "Gloves", "Sneakers", "Boots", "Scarf"],
+        'Food & Drink': ['Bottle', 'Can', 'Carton', "Mug", "Cup", "Jar", "Pizza", "Burger", "Sandwich", "Chocolate bar", "Ice cream", "Cake", "Bread", "Apple", "Banana"],
+        Software: ['Mobile app', 'Desktop app', 'Web app', "Game", "Dashboard", "Website", "Calendar", "Calculator", "Music player", "Chat app", "Video player"],
+        Accessories: ['Watch', 'Bag', 'Cap', "Backpack", "Suitcase", "Wallet", "Glasses", "Sunglasses", "Ring", "Necklace", "Umbrella", "Belt", "Earrings"],
+        Services: ['Membership', 'Booking', 'Gift card', "Ticket", "Voucher", "Certificate", "Menu", "Brochure", "Business card"],
+        Other: ['Box', 'Pouch', 'Tube', "Sofa", "Chair", "Table", "Bed", "Lamp", "Vase", "Plant pot", "Book", "Notebook", "Pencil", "Pen", "Clock", "Mirror", "Basket", "Candle", "Soap", "Toothbrush", "Perfume", "Pillow", "Rug"]
     };
     const patterns = ['Plain', 'Stripes', 'Dots', 'Two tone'];
     const specifications = {
@@ -79,7 +79,7 @@ const Simulation = (() => {
     function appearance(category, design) {
         const styles = Object.hasOwn(designs, category) ? designs[category] : designs.Other;
         return {
-            shape: styles.includes(design?.shape) ? design.shape : styles[0],
+            shape: Object.values(designs).flat().includes(design?.shape) ? design.shape : styles[0],
             colour: /^#[0-9a-f]{6}$/i.test(design?.colour) ? design.colour : '#a3e635',
             pattern: patterns.includes(design?.pattern) ? design.pattern : patterns[0],
             label: text(design?.label).trim().slice(0, 12),
