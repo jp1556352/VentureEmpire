@@ -125,7 +125,7 @@ test('pricing changes demand and a million-pound listing cannot print cash', () 
 test('each marketing channel runs exactly four weeks and charges once', () => {
     for (const channel of Object.keys(sim.channels)) {
         const game = trading();
-        assert.ok(sim.campaign(game, 'Campaign', channel, 1000));
+        assert.ok(sim.campaign(game, 'Campaign', channel, 1000, 'Theo Park'));
         assert.equal(game.money, 44000);
         for (let i = 1; i <= 5; i++) {
             const baseline = reload(game);
@@ -150,8 +150,15 @@ test('staff roles benefit the relevant activity and removal stops payroll', () =
         assert.ok(sim.hire(game, 'Jo', role, salary));
         const week = sim.advance(game, fixed);
         assert.equal(week.wages, salary + (role === 'Management' ? 450 : 0));
-        if (role === 'Operations') assert.ok(week.production < baseline.production);
-        else assert.ok(week.sold > baseline.sold);
+        if (['Operations','Procurement'].includes(role)) assert.ok(week.production < baseline.production);
+        else if (role === 'Public relations') assert.ok(week.reputationChange > baseline.reputationChange);
+        else if (role === 'Human resources') assert.equal(game.employees[0].morale,79);
+        else if (role === 'Logistics') assert.equal(sim.deliveryWeeks(game,sim.strategyAPI.suppliers[1]),2);
+        else if (role === 'Customer support') {
+            const without = reload(game);
+            without.employees = [];
+            assert.ok(sim.advance(game, fixed).sold > sim.advance(without, fixed).sold);
+        } else assert.ok(week.sold > baseline.sold);
         game.employees = [];
         assert.equal(sim.advance(game, fixed).wages, 0);
         checkBalance(game);

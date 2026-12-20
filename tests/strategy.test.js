@@ -94,15 +94,15 @@ test('public issues dilute existing holders and do not count as sales',()=>{
     assert.equal(g.finances.revenue,revenue);
     assert.deepEqual(reload(g),g);
 });
-test('new loans lock their rate at origination through economic changes',()=>{
-    const g=start();
+test('previous loans retain their original weekly interest through economic changes',()=>{
+    const g=sim.migrate({...start(), loan: { balance:5000, weeksLeft:12, rate:0.03 }});
     g.strategy.rates=6;
-    assert.ok(sim.borrow(g,0));
-    const payment=sim.payment(g.loan);
-    assert.equal(payment.interest,150);
+    assert.equal(sim.payment(g.loan).interest,150);
     g.strategy.rates=4;
     assert.equal(sim.payment(g.loan).interest,150);
     assert.deepEqual(reload(g),g);
+    tick(g);
+    assert.equal(sim.payment(g.loan).interest,137.5);
 });
 test('high contract bids may be rejected and can be retried',()=>{
     const g=start();

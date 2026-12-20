@@ -87,7 +87,9 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
     const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 11);
+    assert.equal(pages.length, 13);
+    assert.ok(pages.includes('multiplayer'));
+    assert.ok(pages.includes('market'));
     assert.ok(pages.includes('locations'));
     for (const page of pages) {
         ui.go(page);
@@ -276,7 +278,7 @@ test('new controls manufacture stock, develop a product, promote staff, service 
     ui.click('promote',employee);ui.confirm();
     assert.equal(ui.game().employees[0].level,1);
     ui.go('finances');
-    ui.click('borrow','0');ui.confirm();
+    ui.form('loanApplication',{loanAmount:5000,loanWeeks:12,loanPurpose:'New equipment'});ui.confirm();
     assert.equal(ui.game().loan.balance,5000);
     ui.advance('sale');ui.advance();
     ui.go('finances');
@@ -411,4 +413,137 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     assert.equal(restored.game().week,2);
     assert.ok(restored.game().lastWeek.news.some(n=>n.includes('flash sale')));
     assert.notEqual(restored.game().event,ui.game().event);
+});
+
+test('multiplayer can start without a solo company and share a turn without replacing a solo save',()=>{
+    const a=storage(), b=storage();
+    const solo = JSON.stringify({products:[],name:'Private solo company'});
+    a.setItem(realKey,solo);
+    const first=workspace({localStorage:a}), second=workspace({localStorage:b});
+    first.go('multiplayer');
+    first.form('matchSetup',{firm1:'First',firm2:'Second',matchLength:6});
+    first.click('match-play');
+    first.form('matchTrade',{turnPrice:49,turnQuantity:320,turnAds:250});
+    const firstCode = a.getItem('venturelyMatch');
+    assert.ok(firstCode);
+    assert.ok(!firstCode.includes('Private'));
+    assert.match(first.screen.innerHTML,/Pass to Second/);
+    second.go('multiplayer');
+    second.form('matchImport',{turnLink:'https://example.org/#multiplayer/'+firstCode});
+    assert.match(second.screen.innerHTML,/Join match/);
+    second.click('match-join');
+    second.click('match-play');
+    second.form('matchTrade',{turnPrice:0,turnQuantity:320,turnAds:250});
+    assert.match(second.get('errorMessage').textContent,/within the limits/);
+    second.form('matchTrade',{turnPrice:40,turnQuantity:320,turnAds:250});
+    assert.match(second.screen.innerHTML,/Week 1 results/);
+    assert.equal(b.getItem(realKey),null);
+    const next = b.getItem('venturelyMatch');
+    first.go('multiplayer/'+next);
+    assert.match(first.screen.innerHTML,/Load latest turn/);
+    first.click('match-join');
+    assert.equal(a.getItem('venturelyMatch'),next);
+    const reloaded=workspace({localStorage:a});
+    reloaded.go('multiplayer');
+    assert.match(reloaded.screen.innerHTML,/WEEK 2 OF 6/);
+    reloaded.go('multiplayer/'+firstCode);
+    assert.match(reloaded.screen.innerHTML,/newer turn/);
+    assert.equal(a.getItem('venturelyMatch'),next);
+    reloaded.go('multiplayer');
+    reloaded.click('match-reset');
+    reloaded.confirm();
+    assert.equal(a.getItem('venturelyMatch'),null);
+    assert.equal(a.getItem(realKey),solo);
+});
+
+test('a stale tab cannot replace the latest multiplayer turn',()=>{
+    const localStorage=storage();
+    const a=workspace({localStorage}),b=workspace({localStorage});
+    a.go('multiplayer');
+    a.form('matchSetup',{firm1:'First',firm2:'Second',matchLength:12});
+    b.go('multiplayer');
+    a.click('match-play');
+    b.click('match-play');
+    a.form('matchTrade',{turnPrice:49,turnQuantity:320,turnAds:250});
+    const current = localStorage.getItem('venturelyMatch');
+    b.form('matchTrade',{turnPrice:38,turnQuantity:290,turnAds:260});
+    assert.equal(localStorage.getItem('venturelyMatch'),current);
+    assert.match(b.get('notice').textContent,/Another tab/);
+});
+
+test('changing product category and editing a design updates only that product',()=>{
+    const localStorage=storage(),ui=workspace({localStorage});
+    createCompany(ui);
+    ui.get('productCategory').value='Clothing';
+    ui.screen.events.change({target:ui.get('productCategory')});
+    assert.match(ui.get('designEditor').innerHTML,/Fabric/);
+    assert.match(ui.get('designEditor').innerHTML,/Hoodie/);
+    ui.form('launch',{productName:'Hoodie',productCategory:'Clothing',productDescription:'Soft',
+        developmentCost:1000,unitCost:3,sellingPrice:12,designLabel:'<b>',designShape:'Hoodie',designColour:'#334455',designPattern:'Dots',spec0:'Cotton'});
+    assert.match(ui.screen.innerHTML,/&lt;b&gt;/);
+    assert.match(ui.screen.innerHTML,/Cotton/);
+    ui.click('design',ui.game().products[0].id);
+    ui.get('designLabel').value='Arcs';
+    ui.get('designShape').value='Vest';
+    ui.get('designColour').value='#abcd45';
+    ui.get('designPattern').value='Stripes';
+    ui.confirm();
+    const updated = workspace({localStorage}).game().products[0];
+    assert.equal(updated.design.label,'Arcs');
+    assert.equal(updated.design.shape,'Vest');
+    assert.equal(updated.design.colour,'#abcd45');
+    assert.equal(updated.design.pattern,'Stripes');
+});
+
+test('celebrity picker, AI level and market data all persist and names are escaped',async()=>{
+    const localStorage=storage(),ui=workspace({localStorage});
+    createCompany(ui); launch(ui);
+    ui.go('marketing');
+    const fields={campaignName:'Launch',campaignChannel:'Celebrity promotion',campaignBudget:1000};
+    ui.form('campaign',fields);
+    assert.match(ui.get('errorMessage').textContent,/celebrity name/);
+    ui.screen.events.change({target:ui.get('campaignChannel')});
+    assert.equal(ui.get('celebrityFields').hidden,false);
+    ui.click('partner','Theo Park');
+    assert.equal(ui.get('celebrityName').value,'Theo Park');
+    ui.form('campaign',{...fields,celebrityName:'<b>Sky</b>'});
+    assert.match(ui.screen.innerHTML,/&lt;b&gt;Sky/);
+    ui.go('competition');
+    ui.screen.events.change({target:{id:'difficulty',value:'Expert'}});
+    assert.match(ui.screen.innerHTML,/Difficulty 5\/5/);
+    ui.advance();
+    const restored = workspace({localStorage});
+    assert.equal(restored.game().difficulty,'Expert');
+    assert.equal(restored.game().campaigns[0].celebrity,'<b>Sky</b>');
+    restored.go('market');
+    assert.match(restored.screen.innerHTML,/Market spreadsheet/);
+    assert.match(restored.screen.innerHTML,/Northstar Group/);
+    restored.click('market-sort','score');
+    assert.match(restored.get('marketSheet').innerHTML,/aria-sort="ascending"/);
+    const download = restored.get('marketCSV').href;
+    const csv = await require('node:buffer').resolveObjectURL(download).text();
+    assert.match(csv,/Rank,Company/);
+    assert.match(csv,/Northstar Group/);
+});
+
+test('loan review shows correct interest and cancellation leaves cash unchanged',()=>{
+    const ui=workspace();
+    createCompany(ui); launch(ui);
+    ui.go('finances');
+    const fields = {loanAmount:10000,loanWeeks:19,loanPurpose:'  '};
+    ui.form('loanApplication',fields);
+    assert.match(ui.get('errorMessage').textContent,/purpose/);
+    ui.screen.events.input({target:ui.get('loanAmount')});
+    assert.match(ui.get('loanGuide').innerHTML,/15%/);
+    assert.match(ui.get('loanGuide').innerHTML,/£11,500.00/);
+    fields.loanPurpose='Stock <b>';
+    ui.form('loanApplication',fields);
+    assert.match(ui.get('dialog').innerHTML,/£1,500.00 interest/);
+    ui.get('cancel').onclick();
+    assert.equal(ui.game().money,45000);
+    assert.equal(ui.game().loan,null);
+    ui.form('loanApplication',fields);ui.confirm();
+    assert.equal(ui.game().money,55000);
+    assert.match(ui.screen.innerHTML,/Stock &lt;b&gt;/);
+    assert.equal(ui.game().loan.weeksLeft,19);
 });

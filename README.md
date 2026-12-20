@@ -4,21 +4,45 @@
 
 Start with £50,000 and compete with three simulated companies. Choose your headquarters from 23 UK locations, including Amesbury. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 0.7.0
+## Playing version 1.0.1
 
 | Section | Decisions and results |
 | --- | --- |
 | Dashboard | Check weekly results, market events and your charts. Move the pointer, tap the chart or use the arrow keys to inspect a week. |
+| Multiplayer | Compete with two to four human players. Take turns on one screen or share the latest turn link. |
 | My Business | Review your industry advantage, headquarters and company valuation. |
 | Locations | Check unlock progress, open a UK or overseas branch, swap locations and move cash between pots. |
-| Products | Choose your budget and price. Pause sales or research automation, a premium edition and wider distribution. Each project costs money once and takes one to four weeks. |
+| Products | Choose a style, colour, pattern, label and category details. Edit your price and see stock, sales and development for each product. Pause sales or research automation, a premium edition and wider distribution. Each project costs money once and takes one to four weeks. |
 | Warehouse | Manufacturing in batches saves 10%, or 20% for Food & Drink. Orders use stock first. Switch to stock only to stop selling when the warehouse runs out. |
-| Marketing | Pay once for four trading weeks of extra demand. Marketing staff improve the reach of active campaigns. |
-| Competition | Compare weekly share and lifetime scores. Rivals introduce new products and respond to your prices. |
-| Employees | Staff collect wages every week. Train employees to improve their performance and qualify them for promotion. Low pay or negative cash reduces morale. Employees resign at zero morale. |
-| Finances | Track local revenue, profit, costs, closing cash and market share. Review loan repayments and export up to 1,000 local transactions as CSV. |
+| Marketing | Run four-week campaigns. Choose a fictional celebrity partner or type a name. Matching the partner’s industry increases reach by 25%, up to 50 base customers. |
+| Competition | Select Easy, Standard, Hard or Expert. Rival cards show difficulty out of five. A new competitor joins at the end of every tenth week. |
+| Market map | Compare current prices and reputation. Sort the spreadsheet, inspect a rival or download an Excel file with the chart or a CSV of the figures. |
+| Employees | Hire for 11 roles. Staff collect wages every week. Train employees to improve their performance and qualify them for promotion. Low pay or negative cash reduces morale. Employees resign at zero morale. |
+| Finances | Track local revenue, profit, costs, closing cash and market share. Apply for a business loan, review repayments and export up to 1,000 local transactions as CSV. |
 | Company strategy | Manage company ownership, local suppliers, contracts, product designs, interviews and takeovers. |
-| Achievements | Unlock eleven permanent milestones for your company, from the first sale to a £1bn valuation. |
+| Achievements | Track 44 permanent milestones across the company. Filter by unlocked goals or those still in progress. |
+
+## Playing together
+
+**Multiplayer** is a separate, turn-based competition. It works before you create a solo business. Choose two to four distinct company names and a season of 6, 12 or 24 weeks. Each company starts with £50,000. Choose the selling price, production quantity and advertising budget each week. The game divides buyers between the companies once everyone has locked in a turn. Lower prices, advertising and reputation attract more buyers. Leftover stock carries over. The highest closing cash wins, with ties shared.
+
+On one device, pass it to the next player. On different devices, choose **Copy turn link** after each turn. Send it to the next player, who opens it and loads the latest turn. You can also paste a link into Multiplayer. A downloaded copy uses codes in place of web links. The game checks for older and conflicting turns before loading. The person with the last turn can send a results link.
+
+Use fictional company names. Anyone with a link can see the match choices and play the next turn. This mode relies on players taking turns fairly. There are no accounts, automatic syncing or live matchmaking. Solo company records stay on the device and are excluded from links.
+
+## Product design and the market
+
+Each product category has three visual styles and two optional details. For example, clothing has fabric and fit while cars have powertrain and trim. Change the appearance in **Products** at any time. Material and production upgrades in **Company strategy** still affect cost and appeal.
+
+**Market map** compares the average list price of your active products with the current prices of local rivals. Select a dot or a name in the table to see the gap. Paused products have no effect on the average. Share uses units sold in the last completed week, while scores and revenue cover the full trading history.
+
+Every ten weeks, one established competitor enters each open market with a lead over your local score. The lead is set only on arrival. Raising the AI difficulty increases the starting lead, rival sales and demand pressure across the company.
+
+## Loans and hiring
+
+Under **Finances**, give a purpose, choose £100 to £1,000,000 and set a term of 1 to 104 whole weeks. Interest is a fixed charge for the whole term. Borrowing £9,000 costs £900 in interest. Borrowing £10,000 costs £1,500. Review the total and first payment before accepting. Principal and interest split over the term to the nearest penny. Early repayment settles all remaining charges. Loans in older saves keep their original weekly terms.
+
+New roles include Human resources for morale, Public relations for reputation, Procurement for cheaper supply and production, Customer support for repeat demand, Quality assurance for product appeal and Logistics for shorter supplier lead times.
 
 ## Expanding your business
 
@@ -60,7 +84,7 @@ Stock is paid for when manufactured and expensed as it sells. One location can h
 
 ## Saving
 
-Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices and products. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
+Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices and products. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Multiplayer uses its own save under `venturelyMatch`, or `venturelyPracticeMatch` during practice. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
 
 ## Development
 
@@ -71,6 +95,9 @@ Serve this directory with a static server such as `python3 -m http.server 8000` 
 - `locations.js` handles locked progress, expansion, transfers and swapping.
 - `trends.js` renders the interactive charts and accessible weekly tables.
 - `growth.js` contains warehouse, bank, achievement, research and weekly planning panels.
+- `studio.js` draws product previews and handles design edits.
+- `market.js` and `market-export.js` link the market table to the chart and Excel export.
+- `match.js` calculates shared-market results. `multiplayer.js` manages turns, links and separate storage.
 
 Use Node.js 20 or later to run the tests without installing packages.
 
@@ -84,6 +111,6 @@ The suite covers trading, controls, save compatibility, and two simulated years 
 
 Open **Company strategy** to manage private investors, public share issues, takeovers, suppliers, product designs, contract bids and hiring interviews. Higher contract bids have a chance of rejection. Accepted contracts reserve stock automatically and pay on delivery.
 
-Supplier orders reserve warehouse space and take time to arrive. Failed deliveries are refunded. Acquisitions add the rival's product range and customer reach. The economic cycle changes every four weeks and affects demand, production costs and the rate on new loans. Existing loans keep their original rate.
+Supplier orders reserve warehouse space and take time to arrive. Failed deliveries are refunded. Acquisitions add the rival's product range and customer reach. The economic cycle changes every four weeks and affects demand and production costs.
 
 Public listing requires a £100,000 valuation and 60% founder ownership. Issuing further shares raises simulated capital and dilutes existing owners. All investors, currencies and market prices are part of the game.
