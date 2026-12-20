@@ -45,6 +45,28 @@
         </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+    <dialog id="cloudDialog" aria-labelledby="cloudTitle">
+        <section class="setup-panel">
+            <h2 id="cloudTitle">Cloud saves</h2>
+            <form data-cloud-sign-in>
+                <p class="muted">Cloud saves are in preview. Sign in with your Supabase team email.</p>
+                <label for="cloudEmail">Email address</label>
+                <input id="cloudEmail" name="email" type="email" autocomplete="email" required data-cloud-work>
+                <button type="submit" data-cloud-work>Send sign-in link</button>
+            </form>
+            <div data-cloud-actions hidden>
+                <p data-cloud-account></p>
+                <p class="muted">Save here, then sign in on another device and load your company there.</p>
+                <div class="button-row">
+                    <button type="button" data-cloud-save data-cloud-work>Save to cloud</button>
+                    <button type="button" class="secondary-button" data-cloud-load data-cloud-work>Load from cloud</button>
+                </div>
+                <button type="button" class="secondary-button" data-cloud-sign-out data-cloud-work>Sign out</button>
+            </div>
+            <p class="muted" data-cloud-status role="status"></p>
+            <button type="button" class="secondary-button" data-cloud-close autofocus>Close</button>
+        </section>
+    </dialog>
     <script src="simulation.js?v=1.0.1"></script>
     <script src="trends.js?v=1.0.1"></script>
     <script src="growth.js?v=1.0.1"></script>
@@ -55,6 +77,8 @@
     <script src="market-export.js?v=1.0.1"></script>
     <script src="market.js?v=1.0.1"></script>
     <script src="studio.js?v=1.0.1"></script>
-    <script src="script.js?v=1.0.1"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
+    <script src="cloud-saves.js?v=1" defer></script>
+    <script src="script.js?v=cloud-1" defer></script>
 </body>
 </html>
