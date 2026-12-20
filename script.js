@@ -794,5 +794,30 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 byId('mode').innerHTML = PRACTICE
     ? '<div class="mode-bar practice"><span>Practice · Saved in this tab only</span><a href="?practice=0">Back to game</a></div>'
-    : '<div class="mode-bar"><span>Autosave on this device</span><a href="?practice=1">Try practice mode</a></div>';
+    : '<div class="mode-bar"><span>Autosave on this device</span><button class="secondary-button" id="cloudSaves">Cloud saves</button><a href="?practice=1">Try practice mode</a></div>';
 show(location.hash.slice(1));
+
+if (!PRACTICE && typeof CloudSaves !== 'undefined') {
+    CloudSaves.mount({
+        dialog: byId('cloudDialog'),
+        button: byId('cloudSaves'),
+        readLocal() {
+            if (unreadable || !game || !lastRaw || storage().getItem(STORAGE_KEY) !== lastRaw) return null;
+            return JSON.parse(lastRaw);
+        },
+        loadLocal(company) {
+            if (unreadable) return false;
+            const loaded = sim.migrate(company);
+            if (!loaded) return false;
+            sim.award(loaded);
+            const previous = game;
+            game = loaded;
+            if (!save()) {
+                game = previous;
+                return false;
+            }
+            navigate('dashboard', 'Company loaded from the cloud.');
+            return true;
+        }
+    });
+}
