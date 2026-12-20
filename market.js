@@ -3,7 +3,7 @@
 const Market = (() => {
     const columns = [
         ['rank','Rank',n => '#' + n], ['name','Company',n => esc(n)], ['difficulty','AI',n => n + '/5'],
-        ['averagePrice','Avg price',n => cash(n)], ['reputation','Reputation',n => n.toFixed(2)],
+        ['averagePrice','Avg price',n => cash(n)], ['reputation','Reputation',n => n.toFixed(2)], ['quality','Quality / 100',n => n.toFixed(1)],
         ['lines','Lines',number], ['lastSold','Last week',number], ['share','Share',n => n.toFixed(1) + '%'],
         ['unitsSold','All units',number], ['revenue','Revenue',n => cash(n)], ['score','Score',number]
     ];
@@ -21,6 +21,7 @@ const Market = (() => {
             <h3>${esc(row.name)}</h3>
             <div class="detail-grid compact-grid">
                 ${detail('Avg price',row.averagePrice == null ? 'Off sale' : cash(row.averagePrice))}
+                ${detail('Quality',row.quality == null ? 'Off sale' : row.quality.toFixed(1) + '/100')}
                 ${detail('Reputation',row.reputation.toFixed(2))}
                 ${detail('Units last week',units(row.lastSold))}
                 ${detail('Market share',row.share == null ? '—' : row.share.toFixed(1) + '%')}
@@ -30,22 +31,23 @@ const Market = (() => {
     }
 
     function plot() {
-        const priced = rows.filter(r => r.averagePrice != null);
+        const priced = rows.filter(r => r.averagePrice != null && r.quality != null);
         const highest = Math.max(1,...priced.map(r => r.averagePrice));
         const tick = 10 ** Math.floor(Math.log10(highest / 4));
-        const step = Math.ceil(highest * 1.08 / (4 * tick)) * tick;
-        const ticks = [0,1,2,3,4];
-        const dots = priced.map(r => `<button class="map-dot ${r.player ? 'you' : ''}" data-action="market-pick" data-id="${r.rank}"
-            aria-pressed="${r.rank === selected.rank}" aria-label="${esc(r.name)} · ${cash(r.averagePrice)} · ${r.reputation} reputation"
-            title="${esc(r.name)}" style="left:${r.averagePrice * 25 / step}%;bottom:${r.reputation}%">${r.rank}</button>`);
+        const step = Math.ceil(highest * 1.15 / (4 * tick)) * tick;
+        const palette = ['#b8d9f2','#f4d6a0','#d8c6ee','#b9dfca','#f2c3c6'];
+        const dots = priced.map((r,i) => `<button class="map-dot ${r.player ? 'you' : ''}" data-action="market-pick" data-id="${r.rank}"
+            aria-pressed="${r.rank === selected.rank}" aria-label="${esc(r.name)} · ${cash(r.averagePrice)} · quality ${r.quality}/100"
+            title="${esc(r.name)} · ${cash(r.averagePrice)} · quality ${r.quality}/100" style="left:${r.quality}%;bottom:${r.averagePrice * 25 / step}%;background:${r.player ? 'var(--accent)' : palette[i%palette.length]}">${esc(r.name)}${r.player ? ' (you)' : ''}</button>`);
         return `<div class="map-figure">
-            <p class="eyebrow">REPUTATION</p>
-            <div class="map-plot">
-            ${ticks.map(i => `<span class="axis-y" style="bottom:${i * 25}%">${i*25}</span>
-                <span class="axis-x" style="left:${i*25}%">£${(step*i).toLocaleString('en-GB',{notation:'compact'})}</span>`).join('')}
+            <p class="eyebrow" style="text-align:center">Higher price ↑</p>
+            <div class="map-plot quality-map">
+                <span class="map-cross horizontal"></span><span class="map-cross vertical"></span>
+                ${[0,1,2,3,4].map(i => `<span class="axis-y" style="bottom:${i*25}%">£${(step*i).toLocaleString('en-GB',{notation:'compact'})}</span><span class="axis-x" style="left:${i*25}%">${i*25}</span>`).join('')}
                 ${dots.join('')}
             </div>
-            <p class="eyebrow">AVERAGE PRICE (£)</p>
+            <div style="display:flex;justify-content:space-between;gap:8px"><span>← Lower quality</span><span>Higher quality →</span></div>
+            <p class="eyebrow">Lower price ↓ · Quality / 100</p>
         </div>`;
     }
 
@@ -68,8 +70,8 @@ const Market = (() => {
         csvURL = URL.createObjectURL(new Blob(['\uFEFF',sim.marketCSV(rows)], {type:'text/csv;charset=utf-8'}));
         return header('MARKET INTELLIGENCE','Market map') + `
             <section class="content-panel market-panel">
-                <div class="item-card-heading"><h2>Price and reputation</h2><span class="status status-live">You · #${selected.rank}</span></div>
-                <p class="muted">Numbers show the current rank. Pick a point or a company name below to compare.</p>
+                <div class="item-card-heading"><h2>Price and quality</h2><span class="status status-live">You · #${selected.rank}</span></div>
+                <p class="muted">Quality reflects product features and premium research; competitor quality is estimated from strategy and reputation. Select a company to compare.</p>
                 <div class="map-layout">${plot()}<aside id="mapSummary" aria-live="polite">${summary(selected)}</aside></div>
             </section>
             <section class="content-panel">
