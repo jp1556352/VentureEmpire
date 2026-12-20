@@ -73,8 +73,8 @@ const MarketExport = (() => {
     const stringCell = (cell,content,style=0) => `<c r="${cell}" s="${style}" t="inlineStr"><is><t>${xml(content)}</t></is></c>`;
     const numCell = (cell,value,style=0) => value == null ? '' : `<c r="${cell}" s="${style}"><v>${value}</v></c>`;
     function sheet(rows,location,week) {
-        const headers = ['Rank','Company','AI / 5','Avg price','Reputation','Lines','Last week','Share','Total units','Revenue','Score'];
-        const widths = [9,36,10,16,15,10,14,13,16,20,20];
+        const headers = ['Rank','Company','AI / 5','Avg price','Reputation','Lines','Last week','Share','Total units','Revenue','Score','Quality / 100'];
+        const widths = [9,36,10,16,15,10,14,13,16,20,20,16];
         const last = first + rows.length - 1;
         const data = rows.map((r,i) => {
             const n = first+i;
@@ -84,18 +84,18 @@ const MarketExport = (() => {
                 ${numCell('C'+n,r.difficulty)}${numCell('D'+n,r.averagePrice,3)}${numCell('E'+n,r.reputation,6)}
                 ${numCell('F'+n,r.lines)}${numCell('G'+n,r.lastSold,5)}
                 <c r="H${n}" s="4"${r.share == null ? ' t="str"' : ''}><f>IF(${total}=0,"",G${n}/${total})</f><v>${r.share == null ? '' : r.share/100}</v></c>
-                ${numCell('I'+n,r.unitsSold,5)}${numCell('J'+n,r.revenue,3)}${numCell('K'+n,r.score,6)}</row>`;
+                ${numCell('I'+n,r.unitsSold,5)}${numCell('J'+n,r.revenue,3)}${numCell('K'+n,r.score,6)}${numCell('L'+n,r.quality,6)}</row>`;
         }).join('');
         return `<worksheet xmlns="${sheetNS}" xmlns:r="${office}">
             <sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>
             <cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
             <sheetData>
                 <row r="2" ht="26" customHeight="1">${stringCell('A2','Venturely market map  /  ' + location + '  /  Week ' + week,2)}</row>
-                <row r="3">${stringCell('A3','Average list price in pounds (horizontal) and reputation out of 100 (vertical). Share uses last week’s unit sales. Companies without listings are omitted from the plot.')}</row>
+                <row r="3">${stringCell('A3','Quality out of 100 (horizontal) and average list price in pounds (vertical). Share uses last week’s unit sales. Companies without listings are omitted from the plot.')}</row>
                 <row r="${headingRow}" ht="22" customHeight="1">${headers.map((s,i)=>stringCell(String.fromCharCode(65+i)+headingRow,s,1)).join('')}</row>
                 ${data}
-            </sheetData><autoFilter ref="A${headingRow}:K${last}"/>
-            <mergeCells count="2"><mergeCell ref="A2:K2"/><mergeCell ref="A3:K3"/></mergeCells>
+            </sheetData><autoFilter ref="A${headingRow}:L${last}"/>
+            <mergeCells count="2"><mergeCell ref="A2:L2"/><mergeCell ref="A3:L3"/></mergeCells>
             <drawing r:id="rId1"/></worksheet>`;
     }
 
@@ -113,14 +113,14 @@ const MarketExport = (() => {
             <c:idx val="${index}"/><c:order val="${index}"/><c:tx><c:v>${xml(title)}</c:v></c:tx>
             <c:spPr><a:ln><a:noFill/></a:ln></c:spPr>
             <c:marker><c:symbol val="circle"/><c:size val="9"/><c:spPr><a:solidFill><a:srgbClr val="${colour}"/></a:solidFill><a:ln><a:noFill/></a:ln></c:spPr></c:marker>
-            <c:xVal>${values('D',start,group.map(r=>r.averagePrice))}</c:xVal>
-            <c:yVal>${values('E',start,group.map(r=>r.reputation))}</c:yVal><c:smooth val="0"/></c:ser>`;
+            <c:xVal>${values('L',start,group.map(r=>r.quality))}</c:xVal>
+            <c:yVal>${values('D',start,group.map(r=>r.averagePrice))}</c:yVal><c:smooth val="0"/></c:ser>`;
         const plot = rows.length > 16 ? series(rows,0,first,'Market','3869AF') :
             rows.map((r,i) => r.averagePrice == null ? '' :
                 series([r],i,first+i,r.name + (r.player ? ' (you)' : ''),r.player ? '4F9418' : palette[i%palette.length])).join('');
-        const axis = (x,id,cross) => `<c:valAx><c:axId val="${id}"/><c:scaling><c:orientation val="minMax"/>${x?'':'<c:max val="100"/>'}<c:min val="0"/></c:scaling>
+        const axis = (x,id,cross) => `<c:valAx><c:axId val="${id}"/><c:scaling><c:orientation val="minMax"/>${x?'<c:max val="100"/>':''}<c:min val="0"/></c:scaling>
             <c:delete val="0"/><c:axPos val="${x?'b':'l'}"/><c:majorGridlines/>
-            <c:numFmt formatCode="${x?'&quot;£&quot;#,##0':'0'}" sourceLinked="0"/><c:tickLblPos val="nextTo"/>
+            <c:numFmt formatCode="${x?'0':'&quot;£&quot;#,##0'}" sourceLinked="0"/><c:tickLblPos val="nextTo"/>
             <c:crossAx val="${cross}"/><c:crosses val="autoZero"/><c:crossBetween val="midCat"/></c:valAx>`;
         return `<c:chartSpace xmlns:c="${drawingNS}/chart" xmlns:a="${drawingNS}/main">
             <c:chart><c:autoTitleDeleted val="1"/><c:plotArea><c:layout/><c:scatterChart><c:scatterStyle val="marker"/>
