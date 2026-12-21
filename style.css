@@ -1244,3 +1244,15 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .public-stats .stat-card > span { color:var(--muted); font-size:11px; letter-spacing:.08em; font-weight:700; }
 
 @media (max-width: 950px) { .sidebar .logo { font-size: 20px; } }
+
+/* Dashboard styling inspired by the project hub preview. */
+.dashboard-redesign { background:#0e2117; border:1px solid #476650; border-radius:20px; padding:24px; box-shadow:0 28px 90px #020a0560; }
+.dashboard-redesign .company-welcome { background:#13281c; border:1px solid #2b4434; border-radius:14px; }
+.dashboard-redesign .stat-card, .dashboard-redesign .content-panel { background:#142b1e; border:1px solid #34503d; border-radius:13px; }
+.dashboard-redesign .stat-card span, .dashboard-redesign .stat-card small, .dashboard-redesign .muted, .dashboard-redesign .eyebrow { color:#aec7b3; }
+.dashboard-redesign h2, .dashboard-redesign h3, .dashboard-redesign strong { color:#eef8ed; }
+.dashboard-redesign .positive { color:#c2fb75; }
+.dashboard-redesign .negative { color:#ff9d91; }
+.dashboard-redesign .plot { background:#10251a; border-radius:12px; }
+.dashboard-redesign .welcome-graphic .graphic-card { background:#183525; border-color:#476650; }
+@media(max-width:600px) { .dashboard-redesign { padding:14px; } }
