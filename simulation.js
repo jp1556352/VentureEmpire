@@ -17,6 +17,7 @@ const Simulation = (() => {
     const WEEKS_PER_YEAR = 52;
     const TAX_YEAR_END = 17;
     const BRANCH_SALE_PRICE = 20000;
+    const BRANCH_SALE_NEWS = 'UK branch flash sale · Open one branch for £20,000 next week.';
     const newYearEvents = [
         { name: 'New Year rush', demand: 1.25, description: 'New Year shoppers lift demand by 25%.' },
         { name: 'Post-holiday lull', demand: 0.85, description: 'Shoppers cut back, reducing demand by 15%.' },
@@ -323,13 +324,14 @@ const Simulation = (() => {
         game.branchSaleCity = ukCities.includes(data.branchSaleCity) ? data.branchSaleCity : null;
         const saleWeek = count(data.branchSaleWeek);
         game.branchSaleWeek = saleWeek <= game.week && (game.branchSaleClaimed || !purchasesFrozen(saleWeek)) ? saleWeek : 0;
-        if (calendarWeek(game.week).week === 5 && game.branchSaleWeek !== game.week && game.cities.length === game.expansions + 1 && canPurchase(game)) {
-            const remaining = ukCities.filter(city => !game.cities.includes(city));
-            if (remaining.length) {
-                game.branchSaleWeek = game.week;
-                game.branchSaleClaimed = false;
-                game.branchSaleCity = remaining[Math.floor(Math.random() * remaining.length)];
+        game.branchSaleRandom = Boolean(data.branchSaleRandom);
+        // The temporary Week 5 test was the only old offer tied to a city.
+        if (game.branchSaleCity && !game.branchSaleRandom && !game.branchSaleClaimed) {
+            if (game.lastWeek?.week === saleWeek - 1) {
+                game.lastWeek.news = game.lastWeek.news.filter(item => item !== BRANCH_SALE_NEWS);
             }
+            game.branchSaleWeek = 0;
+            game.branchSaleCity = null;
         }
         game.otherLocations = {};
         for (const name of names) {
@@ -714,21 +716,12 @@ const Simulation = (() => {
     const payroll = game => round(game.employees.reduce((total, e) => total + e.salary, 0));
     const baseExpansionCost = game => 12000 + game.expansions * 8000;
     const branchSaleActive = game => game.branchSaleWeek === game.week && !game.branchSaleClaimed &&
-        canPurchase(game) && (calendarWeek(game.week).week === 5 || baseExpansionCost(game) > BRANCH_SALE_PRICE);
+        canPurchase(game) && baseExpansionCost(game) > BRANCH_SALE_PRICE;
     const expansionCost = game => branchSaleActive(game) ? BRANCH_SALE_PRICE : baseExpansionCost(game);
 
     function openCalendarWeek(game, random) {
         const { year, week } = calendarWeek(game.week);
         if (week === 1) game.newYearEvent = Math.floor(random() * newYearEvents.length);
-        if (calendarWeek(game.week).week === 5 && canPurchase(game) && game.cities.length === game.expansions + 1) {
-            const remaining = ukCities.filter(city => !game.cities.includes(city));
-            if (remaining.length) {
-                game.branchSaleWeek = game.week;
-                game.branchSaleClaimed = false;
-                game.branchSaleCity = remaining[Math.floor(random() * remaining.length)];
-                return;
-            }
-        }
         if (!canPurchase(game) || game.cities.length !== game.expansions + 1 ||
             game.cities.length === ukCities.length ||
             baseExpansionCost(game) <= BRANCH_SALE_PRICE ||
@@ -737,11 +730,13 @@ const Simulation = (() => {
         if (random() < 0.125) {
             game.branchSaleWeek = game.week;
             game.branchSaleClaimed = false;
-            game.branchSaleCity = null;
+            const remaining = ukCities.filter(city => !game.cities.includes(city));
+            game.branchSaleCity = remaining[Math.floor(random() * remaining.length)];
+            game.branchSaleRandom = true;
         }
     }
 
-    const ukUnlocked = game => (calendarWeek(game.week).week === 5 && branchSaleActive(game)) || Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
+    const ukUnlocked = game => Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
     const overseasUnlocked = game => Boolean(game.awards.overseas) || valueOfCompany(game) >= overseasTarget;
     const locationsUnlocked = game => ukUnlocked(game) || overseasUnlocked(game) ||
         game.expansions > 0 || game.strategy.countries.length > 0;
@@ -1031,7 +1026,7 @@ const Simulation = (() => {
         game.strategy.exchangeRates = rollExchangeRates(random);
         game.week++;
         openCalendarWeek(game, random);
-        if (branchSaleActive(game)) game.lastWeek.news.push('UK branch flash sale · Open one branch for £20,000 next week.');
+        if (branchSaleActive(game)) game.lastWeek.news.push(BRANCH_SALE_NEWS);
         return game.lastWeek;
     }
 
