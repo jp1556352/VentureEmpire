@@ -10,6 +10,17 @@ const Simulation = (() => {
         'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
     ];
     const ukTarget = 500000;
+    const previewEnd = (() => {
+        if (typeof location === 'undefined') return 0;
+        const q = new URLSearchParams(location.search);
+        if (q.get('practice') !== '1' || q.get('overseas') !== 'trial1' || q.has('coop')) return 0;
+        try {
+            const key = 'veOverseasTrial1End';
+            if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, String(Date.now()+600000));
+            return Number(sessionStorage.getItem(key));
+        } catch { return 0; }
+    })();
+    const freeEntry = () => Date.now() < previewEnd;
     const overseasTarget = 1000000;
     const formatTarget = target => target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
@@ -743,7 +754,7 @@ const Simulation = (() => {
     }
 
     const ukUnlocked = game => Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
-    const overseasUnlocked = game => Boolean(game.awards.overseas) || valueOfCompany(game) >= overseasTarget;
+    const overseasUnlocked = game => freeEntry() || Boolean(game.awards.overseas) || valueOfCompany(game) >= overseasTarget;
     const locationsUnlocked = game => ukUnlocked(game) || overseasUnlocked(game) ||
         game.expansions > 0 || game.strategy.countries.length > 0;
     const availableCity = (game, city) => ukCities.includes(city) && !game.cities.includes(city);
@@ -1168,7 +1179,7 @@ const Simulation = (() => {
     ];
     function marketQuote(game, country) {
         const rate = game.strategy.exchangeRates[country.currency];
-        return { rate, cost: round(country.localCost * rate) };
+        return { rate, cost: freeEntry() ? 0 : round(country.localCost * rate) };
     }
     const suppliers = [
         { name: 'Local Works', factor: 1, reliability: 1, weeks: 1 },
@@ -1229,9 +1240,9 @@ const Simulation = (() => {
         if (!canPurchase(game) || !overseasUnlocked(game) || !Number.isInteger(index) || !c ||
             game.strategy.countries.includes(c.name)) return false;
         const { cost } = marketQuote(game, c);
-        if (!validAmount(cost, 0.01, game.money)) return false;
+        if (!(cost === 0 && freeEntry()) && !validAmount(cost, 0.01, game.money)) return false;
         award(game);
-        transaction(game, 'International expansion: ' + c.name, -cost);
+        if (cost) transaction(game, 'International expansion: ' + c.name, -cost);
         addBranch(game, c.name);
         game.strategy.countries.push(c.name);
         // Keep the same market order as saved games after restoring.
@@ -1420,7 +1431,7 @@ const Simulation = (() => {
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, configureRestock, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
-        ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
+        previewEnd, freeEntry, ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, totalCash,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
