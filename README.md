@@ -82,6 +82,10 @@ These are fictional ranges for gameplay. Reloading keeps the same quotes. Saves 
 
 Solo companies use a 52-week calendar across all locations. Existing saves continue in the year and week that match their progress. Easter targets triple the previous week’s chocolate sales in week 15, with a minimum of 150 orders across the company and normal stock limits. Week 17 closes the simulated tax year and adds a summary to **Finances**. On week 47, choose a 25% or 50% Black Friday discount for extra demand. Christmas increases demand in weeks 51 and 52, and week 1 of each new year brings a shared random market event.
 
+New purchases pause in weeks 15 through 17 across all locations. Plan stock, supplier orders and expansion by week 14. Trading, deliveries, wages and loan instalments continue during the freeze. Purchases resume in week 18.
+
+In **Warehouse**, turn on **Auto-restock** for an active product and choose a stock threshold and batch size. At the start of trading, a qualifying batch costs 5% more than manual manufacturing and is paid from the local pot. It skips that week if there is too little cash or warehouse space, and pauses during the purchase freeze.
+
 The charts keep up to 104 completed weeks. One-off purchases can change cash before a week closes. Weekly trading results reflect revenue less the production cost of units sold and wages. Net profit also includes other costs such as campaigns, development, interest and expansion.
 
 Stock is paid for when manufactured and expensed as it sells. One location can hold the company loan at a time. It pays the weekly instalments from its local pot. You can swap there to repay it early. Three consecutive weeks with negative combined cash across all local pots and the shared pot end trading. You can still swap locations to check records.

@@ -4,7 +4,7 @@ function warehousePage() {
     const used = sim.stocked(game);
     const capacity = sim.capacity(game);
     const cost = sim.warehousePrice(game);
-    const cards = game.products.map(p => `<article class="item-card">
+    const cards = game.products.map((p, index) => `<article class="item-card">
         <div class="item-card-heading"><h3>${esc(p.name)}</h3><span class="status ${p.stock ? 'status-live' : ''}">${units(p.stock)} in stock</span></div>
         <div class="detail-grid compact-grid">
             ${detail('Stock value', cash(p.stockValue))}${detail('Last week', units(p.lastSold) + ' sold')}
@@ -13,6 +13,7 @@ function warehousePage() {
         </div>
         <div class="button-row"><button class="secondary-button" data-action="stock-mode" data-id="${esc(p.id)}">
             ${p.stockOnly ? 'Allow orders when empty' : 'Sell stock only'}</button></div>
+        ${restockControls(p, index, capacity)}
     </article>`);
     return header('SUPPLY &amp; STORAGE', 'Warehouse') + `
         <section class="content-panel">
@@ -33,9 +34,37 @@ function warehousePage() {
             <p id="batchGuide" class="muted preview" aria-live="polite"></p>
             <button>Manufacture batch</button><p id="errorMessage" role="alert"></p>
         </form>
-        <section class="lower-section"><div class="section-heading"><h2>Stock by product</h2></div>
+        <section class="lower-section"><div class="section-heading"><h2>Stock by product</h2>
+            <p class="muted">Auto-restock checks available stock before trading and pays from this location’s pot. Each automatic batch costs 5% more than a manual batch.</p></div>
             <div class="item-grid">${cards.join('')}</div></section>` :
         '<section class="content-panel">Launch a product to start manufacturing.<br><button data-action="new-product">Develop a product ↗</button></section>'}`;
+}
+
+function restockControls(product, index, capacity) {
+    const settings = product.autoRestock;
+    return `<details class="spaced"><summary>Auto-restock · ${settings ? 'On' : 'Off'}</summary>
+        <form class="setup-panel" id="restock-${index}">
+            <div class="form-grid city-grid">
+                <div><label for="restockThreshold-${index}">Restock at or below</label>
+                    <input type="number" id="restockThreshold-${index}" min="0" max="${capacity - 1}" step="1" value="${settings?.threshold ?? 10}" required></div>
+                <div><label for="restockQuantity-${index}">Units per batch</label>
+                    <input type="number" id="restockQuantity-${index}" min="1" max="${capacity}" step="1" value="${settings?.quantity ?? 25}" required></div>
+            </div>
+            ${settings ? `<p class="muted">Current automatic batch price · ${cash(sim.batchCost(game, product, settings.quantity, true))}</p>` : ''}
+            <div class="button-row"><button>Save auto-restock</button>
+                ${settings ? `<button type="button" class="secondary-button" data-action="stop-restock" data-id="${esc(product.id)}">Turn off</button>` : ''}
+            </div>
+        </form></details>`;
+}
+
+function saveAutoRestock(index) {
+    const threshold = value('restockThreshold-' + index);
+    const quantity = value('restockQuantity-' + index);
+    const product = game.products[index];
+    if (threshold === '' || quantity === '' || !sim.configureRestock(game, product, { threshold: Number(threshold), quantity: Number(quantity) })) {
+        return message('notice', 'Enter whole numbers that fit this warehouse’s capacity.', 'error');
+    }
+    finish('warehouse', 'Auto-restock enabled for ' + product.name + '.');
 }
 
 function batchGuide() {
@@ -197,6 +226,7 @@ function planWeek() {
         <h2 id="dialogTitle">How will you trade?</h2>
         <p class="muted"><strong>${esc(game.activeLocation)} · ${event.name}</strong> · ${event.description}</p>
         ${seasonal ? `<p class="muted"><strong>${seasonal.name}</strong> · ${seasonal.description}</p>` : ''}
+        ${sim.purchasesFrozen(week) ? `<p class="muted">${purchaseMessage}</p>` : ''}
         <div class="detail-grid compact-grid">${detail('Local pot', cash(game.money))}${detail('Local wages &amp; loan due', cash(committed))}</div>
         ${active ? '' : '<p class="negative preview">No products are active here. Local wages, loans and campaigns will still run.</p>'}
         ${game.deficitWeeks === 2 ? '<p class="negative preview">Another week below £0 across all pots will end this business.</p>' : ''}

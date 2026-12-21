@@ -41,7 +41,7 @@ test('legacy weeks render in the 52-week calendar and the New Year event reloads
 });
 
 test('Easter triples previous chocolate sales or guarantees 150 orders company-wide', () => {
-    const game = company(15);
+    const game = company(14);
     assert.ok(sim.expand(game, 'Leeds'));
     const bars = launch(game, 'Bars', { design: { shape: 'Chocolate bar' } });
     bars.lastSold = 10;
@@ -50,22 +50,25 @@ test('Easter triples previous chocolate sales or guarantees 150 orders company-w
     game.money = 5000;
     const boxes = launch(game, 'Box of chocolates');
     boxes.lastSold = 20;
+    game.week = 15;
     sim.advance(game, fixed);
     assert.equal(boxes.lastSold, 90);
     assert.equal(bars.lastSold, 60);
     assert.equal(bars.lastSold + boxes.lastSold, 150);
     assert.notEqual(game.otherLocations.Amesbury.products[1].lastSold, 150);
 
-    const nextYear = company(67);
+    const nextYear = company(66);
     const single = launch(nextYear, 'Chocolate bar');
     single.lastSold = 80;
+    nextYear.week = 67;
     assert.equal(sim.advance(nextYear, fixed).sold, 240);
     assert.equal(single.lastSold, 240);
 
-    const warehouse = company(15);
+    const warehouse = company(14);
     const limited = launch(warehouse, 'Chocolates');
     assert.ok(sim.manufacture(warehouse, limited, 20));
     limited.stockOnly = true;
+    warehouse.week = 15;
     assert.equal(sim.advance(warehouse, fixed).sold, 20);
     assert.equal(limited.missed, 130);
 });
@@ -97,9 +100,10 @@ test('Christmas boosts demand on both closing weeks without carrying into New Ye
 });
 
 test('tax year summaries close in week 17 and include recorded history at every site', () => {
-    const game = company(17);
+    const game = company(14);
     assert.ok(sim.expand(game, 'Leeds'));
     launch(game, 'Biscuits');
+    while (game.week < 17) sim.advance(game, fixed);
     assert.equal(sim.taxYearReport(game), null);
     sim.advance(game, fixed);
     const first = sim.taxYearReport(game);
@@ -114,6 +118,86 @@ test('tax year summaries close in week 17 and include recorded history at every 
     const later = reload({ ...game, week: 70, history: [{ week: 69, revenue: 20, expenses: 5 }] });
     assert.equal(sim.taxYearReport(later).start, 18);
     assert.equal(sim.taxYearReport(later).end, 69);
+});
+
+test('the annual purchase freeze blocks paid actions while sales, deliveries and bills continue', () => {
+    const game = company(66, { money: 2000000 });
+    assert.ok(sim.expand(game, 'Leeds'));
+    const product = launch(game, 'Biscuits');
+    assert.ok(sim.hire(game, 'Sky', 'Sales', 450));
+    assert.ok(sim.borrow(game, { amount: 5000, weeks: 12, purpose: 'Stock' }));
+    assert.ok(sim.strategyAPI.chooseSupplier(game, 1));
+    assert.ok(sim.strategyAPI.orderSupply(game, product, 10));
+    assert.equal(sim.purchasesFrozen(game.week), false);
+    sim.advance(game, fixed);
+
+    for (const week of [67, 68, 69]) {
+        assert.equal(game.week, week);
+        assert.equal(sim.purchasesFrozen(week), true);
+        const prior = JSON.stringify(game);
+        assert.equal(sim.launch(game, product), false);
+        assert.equal(sim.campaign(game, 'Ads', 'Social media', 100), false);
+        assert.equal(sim.manufacture(game, product, 5), false);
+        assert.equal(sim.growWarehouse(game), false);
+        assert.equal(sim.research(game, product), false);
+        assert.equal(sim.train(game, game.employees[0]), false);
+        assert.equal(sim.expand(game, 'Oxford'), false);
+        assert.equal(sim.strategyAPI.enterCountry(game, 0), false);
+        assert.equal(sim.strategyAPI.orderSupply(game, product, 1), false);
+        assert.equal(sim.strategyAPI.acquire(game, 0), false);
+        assert.equal(sim.strategyAPI.interview(game, 'Sales'), false);
+        assert.ok(sim.decisions(game).every(plan => !plan.cost));
+        assert.equal(sim.advance(game, fixed, 'outreach'), null);
+        assert.equal(JSON.stringify(game), prior);
+        const result = sim.advance(game, fixed);
+        assert.ok(result.sold > 0);
+        assert.equal(result.wages, 450);
+        assert.ok(result.principal > 0);
+        if (week === 68) assert.ok(result.news.some(news => news.includes('Supplier delivered')));
+    }
+    assert.equal(sim.purchasesFrozen(game.week), false);
+    assert.ok(sim.growWarehouse(game));
+    assert.ok(sim.taxYearReport(game));
+});
+
+test('auto-restock pays the 5% premium, survives reload and pauses during the purchase freeze', () => {
+    const game = company(14);
+    const product = launch(game, 'Biscuits', { price: 1000 });
+    assert.ok(sim.configureRestock(game, product, { threshold: 25, quantity: 25 }));
+    assert.equal(sim.configureRestock(game, product, { threshold: -1, quantity: 25 }), false);
+    const regular = sim.batchCost(game, product, 25);
+    const before = game.money;
+    sim.advance(game, fixed);
+    assert.equal(game.money, sim.round(before - sim.round(regular * 1.05)));
+    assert.equal(product.stockValue, sim.round(regular * 1.05));
+
+    const restored = reload(game);
+    assert.deepEqual(restored.products[0].autoRestock, { threshold: 25, quantity: 25 });
+    while (restored.week <= 17) sim.advance(restored, fixed);
+    const restockEntries = () => restored.finances.transactions.filter(entry => entry.description.includes('auto-restocked'));
+    assert.equal(restockEntries().length, 1);
+    assert.equal(restored.products[0].stock, 25);
+    sim.advance(restored, fixed);
+    assert.equal(restockEntries().length, 2);
+    assert.equal(restored.products[0].stock, 50);
+    assert.ok(sim.configureRestock(restored, restored.products[0], null));
+    assert.equal(reload(restored).products[0].autoRestock, null);
+});
+
+test('an auto-restock only uses its branch’s cash and skips an unaffordable batch', () => {
+    const game = company(18);
+    assert.ok(sim.expand(game, 'Leeds'));
+    assert.ok(sim.swapLocation(game, 'Leeds'));
+    game.money = 500;
+    const product = launch(game, 'Biscuits', { price: 1000 });
+    assert.ok(sim.configureRestock(game, product, { threshold: 0, quantity: 25 }));
+    assert.ok(sim.swapLocation(game, 'Amesbury'));
+    const before = game.money;
+    sim.advance(game, fixed);
+    assert.equal(game.money, before);
+    assert.equal(game.otherLocations.Leeds.money, 0);
+    assert.equal(game.otherLocations.Leeds.products[0].stock, 0);
+    assert.ok(game.otherLocations.Leeds.lastWeek.news.some(news => news.includes('auto-restock skipped')));
 });
 
 test('loan offers change with the four-week economic cycle while accepted quotes stay fixed', () => {

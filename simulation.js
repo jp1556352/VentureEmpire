@@ -65,6 +65,13 @@ const Simulation = (() => {
         return 'Year ' + year + ', week ' + week;
     }
 
+    function purchasesFrozen(tradingWeek) {
+        const { week } = calendarWeek(tradingWeek);
+        return week >= TAX_YEAR_END - 2 && week <= TAX_YEAR_END;
+    }
+
+    const canPurchase = game => !game.bankrupt && !purchasesFrozen(game.week);
+
     function seasonalEvent(game) {
         const { year, week } = calendarWeek(game.week);
         if (week === 1 && year > 1) return newYearEvents[game.newYearEvent] || newYearEvents[0];
@@ -185,7 +192,7 @@ const Simulation = (() => {
                 tier: Math.min(upgrades.length, count(p.tier)), research: count(p.research),
                 priceScale: clamp(number(p.priceScale, 1), 15) || 1,
                 stock: count(p.stock), stockValue: count(p.stock) ? Math.max(0, round(number(p.stockValue))) : 0,
-                stockOnly: Boolean(p.stockOnly), missed: count(p.missed),
+                stockOnly: Boolean(p.stockOnly), missed: count(p.missed), autoRestock: restockSettings(p.autoRestock),
                 price, unitsSold: count(p.unitsSold), lastSold: count(p.lastSold),
                 revenue: round(number(p.revenue)), active: p.active !== false
             };
@@ -291,8 +298,9 @@ const Simulation = (() => {
         game.activeLocation = names.includes(data.activeLocation) ? data.activeLocation : names[0];
         game.sharedMoney = round(Math.max(0, number(data.sharedMoney)));
         game.newYearEvent = count(data.newYearEvent) < newYearEvents.length ? count(data.newYearEvent) : 0;
-        game.branchSaleWeek = count(data.branchSaleWeek) <= game.week ? count(data.branchSaleWeek) : 0;
         game.branchSaleClaimed = Boolean(data.branchSaleClaimed);
+        const saleWeek = count(data.branchSaleWeek);
+        game.branchSaleWeek = saleWeek <= game.week && (game.branchSaleClaimed || !purchasesFrozen(saleWeek)) ? saleWeek : 0;
         game.otherLocations = {};
         for (const name of names) {
             if (name === game.activeLocation) continue;
@@ -381,7 +389,7 @@ const Simulation = (() => {
     const inventory = game => round(game.products.reduce((sum, p) => sum + p.stockValue, 0));
     const warehousePrice = game => 2500 + game.warehouses * 1000;
     function growWarehouse(game) {
-        if (game.bankrupt) return false;
+        if (!canPurchase(game)) return false;
         const cost = warehousePrice(game);
         if (cost > game.money) return false;
         transaction(game, 'Warehouse expansion', -cost);
@@ -455,19 +463,52 @@ const Simulation = (() => {
         return Math.max(0.75, 1 - ops * 0.05) * supplyFactor(game) * featureCost(p) * economyFactor(game) * (p?.tier >= 1 ? 0.85 : 1) * (events[game.event].cost || 1);
     }
     const batchDiscount = game => game.industry === 'Food & Drink' ? 20 : 10;
-    function batchCost(game, p, quantity) {
-        return round(Math.max(0.01 * quantity, quantity * p.unitCost * productionFactor(game, p) * (1 - batchDiscount(game) / 100)));
+    function batchCost(game, p, quantity, automatic = false) {
+        const base = round(Math.max(0.01 * quantity, quantity * p.unitCost * productionFactor(game, p) * (1 - batchDiscount(game) / 100)));
+        return automatic ? round(base * 1.05) : base;
     }
-    function manufacture(game, p, quantity) {
-        if (game.bankrupt) return false;
+    function manufacture(game, p, quantity, automatic = false) {
+        if (!canPurchase(game)) return false;
         if (!game.products.includes(p) || !Number.isSafeInteger(quantity) || quantity < 1 ||
             quantity + stocked(game) + game.strategy.orders.reduce((n,o) => n+o.quantity,0) > capacity(game)) return false;
-        const cost = batchCost(game, p, quantity);
+        const cost = batchCost(game, p, quantity, automatic);
         if (!validAmount(cost, 0.01, game.money)) return false;
-        transaction(game, p.name + ': manufactured ' + quantity + ' units', -cost, true);
+        const description = automatic ? ': auto-restocked ' : ': manufactured ';
+        transaction(game, p.name + description + quantity + ' units', -cost, true);
         p.stock += quantity;
         p.stockValue = round(p.stockValue + cost);
         return true;
+    }
+
+    function restockSettings(settings) {
+        const { threshold, quantity } = settings || {};
+        if (!Number.isSafeInteger(threshold) || threshold < 0 || !Number.isSafeInteger(quantity) || quantity < 1) return null;
+        return { threshold, quantity };
+    }
+
+    function configureRestock(game, product, settings) {
+        if (game.bankrupt || !game.products.includes(product)) return false;
+        if (settings === null) {
+            product.autoRestock = null;
+            return true;
+        }
+        const config = restockSettings(settings);
+        if (!config || config.threshold >= capacity(game) || config.quantity > capacity(game)) return false;
+        product.autoRestock = config;
+        return true;
+    }
+
+    function autoRestock(game, week) {
+        if (!canPurchase(game)) return;
+        for (const product of game.products) {
+            const config = product.autoRestock;
+            if (!config || !product.active || product.stock - reservedStock(game, product) > config.threshold) continue;
+            if (manufacture(game, product, config.quantity, true)) {
+                week.news.push(product.name + ': automatically restocked ' + config.quantity + ' units.');
+            } else {
+                week.news.push(product.name + ': auto-restock skipped. Check local cash and warehouse space.');
+            }
+        }
     }
     // Stock is an asset until sold. Moving its weighted cost into expenses
     // must not deduct the cash a second time.
@@ -564,12 +605,12 @@ const Simulation = (() => {
     }
 
     function launch(game, product) {
-        if (game.bankrupt) return false;
+        if (!canPurchase(game)) return false;
         if (!product.name || !product.description || !product.category ||
             !validAmount(product.developmentCost, 100, game.money) ||
             !validAmount(product.unitCost) || !validAmount(product.price)) return false;
         transaction(game, 'Product development: ' + product.name, -product.developmentCost);
-        game.products.push({ ...product, design: appearance(product.category, product.design), features: restoreFeatures(product.features), tier: 0, research: 0, priceScale: sector(game).scale, stock: 0, stockValue: 0, stockOnly: false, missed: 0,
+        game.products.push({ ...product, design: appearance(product.category, product.design), features: restoreFeatures(product.features), tier: 0, research: 0, priceScale: sector(game).scale, stock: 0, stockValue: 0, stockOnly: false, missed: 0, autoRestock: null,
             id: id('p'), unitsSold: 0, lastSold: 0, revenue: 0, active: true });
         return true;
     }
@@ -580,7 +621,7 @@ const Simulation = (() => {
     }
 
     function campaign(game, name, channel, budget, partner = '') {
-        if (game.bankrupt) return false;
+        if (!canPurchase(game)) return false;
         if (!name || !Object.hasOwn(channels, channel) || !validAmount(budget, 100, game.money)) return false;
         const celebrity = channel === celebrityChannel && typeof partner === 'string' ? partner.trim() : '';
         if (channel === celebrityChannel && (!celebrity || celebrity.length > 50)) return false;
@@ -600,7 +641,7 @@ const Simulation = (() => {
     const trainingCost = e => 600 * (e.skill + 1);
     const payAfterPromotion = e => round(Math.max(e.salary * 1.2, salaries[e.role] || 400));
     function train(game, e) {
-        if (game.bankrupt) return false;
+        if (!canPurchase(game)) return false;
         if (!game.employees.includes(e) || e.skill >= 3 || game.money < trainingCost(e)) return false;
         transaction(game, e.name + ': training', -trainingCost(e));
         e.skill++;
@@ -640,13 +681,13 @@ const Simulation = (() => {
     const payroll = game => round(game.employees.reduce((total, e) => total + e.salary, 0));
     const baseExpansionCost = game => 12000 + game.expansions * 8000;
     const branchSaleActive = game => game.branchSaleWeek === game.week && !game.branchSaleClaimed &&
-        baseExpansionCost(game) > BRANCH_SALE_PRICE;
+        canPurchase(game) && baseExpansionCost(game) > BRANCH_SALE_PRICE;
     const expansionCost = game => branchSaleActive(game) ? BRANCH_SALE_PRICE : baseExpansionCost(game);
 
     function openCalendarWeek(game, random) {
         const { year, week } = calendarWeek(game.week);
         if (week === 1) game.newYearEvent = Math.floor(random() * newYearEvents.length);
-        if (game.bankrupt || game.cities.length !== game.expansions + 1 ||
+        if (!canPurchase(game) || game.cities.length !== game.expansions + 1 ||
             game.cities.length === ukCities.length ||
             baseExpansionCost(game) <= BRANCH_SALE_PRICE ||
             (game.branchSaleWeek && calendarWeek(game.branchSaleWeek).year === year) ||
@@ -673,7 +714,7 @@ const Simulation = (() => {
     }
 
     function expand(game, city) {
-        if (game.bankrupt || !ukUnlocked(game) || game.cities.length !== game.expansions + 1 ||
+        if (!canPurchase(game) || !ukUnlocked(game) || game.cities.length !== game.expansions + 1 ||
             !availableCity(game, city)) return false;
         const cost = expansionCost(game);
         if (game.money < cost) return false;
@@ -700,7 +741,7 @@ const Simulation = (() => {
         return { ...upgrade, cost, weeks };
     }
     function research(game, p) {
-        if (game.bankrupt || !game.products.includes(p) || p.research) return false;
+        if (!canPurchase(game) || !game.products.includes(p) || p.research) return false;
         const offer = researchOffer(game, p);
         if (!offer || game.money < offer.cost) return false;
         transaction(game, p.name + ': ' + offer.name + ' research', -offer.cost);
@@ -908,7 +949,7 @@ const Simulation = (() => {
         } else if (staffed) {
             options.push({ id: 'morale', label: 'Run a team workshop', detail: 'Pay £100 to add 12 morale while sales are on hold.', cost: 100, morale: 12 });
         }
-        return options;
+        return purchasesFrozen(game.week) ? options.filter(option => !option.cost) : options;
     }
 
     function advance(game, random = Math.random, choice = 'standard') {
@@ -948,6 +989,7 @@ const Simulation = (() => {
 
     function tradeWeek(game, random, plan, season, chocolateOrders) {
         const week = { week: game.week, news: [], missed: 0, sold: 0, revenue: 0, production: 0, wages: payroll(game) };
+        autoRestock(game, week);
         closeContracts(game, week);
         if (plan.id !== 'standard') week.news.push('Weekly decision · ' + plan.label);
         const event = events[game.event];
@@ -1135,7 +1177,7 @@ const Simulation = (() => {
     }
     function enterCountry(game, index) {
         const c = countries[index];
-        if (game.bankrupt || !overseasUnlocked(game) || !Number.isInteger(index) || !c ||
+        if (!canPurchase(game) || !overseasUnlocked(game) || !Number.isInteger(index) || !c ||
             game.strategy.countries.includes(c.name)) return false;
         const { cost } = marketQuote(game, c);
         if (!validAmount(cost, 0.01, game.money)) return false;
@@ -1167,7 +1209,7 @@ const Simulation = (() => {
     function orderSupply(game, p, quantity) {
         const supplier = suppliers[game.strategy.supplier];
         const reserved = game.strategy.orders.reduce((n,o) => n + o.quantity, 0);
-        if (game.bankrupt || !game.products.includes(p) || !Number.isSafeInteger(quantity) ||
+        if (!canPurchase(game) || !game.products.includes(p) || !Number.isSafeInteger(quantity) ||
             quantity < 1 || stocked(game) + reserved + quantity > capacity(game)) return false;
         const cost = round(quantity * p.unitCost * supplyFactor(game));
         if (!validAmount(cost, 0.01, game.money)) return false;
@@ -1287,7 +1329,7 @@ const Simulation = (() => {
     }
     function acquire(game, index) {
         const r = game.competitors[index], s = game.strategy;
-        if (game.bankrupt || !r || s.acquisitions.includes(r.id)) return false;
+        if (!canPurchase(game) || !r || s.acquisitions.includes(r.id)) return false;
         const price = acquisitionPrice(game, index);
         if (game.money < price) return false;
         transaction(game, 'Acquisition: ' + r.name, -price, true);
@@ -1297,7 +1339,7 @@ const Simulation = (() => {
         game.products.push({id:id('acquired'), name:r.name + ' range', category:'Other', design:appearance('Other'),
             description:'Acquired product range', developmentCost:0, unitCost:round(r.averagePrice * 0.4),
             price:r.averagePrice, priceScale:sector(game).scale, features:0, tier:0, research:0,
-            stock:0, stockValue:0, stockOnly:false, missed:0, unitsSold:0, lastSold:0, revenue:0, active:true });
+            stock:0, stockValue:0, stockOnly:false, missed:0, autoRestock:null, unitsSold:0, lastSold:0, revenue:0, active:true });
         return true;
     }
     function acquisitionPrice(game,index) {
@@ -1305,7 +1347,7 @@ const Simulation = (() => {
         return round(Math.max(25000, r.revenue * 0.5 + r.reputation * 400));
     }
     function interview(game, role) {
-        if (game.bankrupt || !Object.hasOwn(salaries, role) || game.money < 150) return false;
+        if (!canPurchase(game) || !Object.hasOwn(salaries, role) || game.money < 150) return false;
         transaction(game, 'Recruitment interviews', -150);
         game.strategy.interviews.push({name:'Candidate ' + (game.strategy.interviews.length + 1),
             role, score:60 + Math.floor(Math.random()*36), salary:salaries[role]});
@@ -1323,10 +1365,10 @@ const Simulation = (() => {
         acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
-        calendarWeek, weekLabel, seasonalEvent, taxYearReport, branchSaleActive,
+        calendarWeek, weekLabel, seasonalEvent, taxYearReport, purchasesFrozen, branchSaleActive,
         appearance, designs, specifications, patterns, redesign, celebrities, celebrityChannel, difficulties, rivalRating, deliveryWeeks,
         grades, trainingCost, payAfterPromotion, train, promote, performance,
-        batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, productionFactor,
+        batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, configureRestock, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, totalCash,
