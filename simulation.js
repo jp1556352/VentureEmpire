@@ -774,7 +774,7 @@ const Simulation = (() => {
     const activeRivals = game => game.competitors.filter(r => !game.strategy.acquisitions.includes(r.id));
 
     function enterRival(game, week) {
-        if (game.week % 10 || game.competitors.some(r => r.entered === game.week)) return;
+        if (game.week % 30 || game.competitors.some(r => r.entered === game.week)) return;
         // An established firm enters with prior sales. Its opening lead is
         // calculated once, against this location's results after trading.
         const lead = 1 + difficultyOf(game).lead;
