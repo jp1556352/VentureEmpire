@@ -10,17 +10,7 @@ const Simulation = (() => {
         'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
     ];
     const ukTarget = 500000;
-    const previewEnd = (() => {
-        if (typeof location === 'undefined') return 0;
-        const q = new URLSearchParams(location.search);
-        if (q.get('practice') === '1' || q.has('coop')) return 0;
-        try {
-            const end = Number(localStorage.getItem('veSoloTimedEntryB'));
-            if (end) return end;
-            return q.get('overseas') === 'solo7f42' ? Number(localStorage.getItem('veSoloOverseas7f42End')) : 0;
-        } catch { return 0; }
-    })();
-    const freeEntry = () => Date.now() < previewEnd;
+    const freeEntry = () => true;
     const overseasTarget = 1000000;
     const formatTarget = target => target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
@@ -1431,7 +1421,7 @@ const Simulation = (() => {
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, configureRestock, productionFactor,
         STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
-        previewEnd, freeEntry, ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
+        freeEntry, ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, totalCash,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
