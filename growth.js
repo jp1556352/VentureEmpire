@@ -153,7 +153,7 @@ function bankPanel() {
                 <input id="loanPurpose" required maxlength="120" placeholder="e.g. Buy stock for the next launch">
                 <div class="form-grid city-grid">
                     <div><label for="loanAmount">Amount (£100 to £1m)</label>
-                        <div class="price-stepper"><input id="loanAmount" type="number" min="100" max="1000000" step="any" value="5000" required><button type="button" data-price-adjust="loanAmount" data-amount="-1" aria-label="Decrease loan by £1">−</button><button type="button" data-price-adjust="loanAmount" data-amount="1" aria-label="Increase loan by £1">+</button></div></div>
+                        <input id="loanAmount" type="number" min="100" max="1000000" step="any" value="5000" required></div>
                     <div><label for="loanWeeks">Term (1 to 104 weeks)</label>
                         <input id="loanWeeks" type="number" min="1" max="104" step="1" value="12" required></div>
                 </div>
