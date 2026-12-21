@@ -1194,3 +1194,17 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .quality-map .map-dot { width:68px; height:68px; margin:0 0 -34px -34px; border:1px solid #65758755; color:#172332; font-size:10px; line-height:1.15; padding:5px; overflow-wrap:anywhere; overflow:hidden; }
 .quality-map .map-dot[aria-pressed="true"] { outline-color:#40556b; }
 @media(max-width:650px){ .map-plot.quality-map { margin-left:48px; margin-right:28px; } .quality-map .map-dot { width:48px;height:48px;margin:0 0 -24px -24px;font-size:8px; } }
+
+/* Account and business switcher */
+.account-panel { max-width: 940px; }
+.account-panel form { max-width: 480px; display:grid; gap:8px; }
+.account-panel [hidden] { display:none !important; }
+.account-panel form button { margin-top:6px; }
+.account-heading { display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+.account-heading p { margin:0; font-weight:600; }
+.business-saves { display:grid; gap:12px; margin:18px 0; }
+.business-save { border:1px solid var(--border,#293143); border-radius:12px; padding:16px; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+.business-save h3 { margin:0 0 4px; font-size:16px; overflow-wrap:anywhere; }
+.business-save p { margin:0; }
+.device-backups { border-top:1px solid var(--border,#293143); margin-top:24px; padding-top:18px; }
+.device-backups .business-save { margin-top:9px; }

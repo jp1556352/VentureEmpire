@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#0b0e14">
     <meta name="description" content="Build and manage your own company in Venturely, a business simulation game.">
     <title>Venturely | Business Simulator</title>
-    <link rel="stylesheet" href="style.css?v=1.0.1">
+    <link rel="stylesheet" href="style.css?v=wix-1">
 </head>
 <body>
     <div class="app">
@@ -48,23 +48,49 @@
                     <div><h1 id="accountTitle" tabindex="-1">Sign in to Venturely</h1></div>
                     <a class="secondary-button export-link" href="#dashboard">Back to dashboard</a>
                 </header>
-                <div class="setup-panel">
-                    <form data-cloud-sign-in>
-                        <p class="muted">Use your Supabase team email to sign in during the cloud saves preview.</p>
-                        <label for="cloudEmail">Email address</label>
-                        <input id="cloudEmail" name="email" type="email" autocomplete="email" required data-cloud-work>
-                        <button type="submit" data-cloud-work>Send sign-in link</button>
-                    </form>
+                <div class="setup-panel account-panel">
+                    <p class="muted" data-cloud-loading>Checking your account…</p>
+                    <div data-cloud-auth hidden>
+                        <form data-cloud-sign-in>
+                            <h2>Sign in</h2>
+                            <label for="cloudEmail">Email address</label>
+                            <input id="cloudEmail" name="email" type="email" autocomplete="email" required>
+                            <label for="cloudPassword">Password</label>
+                            <input id="cloudPassword" name="password" type="password" autocomplete="current-password" required>
+                            <button type="submit">Sign in</button>
+                            <button type="button" class="secondary-button" data-cloud-show-register>Create an account</button>
+                        </form>
+                        <form data-cloud-register hidden>
+                            <h2>Create your account</h2>
+                            <label for="registerEmail">Email address</label>
+                            <input id="registerEmail" name="email" type="email" autocomplete="email" required>
+                            <label for="registerPassword">Password</label>
+                            <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
+                            <button type="submit">Create account</button>
+                            <button type="button" class="secondary-button" data-cloud-show-login>Back to sign in</button>
+                        </form>
+                        <form data-cloud-verify hidden>
+                            <h2>Verify your email</h2><p class="muted">Enter the code Wix sent you.</p>
+                            <label for="verificationCode">Verification code</label>
+                            <input id="verificationCode" name="code" autocomplete="one-time-code" required>
+                            <button type="submit">Verify email</button>
+                            <button type="button" class="secondary-button" data-cloud-show-login>Back to sign in</button>
+                        </form>
+                        <p data-cloud-approval hidden>Your account needs approval from the site owner before you can sign in.</p>
+                    </div>
                     <div data-cloud-actions hidden>
-                        <p data-cloud-account></p>
+                        <div class="account-heading"><p data-cloud-account></p><button type="button" class="secondary-button" data-cloud-sign-out>Sign out</button></div>
                         <p class="muted" data-cloud-availability aria-live="polite"></p>
                         <div class="button-row">
-                            <button type="button" data-cloud-save data-cloud-work>Save to cloud</button>
-                            <button type="button" class="secondary-button" data-cloud-load data-cloud-work>Load from cloud</button>
-                            <button type="button" class="secondary-button" data-cloud-sign-out data-cloud-work>Sign out</button>
+                            <button type="button" data-cloud-new>New business</button>
+                            <button type="button" class="secondary-button" data-cloud-save>Save current changes</button>
+                            <button type="button" class="secondary-button" data-cloud-copy>Save current as new</button>
+                            <button type="button" class="secondary-button" data-cloud-refresh>Refresh list</button>
                         </div>
+                        <div class="business-saves" data-cloud-list></div>
                     </div>
-                    <p class="muted" data-cloud-status role="status"></p>
+                    <p class="muted" data-cloud-status role="status" aria-live="polite"></p>
+                    <div class="device-backups"><h2>Device backups</h2><p class="muted">When you switch companies, the previous local save is backed up in this browser. These backups do not sync online.</p><div data-cloud-backups></div></div>
                 </div>
             </section>
         </main>
@@ -80,8 +106,7 @@
     <script src="market-export.js?v=1.0.1"></script>
     <script src="market.js?v=1.0.1"></script>
     <script src="studio.js?v=1.0.1"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-    <script src="cloud-saves.js?v=3" defer></script>
-    <script src="script.js?v=cloud-2" defer></script>
+    <script src="cloud-saves.js?v=wix-1" defer></script>
+    <script src="script.js?v=wix-1" defer></script>
 </body>
 </html>

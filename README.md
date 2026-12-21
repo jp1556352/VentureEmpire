@@ -114,3 +114,8 @@ Open **Company strategy** to manage private investors, public share issues, take
 Supplier orders reserve warehouse space and take time to arrive. Failed deliveries are refunded. Acquisitions add the rival's product range and customer reach. The economic cycle changes every four weeks and affects demand and production costs.
 
 Public listing requires a £100,000 valuation and 60% founder ownership. Issuing further shares raises simulated capital and dilutes existing owners. All investors, currencies and market prices are part of the game.
+
+
+## Accounts and business saves
+
+Open **My Businesses** in the game to sign in or register with Wix. Save a local company as a new cloud business, open an existing business, or start a new one. Cloud autosave applies to the selected business; practice mode remains local to its tab. The Wix CMS restricts each record to its creating member. Previous local companies are backed up on the device when switching. Supabase is no longer used by the game; old Supabase accounts and cloud saves are not automatically migrated. GitHub Pages and Wix use the same public Wix client and private CMS collection.

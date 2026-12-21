@@ -27,7 +27,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
             id, value: '', textContent: '', events: {},
             addEventListener(name, fn) { this.events[name] = fn; },
             querySelector: name => get(name), focus() {},
-            querySelectorAll: () => [], setAttribute() {}, removeAttribute() {},
+            querySelectorAll: () => [], setAttribute() {}, removeAttribute() {}, append() {}, replaceChildren() {},
             showModal() { this.open = true; }, close() { this.open = false; },
             set innerHTML(markup) {
                 this.markup = markup;
@@ -45,8 +45,8 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     const window = { localStorage, sessionStorage, supabase, addEventListener() {}, scrollTo() {} };
     const routeTo = (_, __, url) => { location.hash = new URL(url, 'https://example.test').hash; };
     const context = vm.createContext({
-        URL, Blob, URLSearchParams, location, window, setTimeout, history: { pushState: routeTo, replaceState: routeTo },
-        document: { getElementById: get, querySelector: get, querySelectorAll: () => [] }
+        URL, Blob, URLSearchParams, location, window, setTimeout, clearTimeout, history: { pushState: routeTo, replaceState: routeTo },
+        document: { getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: name => create(name) }
     });
     for (const [, file] of html.matchAll(/<script src="([^"?]+)(?:\?[^"]+)?"/g)) {
         vm.runInContext(source(file), context);
@@ -98,13 +98,9 @@ test('sign-in has its own route and leaves the saved company intact', () => {
     assert.equal(localStorage.getItem(realKey), before);
 });
 
-test('an uncompleted email link returns to sign-in and explains how to retry', () => {
-    let onAuthStateChange;
-    const client = { auth: { onAuthStateChange(callback) { onAuthStateChange = callback; } } };
-    const ui = workspace({ search: '?code=test', supabase: { createClient: () => client } });
-    onAuthStateChange('INITIAL_SESSION', null);
+test('an old email link still opens the account page without removing progress', () => {
+    const ui = workspace({search:'?code=test'});
     assert.equal(ui.get('accountPage').hidden, false);
-    assert.match(ui.get('[data-cloud-status]').textContent, /same browser/);
 });
 
 test('scripts boot from the HTML, handle company setup, escape user text and render every linked section', () => {

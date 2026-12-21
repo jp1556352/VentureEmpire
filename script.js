@@ -43,6 +43,7 @@ let csvURL = null;
 let lastRaw = null;
 let unreadable = false;
 let game = load();
+let switchingBusiness = false;
 
 function load() {
     try {
@@ -75,12 +76,31 @@ function save(clear = false) {
         else store.setItem(STORAGE_KEY, raw);
         lastRaw = raw;
         message('saveWarning', '');
+        if (!PRACTICE && !switchingBusiness && typeof CloudSaves !== 'undefined') {
+            try { CloudSaves.changed(raw); } catch { /* Cloud status never invalidates an already-written local save. */ }
+        }
         return true;
     } catch {
         message('saveWarning', clear ? 'Your browser could not remove the save. Your company is still here.'
             : 'Changes are unsaved. Check that your browser allows storage and has free space.', 'error');
         return false;
     }
+}
+
+// Preserve a recoverable copy before replacing the active local workspace.
+function backupCurrent() {
+    if (!lastRaw) return true;
+    try {
+        const store = storage();
+        if (store.getItem(STORAGE_KEY) !== lastRaw) return false;
+        const previous = JSON.parse(lastRaw);
+        const backups = JSON.parse(store.getItem('venturelyDeviceBackups') || '[]');
+        if (!backups.some(x => x.raw === lastRaw)) {
+            backups.unshift({ id: crypto.randomUUID(), name: previous.name, week: previous.week, raw: lastRaw, date: new Date().toISOString() });
+            store.setItem('venturelyDeviceBackups', JSON.stringify(backups));
+        }
+        return true;
+    } catch { message('saveWarning', 'Could not back up your current company. The switch was cancelled.', 'error'); return false; }
 }
 
 function show(route, notice = '') {
@@ -111,6 +131,7 @@ function show(route, notice = '') {
     accountPage.hidden = !signingIn;
     const accountLink = byId('accountLink');
     if (signingIn) {
+        if (typeof CloudSaves !== 'undefined') CloudSaves.open();
         accountLink.setAttribute('aria-current', 'page');
         document.title = byId('accountTitle').textContent + ' | Venturely';
         window.scrollTo(0, 0);
@@ -807,7 +828,7 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 byId('mode').innerHTML = PRACTICE
     ? '<div class="mode-bar practice"><span>Practice · Saved in this tab only</span><a href="?practice=0">Back to game</a></div>'
-    : '<div class="mode-bar"><span>Autosave on this device</span><a id="accountLink" href="#sign-in">Sign in</a><a href="?practice=1">Try practice mode</a></div>';
+    : '<div class="mode-bar"><span>Autosave on this device</span><a id="accountLink" href="#sign-in">My Businesses</a><a href="?practice=1">Try practice mode</a></div>';
 const searchParams = new URLSearchParams(location.search);
 const hashParams = new URLSearchParams(location.hash.slice(1));
 const returningFromEmail = !PRACTICE && (searchParams.has('code') || searchParams.has('error_code') || searchParams.has('error')
@@ -819,9 +840,6 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
         page: accountPage,
         link: byId('accountLink'),
         returningFromEmail,
-        finishSignIn() {
-            if (!accountPage.hidden) history.replaceState(null, '', location.pathname + '#sign-in');
-        },
         readLocal() {
             if (unreadable || !game || !lastRaw || storage().getItem(STORAGE_KEY) !== lastRaw) return null;
             return JSON.parse(lastRaw);
@@ -831,14 +849,29 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
             const loaded = sim.migrate(company);
             if (!loaded) return false;
             sim.award(loaded);
+            if (!backupCurrent()) return false;
             const previous = game;
+            switchingBusiness = true;
             game = loaded;
-            if (!save()) {
-                game = previous;
-                return false;
-            }
-            navigate('dashboard', 'Company loaded from the cloud.');
+            const ok = save();
+            switchingBusiness = false;
+            if (!ok) { game = previous; return false; }
+            navigate('dashboard', 'Company opened. Your previous company was backed up on this device.');
             return true;
+        },
+        startNew() {
+            if (unreadable || !backupCurrent()) return false;
+            switchingBusiness = true;
+            const ok = save(true);
+            switchingBusiness = false;
+            if (!ok) return false;
+            game = null;
+            navigate('dashboard', 'Start your new company.');
+            return true;
+        },
+        listBackups() {
+            try { return JSON.parse(storage().getItem('venturelyDeviceBackups') || '[]'); }
+            catch { return []; }
         }
     });
 }
