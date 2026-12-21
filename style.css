@@ -1268,3 +1268,9 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .dashboard-redesign .company-welcome, .dashboard-redesign .stat-card, .dashboard-redesign .content-panel, #trends { background:#25312f; border-color:#303a48; }
 .dashboard-redesign .plot, #trends .plot { background:#202b2b; border-color:#303a48; }
 .dashboard-redesign .welcome-graphic .graphic-card { background:#303d3b; border-color:#35404e; }
+
+/* Softer green based on the supplied colour. */
+.dashboard-redesign { background:#173a20; border-color:#406f45; }
+.dashboard-redesign .company-welcome, .dashboard-redesign .stat-card, .dashboard-redesign .content-panel, #trends { background:#204b28; border-color:#46734a; }
+.dashboard-redesign .plot, #trends .plot { background:#193e22; border-color:#46734a; }
+.dashboard-redesign .welcome-graphic .graphic-card { background:#295a31; border-color:#56835a; }
