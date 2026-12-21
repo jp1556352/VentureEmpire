@@ -385,11 +385,11 @@ function productForm() {
             <textarea id="productDescription" maxlength="240" placeholder="What does your product do?" required></textarea>
             <div class="form-grid">
                 <div><label for="developmentCost">Development budget</label>
-                    <div class="price-stepper"><input id="developmentCost" type="number" min="100" max="${Math.max(0, game.money)}" step="any" value="${Math.min(5000, Math.max(100, game.money))}" required><button type="button" data-price-adjust="developmentCost" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="developmentCost" data-amount="1" aria-label="Increase by £1">+</button></div></div>
+                    <input id="developmentCost" type="number" min="100" max="${Math.max(0, game.money)}" step="any" value="${Math.min(5000, Math.max(100, game.money))}" required></div>
                 <div><label for="unitCost">Production cost per unit</label>
-                    <div class="price-stepper"><input id="unitCost" type="number" min="0.01" max="1000000" step="any" value="${sim.round(20 * sim.sector(game).scale)}" required><button type="button" data-price-adjust="unitCost" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="unitCost" data-amount="1" aria-label="Increase by £1">+</button></div></div>
+                    <input id="unitCost" type="number" min="0.01" max="1000000" step="any" value="${sim.round(20 * sim.sector(game).scale)}" required></div>
                 <div><label for="sellingPrice">Selling price</label>
-                    <div class="price-stepper"><input id="sellingPrice" type="number" min="0.01" max="1000000" step="any" value="${sim.round(49 * sim.sector(game).scale)}" required><button type="button" data-price-adjust="sellingPrice" data-amount="-1" aria-label="Decrease selling price by £1">−</button><button type="button" data-price-adjust="sellingPrice" data-amount="1" aria-label="Increase selling price by £1">+</button></div></div>
+                    <input id="sellingPrice" type="number" min="0.01" max="1000000" step="any" value="${sim.round(49 * sim.sector(game).scale)}" required></div>
             </div>
             <p class="muted preview" id="priceGuide" aria-live="polite"></p>
             <div class="button-row"><button>Launch product ↗</button>
@@ -488,7 +488,7 @@ function marketingPage() {
                 <p class="muted preview">Choose a fictional partner who fits your industry for 25% extra reach or type any name. All promotions are simulated.</p>
             </div>
             <label for="campaignBudget">Campaign budget</label>
-            <div class="price-stepper"><input id="campaignBudget" type="number" min="100" max="${Math.max(0, game.money)}" step="any" value="1000" required><button type="button" data-price-adjust="campaignBudget" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="campaignBudget" data-amount="1" aria-label="Increase by £1">+</button></div>
+            <input id="campaignBudget" type="number" min="100" max="${Math.max(0, game.money)}" step="any" value="1000" required>
             <p class="muted preview" id="boostGuide" aria-live="polite"></p>
             <button>Launch campaign ↗</button><p id="errorMessage" role="alert"></p>
         </form>
@@ -550,7 +550,7 @@ function employeesPage() {
             <label for="employeeRole">Role</label><select id="employeeRole">${options(Object.keys(sim.salaries))}</select>
             <p class="muted preview" id="roleGuide"></p>
             <label for="employeeSalary">Weekly salary</label>
-            <div class="price-stepper"><input id="employeeSalary" type="number" min="100" max="10000" step="any" value="${sim.salaries.Sales}" required><button type="button" data-price-adjust="employeeSalary" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="employeeSalary" data-amount="1" aria-label="Increase by £1">+</button></div>
+            <input id="employeeSalary" type="number" min="100" max="10000" step="any" value="${sim.salaries.Sales}" required>
             <button>Hire employee ↗</button><p id="errorMessage" role="alert"></p>
         </form>
         <section class="lower-section"><div class="section-heading"><h2>Your employees</h2></div>
@@ -697,7 +697,7 @@ function ask(title, copy, label, onConfirm, price = null) {
     dialog.innerHTML = `<form class="setup-panel" novalidate><h2 id="dialogTitle">${esc(title)}</h2>
         <p class="muted">${esc(copy)}</p>
         ${price === null ? '' : `<label for="newPrice">New selling price</label>
-            <div class="price-stepper"><input id="newPrice" type="number" min="0.01" max="1000000" step="any" value="${esc(price)}" required autofocus><button type="button" data-price-adjust="newPrice" data-amount="-1" aria-label="Decrease selling price by £1">−</button><button type="button" data-price-adjust="newPrice" data-amount="1" aria-label="Increase selling price by £1">+</button></div>`}
+            <input id="newPrice" type="number" min="0.01" max="1000000" step="any" value="${esc(price)}" required autofocus>`}
         <p id="dialogError" role="alert" class="negative"></p>
         <div class="button-row">
             <button type="button" class="secondary-button" id="cancel" ${price === null ? 'autofocus' : ''}>Cancel</button>
@@ -944,13 +944,9 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
 
 function adjustSellingPrice(input, amount) {
     if (!input || !Number.isFinite(input.valueAsNumber)) return;
-    input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), Math.round((input.valueAsNumber + amount) * 100) / 100)));
+    input.value = String(Math.min(Number(input.max), Math.max(Number(input.dataset.minimumPounds || input.min), Math.round((input.valueAsNumber + amount) * 100) / 100)));
     input.dispatchEvent(new Event('input', {bubbles:true}));
 }
-document.addEventListener('click', event => {
-    const button = event.target.closest('[data-price-adjust]');
-    if (button) adjustSellingPrice(byId(button.dataset.priceAdjust), Number(button.dataset.amount));
-});
 document.addEventListener('keydown', event => {
     if (!['sellingPrice','newPrice','unitCost','developmentCost','campaignBudget','employeeSalary','loanAmount'].includes(event.target.id) || !['ArrowUp','ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -961,3 +957,27 @@ document.addEventListener('wheel', event => {
     event.preventDefault();
     adjustSellingPrice(event.target, event.deltaY < 0 ? 1 : -1);
 }, {passive:false});
+
+const monetaryFields = ['sellingPrice','newPrice','unitCost','developmentCost','campaignBudget','employeeSalary','loanAmount'];
+function alignMoneyStep(input) {
+    if (!Number.isFinite(input.valueAsNumber)) return;
+    const base = Number(input.dataset.minimumPounds || input.min);
+    const fraction = ((Math.round(input.valueAsNumber * 100) % 100) + 100) % 100;
+    const floor = Math.ceil(base);
+    input.min = String(floor + fraction / 100 - (fraction && floor + fraction / 100 - 1 >= base ? 1 : 0));
+    input.step = '1';
+}
+document.addEventListener('focusin', event => {
+    if (!monetaryFields.includes(event.target.id)) return;
+    event.target.dataset.minimumPounds = event.target.min;
+    alignMoneyStep(event.target);
+});
+document.addEventListener('input', event => {
+    if (monetaryFields.includes(event.target.id) && event.target.dataset.minimumPounds) alignMoneyStep(event.target);
+});
+document.addEventListener('focusout', event => {
+    if (!monetaryFields.includes(event.target.id) || !event.target.dataset.minimumPounds) return;
+    event.target.min = event.target.dataset.minimumPounds;
+    event.target.step = 'any';
+    delete event.target.dataset.minimumPounds;
+});
