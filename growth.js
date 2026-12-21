@@ -43,6 +43,20 @@ function warehousePage() {
                 <h2 id="warehouseRestockTitle">Auto-restock</h2>
                 <p class="muted">Uses the product selected in Make a batch. When stock is low, it pays from this location’s pot before trading for 5% more than a manual batch.</p>
                 <div id="restockEditor">${restockControls(game.products[selected], selected, capacity)}</div>
+                <div class="spaced">
+                    <h3>Active auto-restocks</h3>
+                    ${game.products.filter(p => p.autoRestock).map(p => `<details class="item-card spaced">
+                        <summary style="cursor:pointer"><strong>${esc(p.name)}</strong> · ${units(p.autoRestock.quantity)} units per batch</summary>
+                        <div class="detail-grid compact-grid spaced">
+                            ${detail('Restock at or below', units(p.autoRestock.threshold))}
+                            ${detail('Units per batch', units(p.autoRestock.quantity))}
+                            ${detail('Current stock', units(p.stock))}
+                            ${detail('Estimated batch cost', cash(sim.batchCost(game, p, p.autoRestock.quantity, true)))}
+                        </div>
+                        <p class="muted">Includes the 5% automatic restock surcharge. Subject to cash, capacity and purchase restrictions.</p>
+                        <button type="button" class="secondary-button" data-action="manage-restock" data-id="${esc(p.id)}">Edit auto-restock</button>
+                    </details>`).join('') || '<p class="muted">No active auto-restocks yet.</p>'}
+                </div>
             </section>
         </div>
         <section class="lower-section"><div class="section-heading"><h2>Stock by product</h2></div>
