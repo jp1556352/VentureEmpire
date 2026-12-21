@@ -569,3 +569,11 @@ test('loan review shows correct interest and cancellation leaves cash unchanged'
     assert.match(ui.screen.innerHTML,/Stock &lt;b&gt;/);
     assert.equal(ui.game().loan.weeksLeft,19);
 });
+
+test('public business directory never replaces or edits a local business',()=>{
+    const localStorage=storage(); const ui=workspace({localStorage});
+    createCompany(ui); const before=localStorage.getItem(realKey);
+    ui.go('public-businesses'); assert.match(ui.screen.innerHTML,/Public businesses/);
+    assert.equal(localStorage.getItem(realKey),before);
+    ui.go('dashboard'); assert.equal(localStorage.getItem(realKey),before);
+});

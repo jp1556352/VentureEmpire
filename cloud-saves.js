@@ -5,8 +5,8 @@ const CloudSaves = (() => {
     const ACTIVE_KEY = 'venturelyWixActiveBusiness';
     let controller = null;
     const modules = () => Promise.all([
-        import('./js/wix/member-store.js'), import('./js/wix/items.js'), import('./hosted-login.js')
-    ]).then(([members, items, hosted]) => ({...members, ...items, ...hosted}));
+        import('./js/wix/member-store.js'), import('./js/wix/items.js'), import('./hosted-login.js'), import('./js/wix/client.js')
+    ]).then(([members, items, hosted, client]) => ({...members, ...items, ...hosted, ...client}));
 
     // The CMS enforces member-author access; no client-side owner field or privileged token.
     function service(api) {
@@ -40,7 +40,7 @@ const CloudSaves = (() => {
                 if (!latest || latest.savedAt !== active.stamp) throw new Error('This cloud business changed on another device. Open the latest copy or save your local company as new.');
                 const item = await api.patchItemFields(COLLECTION, active.id, this.fields(company));
                 if (!item?._id || !item.savedAt) throw new Error('Wix did not confirm the update.');
-                return item;
+                return {...latest,...item};
             },
             unpack(item) {
                 if (typeof item?.payload?.json !== 'string') throw new Error('This cloud save could not be read.');
@@ -54,7 +54,7 @@ const CloudSaves = (() => {
         const find = name => page.querySelector('[data-cloud-' + name + ']');
         const status = find('status'), loading = find('loading'), auth = find('auth'), actions = find('actions');
         const list = find('list'), backups = find('backups'), availability = find('availability'), account = find('account');
-        let api, data, member = null, ready = false, busy = false, active = null, dirty = false, pendingNew = false, timer = null;
+        let api, data, publicData, member = null, ready = false, busy = false, active = null, dirty = false, pendingNew = false, timer = null;
         let cloudRows = [], blocked = false;
         const setStatus = message => { status.textContent = message; };
         const storeMeta = value => { try { value ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(value)) : localStorage.removeItem(ACTIVE_KEY); } catch {} };
@@ -91,7 +91,7 @@ const CloudSaves = (() => {
             body.append(h,p); row.append(body);
             const button = document.createElement('button');
             button.type='button'; button.className='secondary-button'; button.textContent=label;
-            button.disabled=busy; button.onclick=action; row.append(button); container.append(row);
+            button.disabled=busy; button.onclick=action; const controls=document.createElement('div'); controls.className='business-save-actions'; controls.append(button); row.append(controls); container.append(row); return controls;
         }
         function showRows() {
             list.replaceChildren();
@@ -99,7 +99,7 @@ const CloudSaves = (() => {
             for (const item of cloudRows) {
                 const current = active?.id === item._id;
                 const when = item.savedAt ? new Date(item.savedAt).toLocaleString('en-GB') : '';
-                card(list,item.title || 'Untitled company','Week '+(item.gameWeek ?? '—')+(when?' · Saved '+when:'')+(current?' · Current':''),
+                const controls=card(list,item.title || 'Untitled company','Week '+(item.gameWeek ?? '—')+(when?' · Saved '+when:'')+(current?' · Current':'')+(item.publicBusinessId?' · Public':' · Private'),
                     current?'Reload cloud save':'Open business',()=>void run(async()=> {
                         if (dirty && !blocked) await flush();
                         const latest = await data.get(item._id);
@@ -107,6 +107,46 @@ const CloudSaves = (() => {
                         if (!loadLocal(data.unpack(latest))) throw new Error('Could not switch companies. Your existing local save is preserved.');
                         dirty=false; pendingNew=false; setActive(latest); setStatus('Business opened.'); showRows();
                     }));
+                if(publicData) {
+                    const visibility=document.createElement('button');
+                    visibility.type='button'; visibility.className='secondary-button';
+                    visibility.disabled=busy; visibility.textContent=item.publicBusinessId?'Make private':'Publish publicly';
+                    visibility.onclick=()=>void run(async()=>{
+                        if(!item.publicBusinessId && !window.confirm('Publish this saved business? Anyone can view its fictional company and product names, in-game locations, financial statistics and staff counts. Do not use real names or personal information. It remains read only and you can make it private again.')) return;
+                        if(dirty && active?.id===item._id && !blocked) await flush();
+                        const latest=await data.get(item._id);
+                        if(!latest) throw new Error('The business no longer exists.');
+                        let updated;
+                        try { updated=item.publicBusinessId?await publicData.unpublish(latest):await publicData.publish(latest); }
+                        catch(error) { item.publicRecovery=true; showRows(); throw error; }
+                        const index=cloudRows.findIndex(r=>r._id===updated._id);
+                        if(index>=0) cloudRows[index]=updated;
+                        showRows();
+                        setStatus(item.publicBusinessId?'Business is private again.':'Your business is now public and read only.');
+                    });
+                    controls.append(visibility);
+                    if(!item.publicBusinessId) {
+                        const removePublic=document.createElement('button');
+                        removePublic.type='button';removePublic.className='secondary-button';
+                        removePublic.textContent='Make private';removePublic.disabled=busy;
+                        removePublic.onclick=()=>void run(async()=>{
+                            const latest=await data.get(item._id);
+                            if(!latest) throw new Error('The business no longer exists.');
+                            const updated=await publicData.unpublish(latest);
+                            const index=cloudRows.findIndex(r=>r._id===updated._id);
+                            if(index>=0) cloudRows[index]=updated;
+                            showRows();setStatus('Business is private.');
+                        });
+                        // A private business normally has nothing to remove. This recovery control
+                        // is available after a failed publication attempt, not on every private row.
+                        if(item.publicRecovery) controls.append(removePublic);
+                    }
+                    if(item.publicBusinessId) {
+                        const view=document.createElement('a'); view.className='secondary-button export-link';
+                        view.href=PublicBusinesses.urlFor(item.publicBusinessId);view.textContent='View public profile';
+                        controls.append(view);
+                    }
+                }
             }
         }
         function showBackups() {
@@ -145,6 +185,10 @@ const CloudSaves = (() => {
                 const index=cloudRows.findIndex(row=>row._id===item._id);
                 if(index>=0) cloudRows[index]=item; else cloudRows.unshift(item);
                 showRows();
+                if(publicData && item.publicBusinessId) {
+                    try { await publicData.sync(item); }
+                    catch {setStatus('Private save is safe. Public profile could not refresh; try saving again.');}
+                }
             } catch(error) {
                 blocked=true;
                 throw error;
@@ -193,6 +237,7 @@ const CloudSaves = (() => {
             try{
                 api=injected || await modules();
                 data=service(api);
+                if(typeof PublicBusinesses!=='undefined' && typeof Simulation!=='undefined') publicData=PublicBusinesses.service(api,Simulation);
                 const onState=s=>{
                     if(s.loading){ready=false;render();return;}
                     ready=true;

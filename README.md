@@ -119,3 +119,7 @@ Public listing requires a £100,000 valuation and 60% founder ownership. Issuing
 ## Accounts and business saves
 
 Open **My Businesses** in the game to sign in or register with Wix. Save a local company as a new cloud business, open an existing business, or start a new one. Cloud autosave applies to the selected business; practice mode remains local to its tab. The Wix CMS restricts each record to its creating member. Previous local companies are backed up on the device when switching. Supabase is no longer used by the game; old Supabase accounts and cloud saves are not automatically migrated. GitHub Pages and Wix use the same public Wix client and private CMS collection.
+
+### Public business profiles
+
+Sign in and save a business online. In **My Businesses**, choose **Publish publicly** to put an explicitly limited public snapshot in the Public Businesses directory. The profile shows simulated company finances, game locations, product names, prices and sales, and aggregate staffing. It does not copy the cloud save payload, member email, descriptions, staff names, or transaction ledger. Use fictional names and never publish personal information. Updates follow successful cloud saves. **Make private** removes the public profile without deleting the real business. Wix separately enforces author-only update and remove permissions for public items and author-only read/write for private saves. Public statistics are player-published simulator data, not independently verified results.

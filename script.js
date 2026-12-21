@@ -106,19 +106,20 @@ function backupCurrent() {
 function show(route, notice = '') {
     if (route.startsWith('multiplayer/')) route = 'multiplayer';
     const multiplayer = route === 'multiplayer';
+    const publicViewing = route === 'public-businesses' || route.startsWith('public-businesses/');
     const signingIn = !PRACTICE && route === 'sign-in';
     if (!multiplayer) Multiplayer.leave();
-    if (!signingIn && !Object.hasOwn(screens, route)) route = 'dashboard';
+    if (!signingIn && !publicViewing && !Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
     if (csvURL) {
         URL.revokeObjectURL(csvURL);
         csvURL = null;
     }
-    if (!signingIn && !multiplayer && !game && route !== 'dashboard') {
+    if (!signingIn && !publicViewing && !multiplayer && !game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
     }
-    const current = route === 'new-product' ? 'products' : route;
+    const current = publicViewing ? 'public-businesses' : route === 'new-product' ? 'products' : route;
     for (const link of document.querySelectorAll('nav a')) {
         const active = link.dataset.page === current;
         link.classList.toggle('active', active);
@@ -139,6 +140,12 @@ function show(route, notice = '') {
         return;
     }
     accountLink?.removeAttribute('aria-current');
+    if (publicViewing) {
+        document.title = 'Public Businesses | Venturely';
+        if (typeof PublicBusinesses !== 'undefined') void PublicBusinesses.open(main,route,()=>location.hash.slice(1)===route);
+        window.scrollTo(0,0);
+        return;
+    }
     if (unreadable && !multiplayer) {
         main.innerHTML = `<section class="content-panel danger-panel"><h1>Save could not be read</h1>
             <p class="muted">Your saved data is still in this browser. Try reloading before resetting it.</p>

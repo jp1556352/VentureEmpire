@@ -1208,3 +1208,13 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .business-save p { margin:0; }
 .device-backups { border-top:1px solid var(--border,#293143); margin-top:24px; padding-top:18px; }
 .device-backups .business-save { margin-top:9px; }
+
+/* Public directory and read-only profiles */
+.business-save-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.public-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:14px; margin-top:16px; }
+.public-company-card { display:flex; flex-direction:column; gap:14px; }
+.public-company-card .export-link { align-self:flex-start; }
+.public-profile-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.public-directory #publicStatus { margin-top:16px; }
+.public-directory #publicMore { margin-top:14px; }
+.public-stats .stat-card > span { color:var(--muted); font-size:11px; letter-spacing:.08em; font-weight:700; }
