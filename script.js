@@ -294,7 +294,7 @@ function dashboard() {
     const rankings = sim.rankings(game);
     const position = rankings.findIndex(r => r.player) + 1;
     const campaigns = game.campaigns.filter(c => c.weeksRemaining > 0).length;
-    return header('BUSINESS MANAGEMENT', 'Dashboard') + `
+    return header('BUSINESS MANAGEMENT', 'Dashboard') + `<div class="dashboard-redesign">
         <section class="welcome company-welcome"><div>
             <p class="eyebrow">${esc(game.industry)} · ${locationType(game.activeLocation)}</p>
             <h2>${esc(game.name)}</h2><p>${esc(game.description)}</p>
@@ -315,7 +315,7 @@ function dashboard() {
         </section>
         <section class="content-panel"><div class="section-heading"><h2>Latest activity</h2></div>
             <div class="transaction-list">${game.finances.transactions.slice(0, 5).map(transactionRow).join('')}</div>
-        </section>`;
+        </section></div>`;
 }
 
 function setup() {
