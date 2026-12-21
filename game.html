@@ -1,89 +1,11 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en-GB">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b0e14">
-    <meta name="description" content="Build and manage your own company in Venturely, a business simulation game.">
-    <title>Venturely | Business Simulator</title>
-    <link rel="stylesheet" href="style.css?v=wix-1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Opening Venturely</title>
+<script>location.replace('./' + location.search + (location.hash || '#dashboard'));</script>
 </head>
-<body>
-    <div class="app">
-        <aside class="sidebar">
-            <div class="logo">venturely<span>.</span></div>
-            <a href="./" class="secondary-button export-link" style="margin-bottom: 16px;">Website home</a>
-            <div class="nav-label">WORKSPACE</div>
-            <nav aria-label="Main navigation">
-                <a class="active" href="#dashboard" data-page="dashboard" aria-current="page">Dashboard</a>
-                <a href="#multiplayer" data-page="multiplayer">Multiplayer</a>
-                <a href="#business" data-page="business">My Business</a>
-                <a href="#locations" data-page="locations" id="locationsNav">Locations<span id="locationLock" class="location-lock">Locked</span></a>
-                <a href="#products" data-page="products">Products</a>
-                <a href="#warehouse" data-page="warehouse">Warehouse</a>
-                <a href="#marketing" data-page="marketing">Marketing</a>
-                <a href="#competition" data-page="competition">Competition</a>
-                <a href="#market" data-page="market">Market map</a>
-                <a href="#employees" data-page="employees">Employees</a>
-                <a href="#finances" data-page="finances">Finances</a>
-                <a href="#strategy" data-page="strategy">Company strategy</a>
-                <a href="#achievements" data-page="achievements">Achievements</a>
-            </nav>
-            <div class="sidebar-bottom">
-                <p>VENTURELY SIMULATOR</p>
-                <span>Version 1.0.1</span>
-            </div>
-        </aside>
-        <main class="main-content">
-            <div id="mode"></div>
-            <div id="saveWarning" role="alert" hidden></div>
-            <div id="notice" role="status" hidden></div>
-            <div id="screen">
-                <h1>Venturely</h1>
-                <p>Loading your workspace…</p>
-                <noscript>Enable JavaScript to play Venturely.</noscript>
-            </div>
-            <section id="accountPage" aria-labelledby="accountTitle" hidden>
-                <header class="topbar">
-                    <div><h1 id="accountTitle" tabindex="-1">Sign in to Venturely</h1></div>
-                    <a class="secondary-button export-link" href="#dashboard">Back to dashboard</a>
-                </header>
-                <div class="setup-panel account-panel">
-                    <p class="muted" data-cloud-loading>Checking your account…</p>
-                    <div data-cloud-auth hidden>
-                        <h2>Sign in or create an account</h2>
-                        <p class="muted">Continue through Wix's secure sign-in page. After signing in, you'll return here to manage your businesses.</p>
-                        <button type="button" data-cloud-hosted>Continue to sign in</button>
-                    </div>
-                    <div data-cloud-actions hidden>
-                        <div class="account-heading"><p data-cloud-account></p><button type="button" class="secondary-button" data-cloud-sign-out>Sign out</button></div>
-                        <p class="muted" data-cloud-availability aria-live="polite"></p>
-                        <div class="button-row">
-                            <button type="button" data-cloud-new>New business</button>
-                            <button type="button" class="secondary-button" data-cloud-save>Save current changes</button>
-                            <button type="button" class="secondary-button" data-cloud-copy>Save current as new</button>
-                            <button type="button" class="secondary-button" data-cloud-refresh>Refresh list</button>
-                        </div>
-                        <div class="business-saves" data-cloud-list></div>
-                    </div>
-                    <p class="muted" data-cloud-status role="status" aria-live="polite"></p>
-                    <div class="device-backups"><h2>Device backups</h2><p class="muted">When you switch companies, the previous local save is backed up in this browser. These backups do not sync online.</p><div data-cloud-backups></div></div>
-                </div>
-            </section>
-        </main>
-    </div>
-    <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
-    <script src="simulation.js?v=1.0.1"></script>
-    <script src="trends.js?v=1.0.1"></script>
-    <script src="growth.js?v=1.0.1"></script>
-    <script src="strategy.js?v=1.0.1"></script>
-    <script src="locations.js?v=1.0.1"></script>
-    <script src="match.js?v=1.0.1"></script>
-    <script src="multiplayer.js?v=1.0.1"></script>
-    <script src="market-export.js?v=1.0.1"></script>
-    <script src="market.js?v=1.0.1"></script>
-    <script src="studio.js?v=1.0.1"></script>
-    <script src="cloud-saves.js?v=wix-hosted-2" defer></script>
-    <script src="script.js?v=wix-1" defer></script>
-</body>
+<body><p><a href="./#dashboard">Open Venturely</a></p></body>
 </html>

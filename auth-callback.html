@@ -12,10 +12,10 @@
 <section class="setup-panel" style="max-width:560px;margin:60px auto">
 <h1>Finishing sign-in</h1>
 <p id="callbackStatus" role="status">Checking your secure sign-in…</p>
-<a href="game.html#sign-in" class="secondary-button export-link">Return to Venturely</a>
+<a href="./#sign-in" class="secondary-button export-link">Return to Venturely</a>
 </section></main>
 <script type="module">
-import { completeHostedLogin } from './hosted-login.js';
+import { completeHostedLogin } from './hosted-login.js?v=clean-1';
 completeHostedLogin().catch(error => {
  document.getElementById('callbackStatus').textContent=error?.message || 'Could not finish signing in. Please try again.';
 });

@@ -42,5 +42,5 @@ export async function completeHostedLogin() {
     if(params.get('error') || !params.get('code')) throw new Error('Sign-in was cancelled or could not be completed. Please try again.');
     const tokens=await mintTokens({grantType:'authorization_code',redirectUri:pending.callback,code:params.get('code'),codeVerifier:pending.verifier},'member');
     setTokens(tokens);
-    location.replace('./game.html#sign-in');
+    location.replace('./#sign-in');
 }
