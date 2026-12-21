@@ -305,6 +305,7 @@ const Simulation = (() => {
         game.sharedMoney = round(Math.max(0, number(data.sharedMoney)));
         game.newYearEvent = count(data.newYearEvent) < newYearEvents.length ? count(data.newYearEvent) : 0;
         game.branchSaleClaimed = Boolean(data.branchSaleClaimed);
+        game.branchSaleCity = ukCities.includes(data.branchSaleCity) ? data.branchSaleCity : null;
         const saleWeek = count(data.branchSaleWeek);
         game.branchSaleWeek = saleWeek <= game.week && (game.branchSaleClaimed || !purchasesFrozen(saleWeek)) ? saleWeek : 0;
         game.otherLocations = {};
@@ -687,12 +688,21 @@ const Simulation = (() => {
     const payroll = game => round(game.employees.reduce((total, e) => total + e.salary, 0));
     const baseExpansionCost = game => 12000 + game.expansions * 8000;
     const branchSaleActive = game => game.branchSaleWeek === game.week && !game.branchSaleClaimed &&
-        canPurchase(game) && baseExpansionCost(game) > BRANCH_SALE_PRICE;
+        canPurchase(game) && (game.week === 5 || baseExpansionCost(game) > BRANCH_SALE_PRICE);
     const expansionCost = game => branchSaleActive(game) ? BRANCH_SALE_PRICE : baseExpansionCost(game);
 
     function openCalendarWeek(game, random) {
         const { year, week } = calendarWeek(game.week);
         if (week === 1) game.newYearEvent = Math.floor(random() * newYearEvents.length);
+        if (game.week === 5 && canPurchase(game) && game.cities.length === game.expansions + 1) {
+            const remaining = ukCities.filter(city => !game.cities.includes(city));
+            if (remaining.length) {
+                game.branchSaleWeek = game.week;
+                game.branchSaleClaimed = false;
+                game.branchSaleCity = remaining[Math.floor(random() * remaining.length)];
+                return;
+            }
+        }
         if (!canPurchase(game) || game.cities.length !== game.expansions + 1 ||
             game.cities.length === ukCities.length ||
             baseExpansionCost(game) <= BRANCH_SALE_PRICE ||
@@ -701,10 +711,11 @@ const Simulation = (() => {
         if (random() < 0.125) {
             game.branchSaleWeek = game.week;
             game.branchSaleClaimed = false;
+            game.branchSaleCity = null;
         }
     }
 
-    const ukUnlocked = game => Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
+    const ukUnlocked = game => (game.week === 5 && branchSaleActive(game)) || Boolean(game.awards.uk) || valueOfCompany(game) >= ukTarget;
     const overseasUnlocked = game => Boolean(game.awards.overseas) || valueOfCompany(game) >= overseasTarget;
     const locationsUnlocked = game => ukUnlocked(game) || overseasUnlocked(game) ||
         game.expansions > 0 || game.strategy.countries.length > 0;
@@ -721,7 +732,7 @@ const Simulation = (() => {
 
     function expand(game, city) {
         if (!canPurchase(game) || !ukUnlocked(game) || game.cities.length !== game.expansions + 1 ||
-            !availableCity(game, city)) return false;
+            !availableCity(game, city) || (branchSaleActive(game) && game.branchSaleCity && city !== game.branchSaleCity)) return false;
         const cost = expansionCost(game);
         if (game.money < cost) return false;
         const sale = branchSaleActive(game);
