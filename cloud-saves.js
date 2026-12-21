@@ -113,7 +113,8 @@ const CloudSaves = (() => {
                     visibility.type='button'; visibility.className='secondary-button';
                     visibility.disabled=busy; visibility.textContent=item.publicBusinessId?'Make private':'Publish publicly';
                     visibility.onclick=()=>void run(async()=>{
-                        if(!item.publicBusinessId && !window.confirm('Publish this saved business? Anyone can view its fictional company and product names, in-game locations, financial statistics and staff counts. Do not use real names or personal information. It remains read only and you can make it private again.')) return;
+                        if(!item.publicBusinessId && !window.confirm('Publish this saved business? Anyone can view its fictional company and product names, in-game locations, financial statistics and staff counts. Do not use real names or personal information. This snapshot stays frozen as you play. You can make it private again.')) return;
+                        if(!item.publicBusinessId && active?.id===item._id && blocked) throw new Error('Save your current changes online before publishing.');
                         if(dirty && active?.id===item._id && !blocked) await flush();
                         const latest=await data.get(item._id);
                         if(!latest) throw new Error('The business no longer exists.');
@@ -123,7 +124,7 @@ const CloudSaves = (() => {
                         const index=cloudRows.findIndex(r=>r._id===updated._id);
                         if(index>=0) cloudRows[index]=updated;
                         showRows();
-                        setStatus(item.publicBusinessId?'Business is private again.':'Your business is now public and read only.');
+                        setStatus(item.publicBusinessId?'Business is private again.':'Snapshot published. Future saves stay private.');
                     });
                     controls.append(visibility);
                     if(!item.publicBusinessId) {
@@ -186,10 +187,6 @@ const CloudSaves = (() => {
                 const index=cloudRows.findIndex(row=>row._id===item._id);
                 if(index>=0) cloudRows[index]=item; else cloudRows.unshift(item);
                 showRows();
-                if(publicData && item.publicBusinessId) {
-                    try { await publicData.sync(item); }
-                    catch {setStatus('Private save is safe. Public profile could not refresh; try saving again.');}
-                }
             } catch(error) {
                 blocked=true;
                 throw error;
