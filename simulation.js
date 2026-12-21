@@ -159,7 +159,7 @@ const Simulation = (() => {
         ];
         const byId = new Map(saved.map(r => [r.id, r]));
         for (const r of byId.values()) {
-            if (Number.isSafeInteger(r.entered) && r.entered > 0 && r.entered % 10 === 0 && r.id === 'entrant-' + r.entered) {
+            if (Number.isSafeInteger(r.entered) && r.entered > 0 && (r.entered % 10 === 0 || r.entered % 15 === 0) && r.id === 'entrant-' + r.entered) {
                 firms.push([r.id, challengerName(r.entered), 45, 42, r.entered]);
             }
         }
@@ -774,7 +774,7 @@ const Simulation = (() => {
     const activeRivals = game => game.competitors.filter(r => !game.strategy.acquisitions.includes(r.id));
 
     function enterRival(game, week) {
-        if (game.week % 30 || game.competitors.some(r => r.entered === game.week)) return;
+        if (game.week % 15 || game.competitors.some(r => r.entered === game.week)) return;
         // An established firm enters with prior sales. Its opening lead is
         // calculated once, against this location's results after trading.
         const lead = 1 + difficultyOf(game).lead;
