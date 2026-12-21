@@ -13,7 +13,7 @@ const Simulation = (() => {
     const overseasTarget = 1000000;
     const formatTarget = target => target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
-    const HISTORY_LIMIT = 104;
+    const DETAIL_LIMIT = 104; // Keep financial summaries for the entire run.
     const WEEKS_PER_YEAR = 52;
     const TAX_YEAR_END = 17;
     const BRANCH_SALE_PRICE = 20000;
@@ -228,8 +228,8 @@ const Simulation = (() => {
         }));
         const last = data.lastWeek;
         const week = Math.max(1, count(data.week));
-        const history = list(data.history).slice(-HISTORY_LIMIT).map(h => ({
-            result: restoreResult(h.week === last?.week ? last : h.result),
+        const history = list(data.history).map((h, i, rows) => ({
+            result: i >= rows.length - DETAIL_LIMIT ? restoreResult(h.week === last?.week ? last : h.result) : undefined,
             week: count(h.week), revenue: number(h.revenue), expenses: number(h.expenses),
             profit: number(h.profit), cash: number(h.cash), share: clamp(number(h.share), 100)
         }));
@@ -404,7 +404,7 @@ const Simulation = (() => {
             profit: round(week.revenue - expenses), cash: game.money,
             share: market ? round(100 * week.sold / market) : 0
         });
-        if (game.history.length > HISTORY_LIMIT) game.history.shift();
+        if (game.history.length > DETAIL_LIMIT) delete game.history[game.history.length - DETAIL_LIMIT - 1].result;
         game.finances.weekExpenses = 0;
     }
 
