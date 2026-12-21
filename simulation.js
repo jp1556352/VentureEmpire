@@ -280,10 +280,10 @@ const Simulation = (() => {
     // Only the active site's operations live on the main game object. The
     // company, calendar, ownership and shared pot never move during a swap.
     function locationState(site) {
-        const { money, products, warehouses, employees, campaigns, competitors,
+        const { money, products, warehouses, employees, campaigns, competitors, difficulty,
             reputation, event, loan, repaid, finances, history, lastWeek } = site;
         const { supplier, orders, contracts, interviews, department, acquisitions, acquisitionValues } = site.strategy;
-        return { money, products, warehouses, employees, campaigns, competitors,
+        return { money, products, warehouses, employees, campaigns, competitors, difficulty,
             reputation, event, loan, repaid, finances, history, lastWeek,
             strategy: { supplier, orders, contracts, interviews, department, acquisitions, acquisitionValues } };
     }
@@ -312,7 +312,7 @@ const Simulation = (() => {
     function restoreBranch(game, saved, event) {
         // A branch has no owner capital or inherited stock, even on pre-0.7 saves.
         return locationState(restoreState({
-            ...saved, industry: game.industry, week: game.week,
+            ...saved, industry: game.industry, week: game.week, difficulty: saved ? (saved.difficulty ?? game.difficulty) : "Standard",
             money: saved?.money ?? 0, products: saved?.products ?? [],
             finances: saved?.finances ?? {}, event: saved?.event ?? event
         }));
@@ -1016,7 +1016,7 @@ const Simulation = (() => {
             // All locations trade against the same week and economy. Keep the
             // selected workspace fixed, even when closing other locations.
             const site = name === game.activeLocation ? game : {
-                ...saved, week: game.week, industry: game.industry, expansions: game.expansions, difficulty: game.difficulty,
+                ...saved, week: game.week, industry: game.industry, expansions: game.expansions, difficulty: saved.difficulty,
                 strategy: { ...game.strategy, ...saved.strategy }
             };
             tradeWeek(site, random, plan, season, chocolateOrders);
