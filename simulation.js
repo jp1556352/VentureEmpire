@@ -184,6 +184,16 @@ const Simulation = (() => {
         });
     }
 
+    function restoreResult(last) {
+        return last && count(last.week) ? {
+                principal: number(last.principal), interest: number(last.interest),
+                news: Array.isArray(last.news) ? last.news.map(x => text(x)) : [],
+                week: count(last.week), missed: count(last.missed), sold: count(last.sold), revenue: round(number(last.revenue)),
+                production: round(number(last.production)), wages: round(number(last.wages)),
+                reputationChange: round(number(last.reputationChange))
+            } : null;
+    }
+
     function restoreState(data) {
         if (!data || !Array.isArray(data.products)) return null;
         const industry = text(data.industry, 'Other Services');
@@ -219,6 +229,7 @@ const Simulation = (() => {
         const last = data.lastWeek;
         const week = Math.max(1, count(data.week));
         const history = list(data.history).slice(-HISTORY_LIMIT).map(h => ({
+            result: restoreResult(h.week === last?.week ? last : h.result),
             week: count(h.week), revenue: number(h.revenue), expenses: number(h.expenses),
             profit: number(h.profit), cash: number(h.cash), share: clamp(number(h.share), 100)
         }));
@@ -262,13 +273,7 @@ const Simulation = (() => {
                 trimmed: Boolean(f.trimmed || transactions.length > LEDGER_LIMIT ||
                     (transactions.length === 100 && f.trimmed === undefined))
             },
-            lastWeek: last && count(last.week) ? {
-                principal: number(last.principal), interest: number(last.interest),
-                news: Array.isArray(last.news) ? last.news.map(x => text(x)) : [],
-                week: count(last.week), missed: count(last.missed), sold: count(last.sold), revenue: round(number(last.revenue)),
-                production: round(number(last.production)), wages: round(number(last.wages)),
-                reputationChange: round(number(last.reputationChange))
-            } : null
+            lastWeek: restoreResult(last)
         };
     }
 
@@ -394,6 +399,7 @@ const Simulation = (() => {
         const market = game.competitors.reduce((total, r) => total + r.lastSold, week.sold);
         const expenses = game.finances.weekExpenses;
         game.history.push({
+            result: restoreResult(week),
             week: game.week, revenue: week.revenue, expenses,
             profit: round(week.revenue - expenses), cash: game.money,
             share: market ? round(100 * week.sold / market) : 0
