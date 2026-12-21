@@ -106,6 +106,9 @@ function marketPreview(index) {
 }
 
 function overseasPanel() {
+    if (new URLSearchParams(location.search).get('overseas') === 'startB' && !PRACTICE && !Multiplayer.active && !localStorage.getItem('veSoloTimedEntryB')) {
+        return '<h2>Overseas</h2><p class="muted">Open overseas branches for £0 for 10 minutes. Branches stay in your solo save.</p><button type="button" data-action="start-overseas">Start 10 free minutes</button>';
+    }
     if (!sim.overseasUnlocked(game)) return expansionProgress('Overseas', sim.overseasTarget);
     const api = sim.strategyAPI;
     const available = api.countries.map((c,i) => i).filter(i => !game.strategy.countries.includes(api.countries[i].name));
@@ -117,6 +120,11 @@ function overseasPanel() {
         <div id="marketPreview">${marketPreview(available[0])}</div>`;
 }
 
+document.addEventListener('click', event => {
+        if (!event.target.closest('[data-action="start-overseas"]') || PRACTICE || Multiplayer.active || new URLSearchParams(location.search).get('overseas') !== 'startB') return;
+        if (!localStorage.getItem('veSoloTimedEntryB')) localStorage.setItem('veSoloTimedEntryB', String(Date.now()+600000));
+        location.reload();
+    });
 function locationsPage() {
     const open = sim.locationsUnlocked(game);
     const needsCity = game.cities.length < game.expansions + 1;
