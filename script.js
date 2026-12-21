@@ -173,7 +173,7 @@ function show(route, notice = '') {
     }
     if (Multiplayer.active) main.querySelectorAll('[data-action="reset"]').forEach(el=>(el.closest(".danger-panel") || el).remove());
     if (game?.bankrupt && !multiplayer && route !== 'market' && route !== 'achievements') {
-        for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange, #swapTarget), button:not([data-action="reset"],[data-action="metric"],[data-action="more"],[data-action="swap-location"])')) {
+        for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange, #swapTarget), button:not([data-action="browse-results"],[data-action="reset"],[data-action="metric"],[data-action="more"],[data-action="swap-location"])')) {
             control.disabled = true;
         }
     }
@@ -262,8 +262,18 @@ function landing() {
         </section>`;
 }
 
-function weeklyResults() {
-    const w = game.lastWeek;
+function weeklyResults(index = game.history.length - 1) {
+    const rows = game.history;
+    const row = rows[index];
+    const w = !row || row.week === game.lastWeek?.week ? game.lastWeek : row.result;
+    const controls = row ? `<div role="group" aria-label="Browse weekly results" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:22px">
+        ${[-1,1].map(step => `<button type="button" class="secondary-button" style="width:46px;height:44px;padding:0;font-size:22px" data-action="browse-results" data-index="${index+step}" aria-label="${step<0?'Previous':'Next'} week" ${rows[index+step]?'':'disabled'}>${step<0?'←':'→'}</button>`).join(`<small aria-live="polite">${sim.weekLabel(row.week)}</small>`)}
+    </div>` : '';
+    if (row && !w) return `<section class="content-panel results">
+        <p class="eyebrow">${sim.weekLabel(row.week).toUpperCase()} RESULTS</p>
+        <h2>${cash(row.revenue)} revenue</h2>
+        <div class="detail-grid compact-grid">${detail('Costs',cash(row.expenses))}${detail('Profit',cash(row.profit),tone(row.profit))}${detail('Closing cash',cash(row.cash))}${detail('Market share',row.share.toFixed(2)+'%')}</div>
+        <p class="muted">Only the financial summary was saved for this week.</p>${controls}</section>`;
     const active = game.products.filter(p => p.active).length;
     if (!w) {
         return `<section class="content-panel"><p class="eyebrow">FIRST STEPS</p><h2>${active ? 'Ready to trade' : 'Ready to launch?'}</h2>
@@ -271,7 +281,7 @@ function weeklyResults() {
                 : 'Put a product on sale before advancing the week. Wages are paid even if you sell nothing.'}</p></section>`;
     }
     const result = sim.round(w.revenue - w.production - w.wages);
-    const feedback = !w.sold ? (active ? 'No sales last week. Compare your prices with the guide on Products.'
+    const feedback = index < rows.length - 1 ? 'Historical results.' : !w.sold ? (active ? 'No sales last week. Compare your prices with the guide on Products.'
         : 'You have no active products. Launch or resume a product to start selling.')
         : w.reputationChange ? 'Your reputation grew by ' + w.reputationChange.toFixed(2) + ' points.'
             : 'Your reputation is at its maximum.';
@@ -286,6 +296,7 @@ function weeklyResults() {
         ${w.news.map(item => `<p class="week-news">${esc(item)}</p>`).join('')}
         ${w.missed ? `<p class="negative">${units(w.missed)} orders lost because stock ran out. <a href="#warehouse">Restock</a></p>` : ''}
         <p class="muted">${w.missed ? '' : feedback} See Finances for one-off spending and total profit.</p>
+        ${controls}
     </section>`;
 }
 
@@ -709,6 +720,17 @@ function ask(title, copy, label, onConfirm, price = null) {
 function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
+    if (el.dataset.action === 'browse-results') {
+        const index = Number(el.dataset.index);
+        if (!game.history[index]) return;
+        const panel = el.closest('.results');
+        const direction = el === panel.querySelector('[data-action="browse-results"]') ? -1 : 1;
+        panel.outerHTML = weeklyResults(index);
+        const buttons = main.querySelectorAll('[data-action="browse-results"]');
+        const target = buttons[direction > 0 ? 1 : 0];
+        (target.disabled ? buttons[direction > 0 ? 0 : 1] : target).focus({preventScroll:true});
+        return;
+    }
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
