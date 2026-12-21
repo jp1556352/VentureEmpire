@@ -13,11 +13,11 @@ const Simulation = (() => {
     const previewEnd = (() => {
         if (typeof location === 'undefined') return 0;
         const q = new URLSearchParams(location.search);
-        if (q.get('practice') !== '1' || q.get('overseas') !== 'trial1' || q.has('coop')) return 0;
+        if (q.has('practice') || q.get('overseas') !== 'solo7f42' || q.has('coop')) return 0;
         try {
-            const key = 'veOverseasTrial1End';
-            if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, String(Date.now()+600000));
-            return Number(sessionStorage.getItem(key));
+            const key = 'veSoloOverseas7f42End';
+            if (!localStorage.getItem(key)) localStorage.setItem(key, String(Date.now()+600000));
+            return Number(localStorage.getItem(key));
         } catch { return 0; }
     })();
     const freeEntry = () => Date.now() < previewEnd;
