@@ -389,7 +389,7 @@ function productForm() {
                 <div><label for="unitCost">Production cost per unit</label>
                     <input id="unitCost" type="number" min="0.01" max="1000000" step="0.01" value="${sim.round(20 * sim.sector(game).scale)}" required></div>
                 <div><label for="sellingPrice">Selling price</label>
-                    <input id="sellingPrice" type="number" min="0.01" max="1000000" step="0.01" value="${sim.round(49 * sim.sector(game).scale)}" required></div>
+                    <div class="price-stepper"><input id="sellingPrice" type="number" min="0.01" max="1000000" step="any" value="${sim.round(49 * sim.sector(game).scale)}" required><button type="button" data-price-adjust="sellingPrice" data-amount="-1" aria-label="Decrease selling price by £1">−</button><button type="button" data-price-adjust="sellingPrice" data-amount="1" aria-label="Increase selling price by £1">+</button></div></div>
             </div>
             <p class="muted preview" id="priceGuide" aria-live="polite"></p>
             <div class="button-row"><button>Launch product ↗</button>
@@ -697,7 +697,7 @@ function ask(title, copy, label, onConfirm, price = null) {
     dialog.innerHTML = `<form class="setup-panel" novalidate><h2 id="dialogTitle">${esc(title)}</h2>
         <p class="muted">${esc(copy)}</p>
         ${price === null ? '' : `<label for="newPrice">New selling price</label>
-            <input id="newPrice" type="number" min="0.01" max="1000000" step="0.01" value="${esc(price)}" required autofocus>`}
+            <div class="price-stepper"><input id="newPrice" type="number" min="0.01" max="1000000" step="any" value="${esc(price)}" required autofocus><button type="button" data-price-adjust="newPrice" data-amount="-1" aria-label="Decrease selling price by £1">−</button><button type="button" data-price-adjust="newPrice" data-amount="1" aria-label="Increase selling price by £1">+</button></div>`}
         <p id="dialogError" role="alert" class="negative"></p>
         <div class="button-row">
             <button type="button" class="secondary-button" id="cancel" ${price === null ? 'autofocus' : ''}>Cancel</button>
@@ -941,3 +941,23 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
 }
 
 }
+
+function adjustSellingPrice(input, amount) {
+    if (!input || !Number.isFinite(input.valueAsNumber)) return;
+    input.value = String(Math.min(Number(input.max), Math.max(Number(input.min), Math.round((input.valueAsNumber + amount) * 100) / 100)));
+    input.dispatchEvent(new Event('input', {bubbles:true}));
+}
+document.addEventListener('click', event => {
+    const button = event.target.closest('[data-price-adjust]');
+    if (button) adjustSellingPrice(byId(button.dataset.priceAdjust), Number(button.dataset.amount));
+});
+document.addEventListener('keydown', event => {
+    if (!['sellingPrice','newPrice'].includes(event.target.id) || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    adjustSellingPrice(event.target, event.key === 'ArrowUp' ? 1 : -1);
+});
+document.addEventListener('wheel', event => {
+    if (!['sellingPrice','newPrice'].includes(event.target.id) || document.activeElement !== event.target || !event.deltaY) return;
+    event.preventDefault();
+    adjustSellingPrice(event.target, event.deltaY < 0 ? 1 : -1);
+}, {passive:false});
