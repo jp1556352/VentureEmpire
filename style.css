@@ -1264,7 +1264,7 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 #trends .metrics button[aria-pressed="true"] { background:#c2fb75; color:#102017; }
 
 /* Neutral dashboard surfaces keep chart data green without a green backdrop. */
-.dashboard-redesign { background:#11161e; border-color:#303a48; }
-.dashboard-redesign .company-welcome, .dashboard-redesign .stat-card, .dashboard-redesign .content-panel, #trends { background:#151b24; border-color:#303a48; }
-.dashboard-redesign .plot, #trends .plot { background:#10161e; border-color:#303a48; }
-.dashboard-redesign .welcome-graphic .graphic-card { background:#202936; border-color:#35404e; }
+.dashboard-redesign { background:#1b2528; border-color:#303a48; }
+.dashboard-redesign .company-welcome, .dashboard-redesign .stat-card, .dashboard-redesign .content-panel, #trends { background:#25312f; border-color:#303a48; }
+.dashboard-redesign .plot, #trends .plot { background:#202b2b; border-color:#303a48; }
+.dashboard-redesign .welcome-graphic .graphic-card { background:#303d3b; border-color:#35404e; }
