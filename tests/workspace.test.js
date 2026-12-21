@@ -19,7 +19,7 @@ function storage() {
     };
 }
 
-function workspace({ localStorage = storage(), sessionStorage = storage(), practice = false } = {}) {
+function workspace({ localStorage = storage(), sessionStorage = storage(), practice = false, search = '', supabase } = {}) {
     const nodes = new Map();
     const get = id => nodes.get(id);
     function create(id) {
@@ -27,6 +27,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
             id, value: '', textContent: '', events: {},
             addEventListener(name, fn) { this.events[name] = fn; },
             querySelector: name => get(name), focus() {},
+            querySelectorAll: () => [], setAttribute() {}, removeAttribute() {},
             showModal() { this.open = true; }, close() { this.open = false; },
             set innerHTML(markup) {
                 this.markup = markup;
@@ -38,11 +39,13 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
         return el;
     }
     for (const match of html.matchAll(/id="([^"]+)"/g)) create(match[1]);
+    for (const [attribute] of html.matchAll(/data-cloud-[a-z-]+/g)) create('[' + attribute + ']');
     for (const id of ['h1', 'form', '.sidebar nav']) create(id);
-    const location = { hash: '', search: practice ? '?practice=1' : '' };
-    const window = { localStorage, sessionStorage, addEventListener() {}, scrollTo() {} };
+    const location = { hash: '', search: practice ? '?practice=1' : search, pathname: '/Venturely/' };
+    const window = { localStorage, sessionStorage, supabase, addEventListener() {}, scrollTo() {} };
+    const routeTo = (_, __, url) => { location.hash = new URL(url, 'https://example.test').hash; };
     const context = vm.createContext({
-        URL, Blob, URLSearchParams, location, window, history: { pushState: (_, __, hash) => { location.hash = hash; } },
+        URL, Blob, URLSearchParams, location, window, setTimeout, history: { pushState: routeTo, replaceState: routeTo },
         document: { getElementById: get, querySelector: get, querySelectorAll: () => [] }
     });
     for (const [, file] of html.matchAll(/<script src="([^"?]+)(?:\?[^"]+)?"/g)) {
@@ -80,6 +83,29 @@ function launch(ui) {
         developmentCost: 5000, unitCost: 20, sellingPrice: 49
     });
 }
+
+test('sign-in has its own route and leaves the saved company intact', () => {
+    const localStorage = storage();
+    const ui = workspace({ localStorage });
+    createCompany(ui);
+    const before = localStorage.getItem(realKey);
+    ui.go('sign-in');
+    assert.equal(ui.get('accountPage').hidden, false);
+    assert.equal(ui.screen.hidden, true);
+    ui.go('dashboard');
+    assert.equal(ui.get('accountPage').hidden, true);
+    assert.equal(ui.screen.hidden, false);
+    assert.equal(localStorage.getItem(realKey), before);
+});
+
+test('an uncompleted email link returns to sign-in and explains how to retry', () => {
+    let onAuthStateChange;
+    const client = { auth: { onAuthStateChange(callback) { onAuthStateChange = callback; } } };
+    const ui = workspace({ search: '?code=test', supabase: { createClient: () => client } });
+    onAuthStateChange('INITIAL_SESSION', null);
+    assert.equal(ui.get('accountPage').hidden, false);
+    assert.match(ui.get('[data-cloud-status]').textContent, /same browser/);
+});
 
 test('scripts boot from the HTML, handle company setup, escape user text and render every linked section', () => {
     const ui = workspace();
