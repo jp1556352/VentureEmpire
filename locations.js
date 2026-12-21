@@ -98,7 +98,7 @@ function ukPanel() {
 function marketPreview(index) {
     const c = sim.strategyAPI.countries[index];
     const { cost } = sim.strategyAPI.marketQuote(game, c);
-    const fee = new Intl.NumberFormat('en-GB', {style:'currency', currency:c.currency}).format(sim.freeEntry?.() ? 0 : c.localCost);
+    const fee = new Intl.NumberFormat('en-GB', {style:'currency', currency:c.currency}).format(c.localCost);
     return `<p class="muted">${fee} entry · ${localQuote(c)}<br>Extra 15% reach, plus 10% for ${esc(c.preference)}.</p>
         <button class="secondary-button" data-action="enter-country" data-id="${index}" ${cost > game.money || game.bankrupt ? 'disabled' : ''}>
             Enter market · ${cash(cost)}</button>
@@ -111,7 +111,7 @@ function overseasPanel() {
     const available = api.countries.map((c,i) => i).filter(i => !game.strategy.countries.includes(api.countries[i].name));
     if (!available.length) return '<h2>Overseas</h2><p class="muted">You operate in every available overseas market.</p>';
     return `<h2>Overseas</h2>
-        <p class="muted">Overseas entry is temporarily free at any company value.</p>
+        <p class="muted">Entry prices change each week with simulated exchange rates.</p>
         <label for="newCountry">New market</label>
         <select id="newCountry">${available.map(i => `<option value="${i}">${api.countries[i].name} · ${cash(api.marketQuote(game, api.countries[i]).cost)}</option>`).join('')}</select>
         <div id="marketPreview">${marketPreview(available[0])}</div>`;
