@@ -1246,19 +1246,19 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 @media (max-width: 950px) { .sidebar .logo { font-size: 20px; } }
 
 /* Dashboard styling inspired by the project hub preview. */
-.dashboard-redesign { background:#0e2117; border:1px solid #476650; border-radius:20px; padding:24px; box-shadow:0 28px 90px #020a0560; }
-.dashboard-redesign .company-welcome { background:#13281c; border:1px solid #2b4434; border-radius:14px; }
-.dashboard-redesign .stat-card, .dashboard-redesign .content-panel { background:#142b1e; border:1px solid #34503d; border-radius:13px; }
+.dashboard-redesign { background:#111820; border:1px solid #35413e; border-radius:20px; padding:24px; box-shadow:0 28px 90px #020a0560; }
+.dashboard-redesign .company-welcome { background:#182126; border:1px solid #303d3a; border-radius:14px; }
+.dashboard-redesign .stat-card, .dashboard-redesign .content-panel { background:#192226; border:1px solid #35413e; border-radius:13px; }
 .dashboard-redesign .stat-card span, .dashboard-redesign .stat-card small, .dashboard-redesign .muted, .dashboard-redesign .eyebrow { color:#aec7b3; }
 .dashboard-redesign h2, .dashboard-redesign h3, .dashboard-redesign strong { color:#eef8ed; }
 .dashboard-redesign .positive { color:#c2fb75; }
 .dashboard-redesign .negative { color:#ff9d91; }
-.dashboard-redesign .plot { background:#10251a; border-radius:12px; }
-.dashboard-redesign .welcome-graphic .graphic-card { background:#183525; border-color:#476650; }
+.dashboard-redesign .plot { background:#151e22; border-radius:12px; }
+.dashboard-redesign .welcome-graphic .graphic-card { background:#202c2b; border-color:#35413e; }
 @media(max-width:600px) { .dashboard-redesign { padding:14px; } }
 
 /* Trading history uses the green cards and bars shown on the information page. */
-#trends { background:#10251a; border:1px solid #34503d; border-radius:14px; }
-#trends .plot { background:#10251a; border:1px solid #34503d; border-radius:12px; padding:16px; }
+#trends { background:#151e22; border:1px solid #35413e; border-radius:14px; }
+#trends .plot { background:#151e22; border:1px solid #35413e; border-radius:12px; padding:16px; }
 #trends h2, #trends strong { color:#edf8ee; }
 #trends .metrics button[aria-pressed="true"] { background:#c2fb75; color:#102017; }
