@@ -88,7 +88,7 @@ function ukPanel() {
             'Each new UK branch adds 12% of base demand. Your current bonus is +' + game.expansions * 12 + '%.'}</p>
         ${sale ? '<p class="positive">Flash sale · One UK branch costs £20,000 this week.</p>' : ''}
         <label for="branchCity">${label}</label>
-        <select id="branchCity"><option value="">Choose a UK city</option>${options(remaining)}</select>
+        <select id="branchCity"><option value="">Choose a UK city</option>${options(sale && game.branchSaleCity ? remaining.filter(city => city === game.branchSaleCity) : remaining)}</select>
         <button class="secondary-button" data-action="${naming ? 'name-location' : 'expand'}" ${!naming && cost > game.money ? 'disabled' : ''}>
             ${naming ? 'Set location' : 'Open branch · ' + cash(cost)}</button>
         ${!naming && cost > game.money ? `<p class="muted">You need another ${cash(cost - game.money)} in the local pot.</p>` : ''}
