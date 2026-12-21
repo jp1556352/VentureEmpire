@@ -941,13 +941,3 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
 }
 
 }
-if (sim.previewEnd) {
-    const label = document.querySelector('#mode span');
-    function updateTrial() {
-        const seconds = Math.max(0, Math.ceil((sim.previewEnd-Date.now())/1000));
-        label.textContent = seconds ? 'Solo · Free overseas entry · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0') : 'Solo · Trial ended · Normal prices apply';
-        if (seconds) setTimeout(updateTrial, 500);
-        else if (location.hash === '#locations') show('locations');
-    }
-    updateTrial();
-}
