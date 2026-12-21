@@ -7,3 +7,7 @@
 .dash-head { background:#25312f; border-color:#303a48; }
 .dash .metrics>div, .dash .chart { background:#2b3834; border-color:#303a48; }
 .dash .bars { background:repeating-linear-gradient(to top,#303a48 0 1px,transparent 1px 33.33%); }
+
+.dash { background:#173a20; border-color:#406f45; }
+.dash-head { background:#204b28; border-color:#46734a; }
+.dash .metrics>div, .dash .chart { background:#25542e; border-color:#46734a; }
