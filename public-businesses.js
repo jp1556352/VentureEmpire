@@ -23,19 +23,51 @@ const PublicBusinesses = (() => {
         const hex=Array.from(digest.slice(0,16),x=>x.toString(16).padStart(2,'0')).join('');
         return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
     }
+    function combineProducts(list) {
+        const groups=new Map();
+        const occurrences=new Map();
+        for(const p of list) {
+            if(!p) continue;
+            // Older snapshots omitted IDs. Match repeated names by order within each branch.
+            const label=JSON.stringify([str(p.name,50),str(p.category,40)]);
+            const branch=JSON.stringify([label,p.location]);
+            const index=occurrences.get(branch)||0;
+            occurrences.set(branch,index+1);
+            const key=p.id??JSON.stringify([label,index]);
+            let row=groups.get(key);
+            if(!row) {
+                row={name:p.name,category:p.category,location:p.location,price:num(p.price),
+                    maxPrice:num(p.price),stock:0,unitsSold:0,active:false};
+                groups.set(key,row);
+            } else row.location='Multiple locations';
+            row.price=Math.min(row.price,num(p.price));
+            row.maxPrice=Math.max(row.maxPrice,num(p.price));
+            row.stock+=num(p.stock);
+            row.unitsSold+=num(p.unitsSold);
+            row.active ||= !!p.active;
+        }
+        return [...groups.values()];
+    }
+    function publicSummary(s) {
+        if(!s || s.groupedProducts || !Array.isArray(s.productList)) return s;
+        const productList=combineProducts(s.productList.slice(0,200));
+        const truncated=num(s.products)>s.productList.length;
+        const products=truncated?Math.max(productList.length,...rows(s.locations).slice(0,40).map(l=>num(l?.products))):productList.length;
+        return {...s,products,productList,truncated};
+    }
     function snapshot(company, simulation) {
         const g=simulation.migrate(company);
         if(!g) throw new Error('This business cannot be read.');
         const locations=[{name:g.activeLocation,site:g},...Object.entries(g.otherLocations||{}).map(([name,site])=>({name,site}))];
         const sum = read => locations.reduce((total,entry)=>total+num(read(entry.site)),0);
-        const products=locations.flatMap(({name,site})=>rows(site.products).map(p=>({
-            name:str(p.name,50), category:str(p.category,40), location:str(name,40),
+        const products=combineProducts(locations.flatMap(({name,site})=>rows(site.products).map(p=>({
+            id:p.id, name:str(p.name,50), category:str(p.category,40), location:str(name,40),
             price:num(p.price), unitsSold:num(p.unitsSold), stock:num(p.stock), active:p.active!==false
-        })));
+        }))));
         return {
             title:str(g.name,40)||'Untitled company',
             summary:{
-                version:1, industry:str(g.industry,40), week:num(g.week),
+                version:1, groupedProducts:true, industry:str(g.industry,40), week:num(g.week),
                 value:num(simulation.valueOfCompany(g)), cash:num(simulation.totalCash(g)),
                 revenue:sum(s=>s.finances?.revenue), expenses:sum(s=>s.finances?.expenses),
                 employees:sum(s=>rows(s.employees).length), products:products.length,
@@ -109,12 +141,12 @@ const PublicBusinesses = (() => {
         return Number.isFinite(d.getTime())?d.toLocaleString('en-GB'):'Not available';
     };
     function card(item) {
-        const s=item.summary||{};
+        const s=publicSummary(item.summary)||{};
         if(!idPattern.test(item._id||'')||s.version!==1) return '';
         return '<article class="item-card public-company-card"><div class="item-card-heading"><div><p class="muted">'+escape(str(s.industry))+' · '+weekLabel(s.week)+'</p><h3>'+escape(str(item.title,40)||'Untitled company')+'</h3></div><span class="status status-live">Public</span></div><div class="detail-grid compact-grid">'+detail('Company value',cash(s.value))+detail('Employees',count(s.employees))+detail('Revenue',cash(s.revenue))+detail('Products',count(s.products))+'</div><a class="secondary-button export-link" href="'+urlFor(item._id)+'">View business ↗</a></article>';
     }
     function profile(item) {
-        const s=item.summary;
+        const s=publicSummary(item.summary);
         if(!s||s.version!==1) return title('Business unavailable')+'<p class="muted">This profile cannot be read.</p><a href="#public-businesses">Back to public businesses</a>';
         const locations=rows(s.locations).slice(0,40);
         const products=rows(s.productList).slice(0,200);
@@ -124,7 +156,7 @@ const PublicBusinesses = (() => {
             '<section class="stats public-stats">'+stat('COMPANY VALUE',cash(s.value))+stat('CASH',cash(s.cash))+stat('LIFETIME REVENUE',cash(s.revenue))+stat('NET PROFIT',cash(num(s.revenue)-num(s.expenses)))+'</section>'+
             '<section class="content-panel"><h2>Company overview</h2><div class="detail-grid">'+detail('Employees',count(s.employees))+detail('Products',count(s.products))+detail('Units sold',count(s.unitsSold))+detail('Locations',count(locations.length))+'</div></section>'+
             '<section class="content-panel"><h2>Locations</h2><div class="public-grid">'+(locations.map(l=>'<article class="item-card"><h3>'+escape(str(l?.name)||'Location')+'</h3><div class="detail-grid compact-grid">'+detail('Revenue',cash(l?.revenue))+detail('Employees',count(l?.employees))+detail('Products',count(l?.products))+detail('Reputation',Math.min(100,Math.max(0,num(l?.reputation))).toFixed(1)+'/100')+'</div></article>').join('')||'<p class="muted">No locations to show.</p>')+'</div></section>'+
-            '<section class="content-panel"><h2>Products</h2><div class="public-grid">'+(products.map(p=>'<article class="item-card"><div class="item-card-heading"><div><p class="muted">'+escape(str(p?.category))+' · '+escape(str(p?.location))+'</p><h3>'+escape(str(p?.name,50)||'Product')+'</h3></div><span class="status '+(p?.active?'status-live':'status-paused')+'">'+(p?.active?'Active':'Paused')+'</span></div><div class="detail-grid compact-grid">'+detail('Price',cash(p?.price))+detail('Units sold',count(p?.unitsSold))+detail('Stock',count(p?.stock))+'</div></article>').join('')||'<p class="muted">No products launched yet.</p>')+'</div>'+(num(s.products)>products.length?'<p class="muted">Showing the first 200 products.</p>':'')+'</section>';
+            '<section class="content-panel"><h2>Products</h2><div class="public-grid">'+(products.map(p=>'<article class="item-card"><div class="item-card-heading"><div><p class="muted">'+escape(str(p?.category))+' · '+escape(str(p?.location))+'</p><h3>'+escape(str(p?.name,50)||'Product')+'</h3></div><span class="status '+(p?.active?'status-live':'status-paused')+'">'+(p?.active?'Active':'Paused')+'</span></div><div class="detail-grid compact-grid">'+detail('Price',cash(p?.price)+(p?.maxPrice>p?.price?' to '+cash(p.maxPrice):''))+detail('Units sold',count(p?.unitsSold))+detail('Stock',count(p?.stock))+'</div></article>').join('')||'<p class="muted">No products launched yet.</p>')+'</div>'+(s.truncated?'<p class="muted">Older snapshot. Some branch totals may be incomplete.</p>':num(s.products)>products.length?'<p class="muted">Showing the first 200 products.</p>':'')+'</section>';
     }
     async function open(root,route,isCurrent,providedAPI) {
         const id=route.startsWith('public-businesses/')?route.slice('public-businesses/'.length):'';
