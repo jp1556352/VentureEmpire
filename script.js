@@ -385,9 +385,9 @@ function productForm() {
             <textarea id="productDescription" maxlength="240" placeholder="What does your product do?" required></textarea>
             <div class="form-grid">
                 <div><label for="developmentCost">Development budget</label>
-                    <input id="developmentCost" type="number" min="100" max="${Math.max(0, game.money)}" step="0.01" value="${Math.min(5000, Math.max(100, game.money))}" required></div>
+                    <div class="price-stepper"><input id="developmentCost" type="number" min="100" max="${Math.max(0, game.money)}" step="any" value="${Math.min(5000, Math.max(100, game.money))}" required><button type="button" data-price-adjust="developmentCost" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="developmentCost" data-amount="1" aria-label="Increase by £1">+</button></div></div>
                 <div><label for="unitCost">Production cost per unit</label>
-                    <input id="unitCost" type="number" min="0.01" max="1000000" step="0.01" value="${sim.round(20 * sim.sector(game).scale)}" required></div>
+                    <div class="price-stepper"><input id="unitCost" type="number" min="0.01" max="1000000" step="any" value="${sim.round(20 * sim.sector(game).scale)}" required><button type="button" data-price-adjust="unitCost" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="unitCost" data-amount="1" aria-label="Increase by £1">+</button></div></div>
                 <div><label for="sellingPrice">Selling price</label>
                     <div class="price-stepper"><input id="sellingPrice" type="number" min="0.01" max="1000000" step="any" value="${sim.round(49 * sim.sector(game).scale)}" required><button type="button" data-price-adjust="sellingPrice" data-amount="-1" aria-label="Decrease selling price by £1">−</button><button type="button" data-price-adjust="sellingPrice" data-amount="1" aria-label="Increase selling price by £1">+</button></div></div>
             </div>
@@ -488,7 +488,7 @@ function marketingPage() {
                 <p class="muted preview">Choose a fictional partner who fits your industry for 25% extra reach or type any name. All promotions are simulated.</p>
             </div>
             <label for="campaignBudget">Campaign budget</label>
-            <input id="campaignBudget" type="number" min="100" max="${Math.max(0, game.money)}" step="0.01" value="1000" required>
+            <div class="price-stepper"><input id="campaignBudget" type="number" min="100" max="${Math.max(0, game.money)}" step="any" value="1000" required><button type="button" data-price-adjust="campaignBudget" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="campaignBudget" data-amount="1" aria-label="Increase by £1">+</button></div>
             <p class="muted preview" id="boostGuide" aria-live="polite"></p>
             <button>Launch campaign ↗</button><p id="errorMessage" role="alert"></p>
         </form>
@@ -550,7 +550,7 @@ function employeesPage() {
             <label for="employeeRole">Role</label><select id="employeeRole">${options(Object.keys(sim.salaries))}</select>
             <p class="muted preview" id="roleGuide"></p>
             <label for="employeeSalary">Weekly salary</label>
-            <input id="employeeSalary" type="number" min="100" max="10000" step="0.01" value="${sim.salaries.Sales}" required>
+            <div class="price-stepper"><input id="employeeSalary" type="number" min="100" max="10000" step="any" value="${sim.salaries.Sales}" required><button type="button" data-price-adjust="employeeSalary" data-amount="-1" aria-label="Decrease by £1">−</button><button type="button" data-price-adjust="employeeSalary" data-amount="1" aria-label="Increase by £1">+</button></div>
             <button>Hire employee ↗</button><p id="errorMessage" role="alert"></p>
         </form>
         <section class="lower-section"><div class="section-heading"><h2>Your employees</h2></div>
@@ -952,12 +952,12 @@ document.addEventListener('click', event => {
     if (button) adjustSellingPrice(byId(button.dataset.priceAdjust), Number(button.dataset.amount));
 });
 document.addEventListener('keydown', event => {
-    if (!['sellingPrice','newPrice'].includes(event.target.id) || !['ArrowUp','ArrowDown'].includes(event.key)) return;
+    if (!['sellingPrice','newPrice','unitCost','developmentCost','campaignBudget','employeeSalary','loanAmount'].includes(event.target.id) || !['ArrowUp','ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     adjustSellingPrice(event.target, event.key === 'ArrowUp' ? 1 : -1);
 });
 document.addEventListener('wheel', event => {
-    if (!['sellingPrice','newPrice'].includes(event.target.id) || document.activeElement !== event.target || !event.deltaY) return;
+    if (!['sellingPrice','newPrice','unitCost','developmentCost','campaignBudget','employeeSalary','loanAmount'].includes(event.target.id) || document.activeElement !== event.target || !event.deltaY) return;
     event.preventDefault();
     adjustSellingPrice(event.target, event.deltaY < 0 ? 1 : -1);
 }, {passive:false});
