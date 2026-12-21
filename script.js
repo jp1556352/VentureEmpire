@@ -49,7 +49,7 @@ function storage() {
 let csvURL = null;
 let lastRaw = null;
 let unreadable = false;
-let game = load();
+let game = Multiplayer.active ? null : load();
 let switchingBusiness = false;
 
 function load() {
@@ -72,6 +72,7 @@ function load() {
 }
 
 function save(clear = false) {
+    if (Multiplayer.active) return Multiplayer.save(clear);
     try {
         const store = storage();
         if (store.getItem(STORAGE_KEY) !== lastRaw) {
@@ -111,6 +112,10 @@ function backupCurrent() {
 }
 
 function show(route, notice = '') {
+    if (Multiplayer.active) {
+        if (!game) return;
+        if (route === 'sign-in' || route.startsWith('public-businesses')) route = 'dashboard';
+    }
     if (route.startsWith('multiplayer/')) route = 'multiplayer';
     const multiplayer = route === 'multiplayer';
     const publicViewing = route === 'public-businesses' || route.startsWith('public-businesses/');
@@ -166,6 +171,7 @@ function show(route, notice = '') {
     if (frozen) {
         for (const control of main.querySelectorAll(purchaseControls)) control.disabled = true;
     }
+    if (Multiplayer.active) main.querySelectorAll('[data-action="reset"]').forEach(el=>(el.closest(".danger-panel") || el).remove());
     if (game?.bankrupt && !multiplayer && route !== 'market' && route !== 'achievements') {
         for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange, #swapTarget), button:not([data-action="reset"],[data-action="metric"],[data-action="more"],[data-action="swap-location"])')) {
             control.disabled = true;
@@ -860,6 +866,8 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
     navigate(link.dataset.page);
 });
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+if (Multiplayer.active) Multiplayer.start();
+else {
 byId('mode').innerHTML = PRACTICE
     ? '<div class="mode-bar practice"><span>Practice · Saved in this tab only</span><a href="?practice=0">Back to game</a></div>'
     : '<div class="mode-bar"><span>Autosave on this device</span><a id="accountLink" href="#sign-in">My Businesses</a><a href="?practice=1">Try practice mode</a></div>';
@@ -908,4 +916,6 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
             catch { return []; }
         }
     });
+}
+
 }
