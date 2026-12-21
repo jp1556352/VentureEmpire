@@ -603,7 +603,7 @@ function financesPage() {
 }
 
 function difficultyControl(level) {
-    return `<label for="difficulty">AI difficulty across all locations</label>
+    return `<label for="difficulty">AI difficulty at this location</label>
         <select id="difficulty">${Object.keys(sim.difficulties).map(d => `<option${d === level ? ' selected' : ''}>${d}</option>`).join('')}</select>
         <p class="muted preview">Higher levels boost rival sales, increase pressure on demand and give new competitors a bigger lead.</p>`;
 }
@@ -874,7 +874,7 @@ main.addEventListener('change', e => {
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
         game.difficulty = e.target.value;
-        finish('competition','AI difficulty changed to ' + game.difficulty + ' across all locations.');
+        finish('competition','AI difficulty at ' + game.activeLocation + ' changed to ' + game.difficulty + '.');
     }
 });
 document.querySelector('.sidebar nav').addEventListener('click', event => {
