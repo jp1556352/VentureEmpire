@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Signing in | Venturely</title>
+<link rel="stylesheet" href="style.css?v=wix-1">
+</head>
+<body><main class="main-content">
+<section class="setup-panel" style="max-width:560px;margin:60px auto">
+<h1>Finishing sign-in</h1>
+<p id="callbackStatus" role="status">Checking your secure sign-in…</p>
+<a href="game.html#sign-in" class="secondary-button export-link">Return to Venturely</a>
+</section></main>
+<script type="module">
+import { completeHostedLogin } from './hosted-login.js';
+completeHostedLogin().catch(error => {
+ document.getElementById('callbackStatus').textContent=error?.message || 'Could not finish signing in. Please try again.';
+});
+</script>
+</body>
+</html>

@@ -51,32 +51,9 @@
                 <div class="setup-panel account-panel">
                     <p class="muted" data-cloud-loading>Checking your account…</p>
                     <div data-cloud-auth hidden>
-                        <form data-cloud-sign-in>
-                            <h2>Sign in</h2>
-                            <label for="cloudEmail">Email address</label>
-                            <input id="cloudEmail" name="email" type="email" autocomplete="email" required>
-                            <label for="cloudPassword">Password</label>
-                            <input id="cloudPassword" name="password" type="password" autocomplete="current-password" required>
-                            <button type="submit">Sign in</button>
-                            <button type="button" class="secondary-button" data-cloud-show-register>Create an account</button>
-                        </form>
-                        <form data-cloud-register hidden>
-                            <h2>Create your account</h2>
-                            <label for="registerEmail">Email address</label>
-                            <input id="registerEmail" name="email" type="email" autocomplete="email" required>
-                            <label for="registerPassword">Password</label>
-                            <input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" required>
-                            <button type="submit">Create account</button>
-                            <button type="button" class="secondary-button" data-cloud-show-login>Back to sign in</button>
-                        </form>
-                        <form data-cloud-verify hidden>
-                            <h2>Verify your email</h2><p class="muted">Enter the code Wix sent you.</p>
-                            <label for="verificationCode">Verification code</label>
-                            <input id="verificationCode" name="code" autocomplete="one-time-code" required>
-                            <button type="submit">Verify email</button>
-                            <button type="button" class="secondary-button" data-cloud-show-login>Back to sign in</button>
-                        </form>
-                        <p data-cloud-approval hidden>Your account needs approval from the site owner before you can sign in.</p>
+                        <h2>Sign in or create an account</h2>
+                        <p class="muted">Continue through Wix's secure sign-in page. After signing in, you'll return here to manage your businesses.</p>
+                        <button type="button" data-cloud-hosted>Continue to sign in</button>
                     </div>
                     <div data-cloud-actions hidden>
                         <div class="account-heading"><p data-cloud-account></p><button type="button" class="secondary-button" data-cloud-sign-out>Sign out</button></div>
@@ -106,7 +83,7 @@
     <script src="market-export.js?v=1.0.1"></script>
     <script src="market.js?v=1.0.1"></script>
     <script src="studio.js?v=1.0.1"></script>
-    <script src="cloud-saves.js?v=wix-1" defer></script>
+    <script src="cloud-saves.js?v=wix-hosted-2" defer></script>
     <script src="script.js?v=wix-1" defer></script>
 </body>
 </html>

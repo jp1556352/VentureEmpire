@@ -5,8 +5,8 @@ const CloudSaves = (() => {
     const ACTIVE_KEY = 'venturelyWixActiveBusiness';
     let controller = null;
     const modules = () => Promise.all([
-        import('./js/wix/member-store.js'), import('./js/wix/items.js')
-    ]).then(([members, items]) => ({...members, ...items}));
+        import('./js/wix/member-store.js'), import('./js/wix/items.js'), import('./hosted-login.js')
+    ]).then(([members, items, hosted]) => ({...members, ...items, ...hosted}));
 
     // The CMS enforces member-author access; no client-side owner field or privileged token.
     function service(api) {
@@ -54,9 +54,8 @@ const CloudSaves = (() => {
         const find = name => page.querySelector('[data-cloud-' + name + ']');
         const status = find('status'), loading = find('loading'), auth = find('auth'), actions = find('actions');
         const list = find('list'), backups = find('backups'), availability = find('availability'), account = find('account');
-        const loginForm = find('sign-in'), registerForm = find('register'), verifyForm = find('verify'), approval = find('approval');
         let api, data, member = null, ready = false, busy = false, active = null, dirty = false, pendingNew = false, timer = null;
-        let form = 'login', cloudRows = [], blocked = false;
+        let cloudRows = [], blocked = false;
         const setStatus = message => { status.textContent = message; };
         const storeMeta = value => { try { value ? localStorage.setItem(ACTIVE_KEY, JSON.stringify(value)) : localStorage.removeItem(ACTIVE_KEY); } catch {} };
         function setActive(item) {
@@ -68,12 +67,6 @@ const CloudSaves = (() => {
                 const saved = JSON.parse(localStorage.getItem(ACTIVE_KEY) || 'null');
                 active = saved?.member === member?.id && readLocal() ? saved : null;
             } catch { active = null; }
-        }
-        function renderForm() {
-            loginForm.hidden = form !== 'login';
-            registerForm.hidden = form !== 'register';
-            verifyForm.hidden = form !== 'verify';
-            approval.hidden = form !== 'approval';
         }
         function render() {
             loading.hidden = ready;
@@ -88,7 +81,6 @@ const CloudSaves = (() => {
                 availability.textContent = active ? (blocked ? 'Cloud autosave paused. Your local progress is safe.' : 'Cloud autosave is on for your current business.') : 'Save the current company to start cloud autosave, or open an existing business.';
             }
             for (const button of page.querySelectorAll('button')) button.disabled = busy || !ready;
-            renderForm();
         }
         function card(container, title, info, label, action) {
             const row = document.createElement('article');
@@ -165,16 +157,10 @@ const CloudSaves = (() => {
             catch(error) { setStatus(error?.message || 'Could not complete the request. Your local progress is preserved.'); }
             finally { busy=false; render(); showBackups(); schedule(); }
         }
-        function formResult(result) {
-            if (result.state==='SUCCESS') { form='login'; setStatus('Signed in.'); return; }
-            if (result.state==='EMAIL_VERIFICATION_REQUIRED') { form='verify'; setStatus('Check your email for the verification code.'); return; }
-            if (result.state==='OWNER_APPROVAL_REQUIRED') { form='approval'; setStatus('Account pending approval.'); return; }
-            setStatus(result.error || 'That did not work. Check your details and try again.');
-        }
-        loginForm.onsubmit=e=>{e.preventDefault();void run(async()=>formResult(await api.login(loginForm.elements.email.value.trim(),loginForm.elements.password.value)));};
-        registerForm.onsubmit=e=>{e.preventDefault();void run(async()=>formResult(await api.register(registerForm.elements.email.value.trim(),registerForm.elements.password.value)));};
-        verifyForm.onsubmit=e=>{e.preventDefault();void run(async()=>formResult(await api.verifyEmail(verifyForm.elements.code.value.trim())));};
-        for(const name of ['show-register','show-login']) for(const button of page.querySelectorAll('[data-cloud-'+name+']')) button.onclick=()=>{form=name==='show-register'?'register':'login';setStatus('');render();};
+        find('hosted').onclick=()=>void run(async()=> {
+            setStatus('Opening Wix secure sign-in…');
+            await api.startHostedLogin();
+        });
         find('refresh').onclick=()=>void run(refresh);
         find('save').onclick=()=>void run(async()=>{
             if(!readLocal()) throw new Error('Create a company first.');
@@ -218,7 +204,7 @@ const CloudSaves = (() => {
                     }
                     if(s.loggedIn&&!s.member)setStatus('Account profile unavailable. Try signing in again later.');
                     if(s.error)setStatus(s.error);
-                    if(returningFromEmail&&!member)setStatus('Old sign-in links are no longer used. Sign in or create your Wix account here.');
+                    if(returningFromEmail&&!member)setStatus('Continue to secure sign-in to access your Wix account.');
                     render();showBackups();
                 };
                 api.subscribeMember(onState);
