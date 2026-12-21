@@ -3,7 +3,7 @@
 const sim = Simulation;
 const byId = id => document.getElementById(id);
 const PRACTICE = new URLSearchParams(location.search).get('practice') === '1';
-const STORAGE_KEY = PRACTICE ? 'venturelyPractice' : 'venturelyBusiness';
+const STORAGE_KEY = sim.previewEnd ? "veOverseasTrial1" : PRACTICE ? 'venturelyPractice' : 'venturelyBusiness';
 const main = byId('screen');
 const accountPage = byId('accountPage');
 const dialog = byId('dialog');
@@ -59,7 +59,13 @@ function load() {
         message('saveWarning', 'Storage is unavailable. Changes may be lost when you leave this page.', 'error');
         return null;
     }
-    if (lastRaw === null) return null;
+    if (lastRaw === null && sim.freeEntry?.()) {
+            const demo = sim.migrate({name:'Overseas trial',industry:'Technology',cities:['London'],products:[],description:'Explore overseas markets'});
+            lastRaw = JSON.stringify(demo);
+            storage().setItem(STORAGE_KEY,lastRaw);
+            return demo;
+        }
+        if (lastRaw === null) return null;
     try {
         const loaded = sim.migrate(JSON.parse(lastRaw));
         if (loaded) {
@@ -940,4 +946,15 @@ if (!PRACTICE && typeof CloudSaves !== 'undefined') {
     });
 }
 
+}
+
+if (sim.previewEnd) {
+    const label = document.querySelector('#mode span');
+    function updateTrial() {
+        const seconds = Math.max(0, Math.ceil((sim.previewEnd-Date.now())/1000));
+        label.textContent = seconds ? 'Practice · Free overseas entry · '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0') : 'Practice · Trial ended · Normal prices apply';
+        if (seconds) setTimeout(updateTrial, 500);
+        else if (location.hash === '#locations') show('locations');
+    }
+    updateTrial();
 }
