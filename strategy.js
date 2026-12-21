@@ -47,7 +47,7 @@ function strategyPage() {
                 <option value="1.2">20% higher · 45% acceptance</option></select>
             <button>Submit bid</button><p id="errorMessage" role="alert"></p></form>` : ''}
         <section class="content-panel"><h2>Contract history</h2>${s.contracts.map(c=>`<p class="muted">${esc(game.products.find(p=>p.id===c.product)?.name||'Product')}
-            · ${c.quantity} units · Week ${c.due} · ${esc(c.status)}</p>`).join('')||'<p class="muted">No contracts yet.</p>'}</section>
+            · ${c.quantity} units · ${sim.weekLabel(c.due)} · ${esc(c.status)}</p>`).join('')||'<p class="muted">No contracts yet.</p>'}</section>
         <section class="content-panel"><h2>Departments and hiring interviews</h2><p class="muted">Choose a department for each interview. Pay £150 per candidate. Managers improve other staff effectiveness.</p>
         <div class="button-row">${Object.keys(sim.salaries).map((r,i)=>btn('interview',i,esc(r))).join('')}</div>
         ${s.interviews.map((c,i)=>`<p class="muted">${esc(c.name)} · ${esc(c.role)} · Score ${c.score} · ${cash(c.salary)}/week

@@ -84,6 +84,26 @@ function launch(ui) {
     });
 }
 
+test('an existing company can play Black Friday and see the calendar roll into New Year', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({
+        week: 99, name: 'Orbit', industry: 'Technology', money: 50000, cities: ['Amesbury'],
+        products: [{ name: 'Speaker', price: 30, unitCost: 5, developmentCost: 1000 }]
+    }));
+    const ui = workspace({ localStorage });
+    assert.match(ui.screen.innerHTML, /YEAR 2, WEEK 47/);
+    assert.match(ui.screen.innerHTML, /Black Friday/);
+    ui.click('advance');
+    assert.match(ui.get('dialog').innerHTML, /value="black-friday-50"/);
++    ui.get('form').onsubmit({ preventDefault() {}, submitter: { value: 'black-friday-50' } });
+    assert.equal(ui.game().lastWeek.revenue, ui.game().lastWeek.sold * 15);
+    assert.equal(ui.game().products[0].price, 30);
+    for (let i = 0; i < 5; i++) ui.advance();
+    const reopened = workspace({ localStorage });
+    assert.match(reopened.screen.innerHTML, /YEAR 3, WEEK 1/);
+    assert.equal(reopened.game().week, 105);
+});
+
 test('sign-in has its own route and leaves the saved company intact', () => {
     const localStorage = storage();
     const ui = workspace({ localStorage });
@@ -96,6 +116,29 @@ test('sign-in has its own route and leaves the saved company intact', () => {
     assert.equal(ui.get('accountPage').hidden, true);
     assert.equal(ui.screen.hidden, false);
     assert.equal(localStorage.getItem(realKey), before);
+});
+
+test('Warehouse can configure auto-restock during the freeze and charges only after it ends', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({
+        week: 15, name: 'Orbit', industry: 'Technology', money: 50000, cities: ['Amesbury'],
+        products: [{ name: 'Speaker', price: 1000, unitCost: 5, developmentCost: 1000 }]
+    }));
+    const ui = workspace({ localStorage });
+    ui.go('warehouse');
+    assert.match(ui.screen.innerHTML, /Tax year purchase freeze/);
+    ui.click('warehouse-upgrade');
+    assert.equal(ui.game().warehouses, 0);
+    ui.form('restock-0', { 'restockThreshold-0': 0, 'restockQuantity-0': 25 });
+    assert.match(ui.screen.innerHTML, /Auto-restock · On/);
+    for (let i = 0; i < 3; i++) ui.advance();
+    assert.equal(ui.game().products[0].stock, 0);
+    assert.doesNotMatch(ui.screen.innerHTML, /Tax year purchase freeze/);
+    ui.advance();
+    assert.equal(ui.game().products[0].stock, 25);
+    ui.go('warehouse');
+    ui.click('stop-restock', ui.game().products[0].id);
+    assert.equal(ui.game().products[0].autoRestock, null);
 });
 
 test('an old email link still opens the account page without removing progress', () => {

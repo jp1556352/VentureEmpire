@@ -14,6 +14,13 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'strategy-acquire', 'strategy-interview'];
+const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
+const purchaseControls = [
+    ...purchaseActions.map(action => `button[data-action="${action}"]`),
+    ...purchaseForms.map(form => `#${form} button:not([type="button"])`)
+].join(', ');
+const purchaseMessage = 'New purchases are paused for tax year end and resume in week 18.';
 const screens = {
     dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
@@ -152,8 +159,13 @@ function show(route, notice = '') {
             <button class="danger-button" data-action="reset">Reset saved game</button></section>`;
         return;
     }
-    const alert = game && !multiplayer && !game.bankrupt && game.event !== 'normal' ? marketAlert() : '';
-    main.innerHTML = (game && !multiplayer ? cashWarning() : '') + alert + screens[route]();
+    const alert = game && !multiplayer && !game.bankrupt ? marketAlert() : '';
+    const frozen = game && !multiplayer && !game.bankrupt && sim.purchasesFrozen(game.week);
+    const purchaseNotice = frozen ? `<div class="notice"><strong>Tax year purchase freeze</strong> &nbsp; ${purchaseMessage} Sales and regular bills continue.</div>` : '';
+    main.innerHTML = (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    if (frozen) {
+        for (const control of main.querySelectorAll(purchaseControls)) control.disabled = true;
+    }
     if (game?.bankrupt && !multiplayer && route !== 'market' && route !== 'achievements') {
         for (const control of main.querySelectorAll('input:not(#trendWeek), textarea, select:not(#trendRange, #swapTarget), button:not([data-action="reset"],[data-action="metric"],[data-action="more"],[data-action="swap-location"])')) {
             control.disabled = true;
@@ -182,7 +194,7 @@ function finish(route, notice) {
 
 function header(label, title, allowAdvance = true) {
     const controls = game ? `<div class="header-actions">
-        <span class="week-pill">WEEK ${units(game.week)}</span>
+        <span class="week-pill">${sim.weekLabel(game.week).toUpperCase()}</span>
         ${allowAdvance && !game.bankrupt ? '<button class="small-button" data-action="advance">Advance week ↗</button>' : ''}
     </div>` : '';
     const local = game && title !== 'Locations';
@@ -210,7 +222,8 @@ function detail(label, content, colour = '') {
 }
 
 function transactionRow(t) {
-    return `<div class="transaction-row"><div><strong>${esc(t.description)}</strong><small>${esc(t.date)}</small></div>
+    const date = /^Week (\d+)$/.exec(t.date);
+    return `<div class="transaction-row"><div><strong>${esc(t.description)}</strong><small>${esc(date ? sim.weekLabel(date[1]) : t.date)}</small></div>
         <strong class="${tone(t.amount)}">${t.amount >= 0 ? '+' : ''}${cash(t.amount)}</strong></div>`;
 }
 
@@ -257,7 +270,7 @@ function weeklyResults() {
         : w.reputationChange ? 'Your reputation grew by ' + w.reputationChange.toFixed(2) + ' points.'
             : 'Your reputation is at its maximum.';
     return `<section class="content-panel results">
-        <p class="eyebrow">WEEK ${units(w.week)} RESULTS</p>
+        <p class="eyebrow">${sim.weekLabel(w.week).toUpperCase()} RESULTS</p>
         <h2>${units(w.sold)} ${w.sold === 1 ? 'unit' : 'units'} sold</h2>
         <div class="detail-grid compact-grid">
             ${detail('Revenue', cash(w.revenue))}${detail('Production', cash(w.production))}
@@ -325,7 +338,7 @@ function companyPage() {
         <section class="content-panel profile-panel">
             <p class="eyebrow">COMPANY DETAILS</p><h2>${esc(game.name)}</h2>
             <div class="detail-grid">
-                ${detail('Industry', esc(game.industry))}${detail('Trading week', units(game.week))}
+                ${detail('Industry', esc(game.industry))}${detail('Trading week', sim.weekLabel(game.week))}
                 ${detail('Products', units(game.products.length))}${detail('Employees', units(game.employees.length))}
                 ${detail('Headquarters', esc(game.cities[0] || 'Choose in Locations'))}
                 ${detail('Locations', units(game.expansions + 1 + game.strategy.countries.length))}
@@ -560,6 +573,7 @@ function financesPage() {
         </section>
         ${Trends.panel(game)}
         ${bankPanel()}
+        ${taxYearPanel()}
         <section class="content-panel finance-panel">
             <div class="section-heading page-intro"><h2>Transaction history</h2>
                 <a class="secondary-button export-link" href="${esc(csvURL)}" download="${esc(filename)}">Export transactions (CSV)</a></div>
@@ -590,14 +604,14 @@ function competitionPage() {
                 ${detail('Sales revenue', cash(r.revenue))}${detail('Units sold', units(r.unitsSold))}
                 ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Score', units(r.score))}
             </div>
-            ${!r.player ? `<p class="muted">${r.entered ? 'Joined week ' + r.entered + ' · ' : ''}${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
+            ${!r.player ? `<p class="muted">${r.entered ? 'Joined ' + sim.weekLabel(r.entered) + ' · ' : ''}${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
             ${total ? `<div class="market-share"><span>Last week · ${units(r.lastSold)} sold</span><strong>${share.toFixed(1)}% share</strong></div>
                 <progress value="${share}" max="100" aria-label="Share of units sold last week"></progress>` : ''}
         </article>`;
     });
     return header('MARKET POSITION', 'Competition') + `
         <section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are #${position} of ${rankings.length}</h2>
-            <p class="muted">A stronger competitor arrives at the end of week <strong>${Math.ceil(game.week / 10) * 10}</strong> and every 10 weeks after that.</p>
+            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 10) * 10)}</strong> and every 10 weeks after that.</p>
             <p class="muted">Rival prices and product ranges are reducing demand by ${(sim.rivalPressure(game)*100).toFixed(1)}% this week.
                 Sales take customers from your rivals, who can respond with price cuts or new launches.
                 Rankings use total revenue in pounds plus 20 points per unit sold and 100 per reputation point.</p>
@@ -612,12 +626,14 @@ function competitionPage() {
 function submit(event) {
     event.preventDefault();
     const form = event.target.id;
+    if (purchaseForms.includes(form) && sim.purchasesFrozen(game?.week)) return formError(purchaseMessage);
     if (form === 'loanApplication') return applyForLoan();
     if (form.startsWith('match')) return Multiplayer.submit(form);
     if (form === 'transfer') return moveMoney();
     if (form === 'strategyOrder') return strategyOrder();
     if (form === 'strategyBid') return strategyBid();
     if (form === 'batch') return orderBatch(event.target);
+    if (form.startsWith('restock-')) return saveAutoRestock(Number(form.slice(8)));
     if (form === 'create' && !game) {
         const name = value('companyName');
         const industry = value('industry');
@@ -687,6 +703,9 @@ function ask(title, copy, label, onConfirm, price = null) {
 function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
+    if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
+        return message('notice', purchaseMessage, 'error');
+    }
     if (['swap-location', 'name-location', 'expand', 'enter-country'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
@@ -734,6 +753,9 @@ function action(event) {
         case 'stock-mode':
             p.stockOnly = !p.stockOnly;
             finish('warehouse', p.name + (p.stockOnly ? ' will only sell units in stock.' : ' will be made to order when stock runs out.'));
+            break;
+        case 'stop-restock':
+            if (sim.configureRestock(game, p, null)) finish('warehouse', 'Auto-restock turned off for ' + p.name + '.');
             break;
         case 'warehouse-upgrade':
             ask('Add 250 storage spaces?', 'Pay ' + cash(sim.warehousePrice(game)) + ' once to expand the warehouse.', 'Expand warehouse', () => {

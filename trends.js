@@ -18,7 +18,7 @@ const Trends = (() => {
         const text = diff === null ? 'First week in view' : diff === 0 ? 'Unchanged' :
             (diff > 0 ? '+' : '−') + (metric === 'share' ? Math.abs(diff).toFixed(2) + ' pp' : format(Math.abs(diff))) + ' vs previous week';
         const good = metric === 'expenses' ? diff < 0 : diff > 0;
-        return `<div><small>Week ${row.week} · ${labels[metric]}</small>
+        return `<div><small>${Simulation.weekLabel(row.week)} · ${labels[metric]}</small>
             <strong>${format(row[metric])}</strong></div>
             <span class="${diff ? (good ? 'positive' : 'negative') : ''}">${text}</span>`;
     }
@@ -51,9 +51,9 @@ const Trends = (() => {
                 </svg>
                 <div class="cursor-line" style="left:${x(selected) / 10}%;--marker:${y(data[selected]) / 1.8}%"></div>
                 <input type="range" id="trendWeek" min="0" max="${rows.length - 1}" step="1" value="${selected}"
-                    aria-label="Inspect trading week" aria-valuetext="Week ${rows[selected].week}, ${format(data[selected])}">
+                    aria-label="Inspect trading week" aria-valuetext="${Simulation.weekLabel(rows[selected].week)}, ${format(data[selected])}">
             </div>
-            <div class="ticks"><span>W${rows[0].week}</span><span>${rows.length === 1 ? 'One week recorded' : 'W' + rows.at(-1).week}</span></div>
+            <div class="ticks"><span>${Simulation.weekLabel(rows[0].week)}</span><span>${rows.length === 1 ? 'One week recorded' : Simulation.weekLabel(rows.at(-1).week)}</span></div>
         </div>`;
     }
 
@@ -74,7 +74,7 @@ const Trends = (() => {
                 <p class="muted">Profit includes one-off costs. Cash is the closing balance. Market share is based on units sold.</p>
                 <div class="numbers-table"><table><thead><tr><th>Week</th><th>Revenue</th><th>Profit</th>
                     <th>Costs</th><th>Cash</th><th>Share</th></tr></thead>
-                    <tbody>${rows.reverse().map(r => `<tr><th>${r.week}</th><td>${gbp.format(r.revenue)}</td>
+                    <tbody>${rows.reverse().map(r => `<tr><th>${Simulation.weekLabel(r.week)}</th><td>${gbp.format(r.revenue)}</td>
                     <td>${gbp.format(r.profit)}</td><td>${gbp.format(r.expenses)}</td><td>${gbp.format(r.cash)}</td>
                     <td>${r.share.toFixed(2)}%</td></tr>`).join('')}</tbody>
                 </table></div>
@@ -88,7 +88,7 @@ const Trends = (() => {
         const line = document.querySelector('.cursor-line');
         const { data, low, high } = scale(rows);
         slider.value = i;
-        slider.setAttribute('aria-valuetext', 'Week ' + rows[i].week + ', ' + format(data[i]));
+        slider.setAttribute('aria-valuetext', Simulation.weekLabel(rows[i].week) + ', ' + format(data[i]));
         line.style.left = (rows.length === 1 ? 50 : 100 * i / (rows.length - 1)) + '%';
         line.style.setProperty('--marker', (8 + 164 * (high - data[i]) / (high - low)) / 1.8 + '%');
         document.getElementById('trendValues').innerHTML = values(rows, i);

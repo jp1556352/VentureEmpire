@@ -78,7 +78,7 @@ const Market = (() => {
                 <div class="item-card-heading"><h2>Market spreadsheet</h2>
                     <div class="export-market"><button class="small-button" data-action="market-excel">Excel with map ↓</button>
                     <a id="marketCSV" class="secondary-button export-link" download="venturely-market-week-${game.week}.csv" href="${esc(csvURL)}">CSV ↓</a></div></div>
-                <p class="muted">${esc(game.activeLocation)} · ${game.lastWeek ? 'Share is based on units sold in week ' + game.lastWeek.week + '.' : 'Trade for one week to see market share.'}
+                <p class="muted">${esc(game.activeLocation)} · ${game.lastWeek ? 'Share is based on units sold in ' + sim.weekLabel(game.lastWeek.week) + '.' : 'Trade for one week to see market share.'}
                     Prices are current. Revenue and total units cover all weeks. Select a heading to sort.</p>
                 <div class="numbers-table market-table" tabindex="0" id="marketSheet">${table()}</div>
             </section>`;

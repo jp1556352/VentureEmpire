@@ -81,10 +81,12 @@ function ukPanel() {
         return '<h2>UK branches</h2><p class="muted">Swap to headquarters to name your existing locations.</p>';
     }
     const cost = sim.expansionCost(game);
+    const sale = !naming && sim.branchSaleActive(game);
     const label = !game.cities.length ? 'Headquarters' : naming ? 'Existing branch' : 'New branch';
     return `<h2>${naming ? 'Choose your city' : 'UK branches'}</h2>
         <p class="muted">${naming ? 'Choose a city for your existing location at no cost.' :
             'Each new UK branch adds 12% of base demand. Your current bonus is +' + game.expansions * 12 + '%.'}</p>
+        ${sale ? '<p class="positive">Flash sale · One UK branch costs £20,000 this week.</p>' : ''}
         <label for="branchCity">${label}</label>
         <select id="branchCity"><option value="">Choose a UK city</option>${options(remaining)}</select>
         <button class="secondary-button" data-action="${naming ? 'name-location' : 'expand'}" ${!naming && cost > game.money ? 'disabled' : ''}>
@@ -175,6 +177,9 @@ function locationAction(el) {
         'Pay ' + cash(cost) + ' from ' + game.activeLocation + ' and leave ' + cash(game.money - cost) +
         ' in its pot. ' + name + ' starts with £0 and no products or staff.',
         country ? 'Enter market' : 'Open branch', () => {
+            if (!country && sim.expansionCost(game) !== cost) {
+                return finish('locations', 'The branch price has changed. Review the current offer.');
+            }
             const opened = country ? sim.strategyAPI.enterCountry(game, index) : sim.expand(game, name);
             if (!opened) return message('notice', 'Check your company value, local pot and available locations.', 'error');
             finish('locations', name + ' is open. Press Swap location to manage it.');

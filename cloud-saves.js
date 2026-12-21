@@ -99,7 +99,8 @@ const CloudSaves = (() => {
             for (const item of cloudRows) {
                 const current = active?.id === item._id;
                 const when = item.savedAt ? new Date(item.savedAt).toLocaleString('en-GB') : '';
-                const controls=card(list,item.title || 'Untitled company','Week '+(item.gameWeek ?? '—')+(when?' · Saved '+when:'')+(current?' · Current':'')+(item.publicBusinessId?' · Public':' · Private'),
+                const dateLabel = item.gameWeek == null ? 'Week unavailable' : Simulation.weekLabel(item.gameWeek);
+                const controls=card(list,item.title || 'Untitled company',dateLabel+(when?' · Saved '+when:'')+(current?' · Current':'')+(item.publicBusinessId?' · Public':' · Private'),
                     current?'Reload cloud save':'Open business',()=>void run(async()=> {
                         if (dirty && !blocked) await flush();
                         const latest = await data.get(item._id);
@@ -153,7 +154,7 @@ const CloudSaves = (() => {
             backups.replaceChildren();
             const copies = listBackups();
             if (!copies.length) { const p=document.createElement('p');p.className='muted';p.textContent='No device backups yet.';backups.append(p); }
-            for(const copy of copies) card(backups,copy.name || 'Company','Week '+(copy.week ?? '—'),'Restore local copy',()=>void run(async()=>{
+            for(const copy of copies) card(backups,copy.name || 'Company',copy.week == null ? 'Week unavailable' : Simulation.weekLabel(copy.week),'Restore local copy',()=>void run(async()=>{
                 if (dirty && member && !blocked) await flush();
                 if (!loadLocal(JSON.parse(copy.raw))) throw new Error('The backup could not be loaded. Your current company is safe.');
                 setActive(null); dirty=false; pendingNew=false; setStatus('Local backup restored. Save as new to store it online.');
