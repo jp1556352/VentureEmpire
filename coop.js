@@ -20,8 +20,18 @@ const Multiplayer = (() => {
         if (PRACTICE) return '<a href="?practice=0#multiplayer">Open multiplayer outside practice</a>';
         return `<section class="setup-panel"><h1>Run one company together</h1>
         <p>Share cash, products, staff, locations and the same week. Everyone with the code can make decisions. Only share it with people you trust.</p>
-        <h2>Start a team</h2>
-        ${game && !game.bankrupt ? '<p>Start from a copy of '+esc(game.name)+'. Your solo save stays separate.</p><button class="small-button" data-action="match-host">Create shared company</button>' : '<a href="#business">Open or create a company first</a>'}
+        <details><summary class="small-button">Create shared company</summary>
+        <form id="matchHost">
+        <p>Start in week 1 with ${cash(sim.STARTING_CAPITAL)}. Your solo company stays separate.</p>
+        <label>Company name<input id="teamName" maxlength="37" required placeholder="e.g. Nova"></label>
+        <p class="muted">We add -MP automatically. Nova becomes Nova-MP.</p>
+        <label>Headquarters<select id="teamCity" required><option value="">Choose a UK city</option>${options(sim.ukCities)}</select></label>
+        <label>Industry<select id="industry" required><option value="">Choose an industry</option>${options(industries)}</select></label>
+        <p id="industryGuide" class="muted"></p>
+        <label>AI difficulty<select id="teamDifficulty">${Object.keys(sim.difficulties).map(d=>'<option'+(d==='Standard'?' selected':'')+'>'+esc(d)+'</option>').join('')}</select></label>
+        <label>What will your company do?<textarea id="teamDescription" required maxlength="240"></textarea></label>
+        <button class="small-button">Start team</button><p id="errorMessage" role="alert"></p>
+        </form></details>
         <h2>Join or return</h2>
         <form id="matchJoin"><label>Private team code<input required id="joinCode" autocomplete="off" maxlength="40"></label>
         <button class="small-button">Join company</button></form>
@@ -31,19 +41,30 @@ const Multiplayer = (() => {
         if (busy || active || PRACTICE) return;
         busy = true;
         try {
+            let company = null;
+            if (host) {
+                const base = value('teamName').replace(/(?:\s*-mp)+$/i,'').trim();
+                const city = value('teamCity'), industry = value('industry');
+                const description = value('teamDescription'), difficulty = value('teamDifficulty');
+                if (!base || base.length>37) return formError('Enter a company name before -MP.');
+                if (!description || !sim.ukCities.includes(city) || !industries.includes(industry) || !Object.hasOwn(sim.difficulties,difficulty))
+                    return formError('Complete your company details.');
+                company = sim.migrate({name:base+'-MP',industry,description,difficulty,cities:[city],products:[],
+                    strategy:{exchangeRates:sim.strategyAPI.rollExchangeRates()}});
+                sim.award(company);
+            }
             const key = host ? crypto.randomUUID().replaceAll('-','') : value('joinCode').toLowerCase();
             if (!valid(key)) return message('notice','Enter the full 32 character team code.','error');
             main.inert = true;
             message('notice','Connecting to your team…');
             sessionStorage.setItem(slot,key);
-            await rpc(key,host?0:-1,host?game:null);
+            await rpc(key,host?0:-1,company);
             location.assign('?coop=1#dashboard');
         } catch {
             message('notice',host?'Could not create the team. Check your connection and browser storage.':'Could not join. Check the code and connection.','error');
         } finally { main.inert = busy = false; }
     }
     function action(el) {
-        if (el.dataset.action==='match-host') return enter(true);
         if (el.dataset.action==='match-copy') {
             byId('teamCode').select();
             navigator.clipboard?.writeText(code).then(()=>message('notice','Code copied.')).catch(()=>message('notice','Copy the selected code manually.'));
@@ -100,6 +121,6 @@ const Multiplayer = (() => {
         poll();
         setInterval(poll,4000);
     }
-    return {active,start,page,action,submit:()=>enter(false),leave(){},guide(){},
+    return {active,start,page,action,submit:form=>enter(form==='matchHost'),leave(){},guide(){},
         save(clear){if(clear || busy || !rev) return false; write();return true;}};
 })();
