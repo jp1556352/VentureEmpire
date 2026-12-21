@@ -288,6 +288,21 @@ const Simulation = (() => {
     const total = (game, read) => round(sites(game).reduce((n, site) => n + read(site), 0));
     const totalCash = game => round(game.sharedMoney + total(game, site => site.money));
 
+    // Share product availability, but never copy local stock, sales or spending.
+    function syncCatalogue(game) {
+        const locations = sites(game);
+        const catalogue = new Map(locations.flatMap(site => site.products).map(p => [p.id, p]));
+        for (const site of locations) {
+            const existing = new Set(site.products.map(p => p.id));
+            for (const p of catalogue.values()) {
+                if (existing.has(p.id)) continue;
+                site.products.push({ ...p, design: p.design ? JSON.parse(JSON.stringify(p.design)) : p.design,
+                    developmentCost: 0, research: 0, stock: 0, stockValue: 0, stockOnly: false,
+                    missed: 0, autoRestock: null, unitsSold: 0, lastSold: 0, revenue: 0 });
+            }
+        }
+    }
+
     function restoreBranch(game, saved, event) {
         // A branch has no owner capital or inherited stock, even on pre-0.7 saves.
         return locationState(restoreState({
@@ -324,6 +339,7 @@ const Simulation = (() => {
             const event = saved?.event ?? openingEvent(game, () => 0.5);
             game.otherLocations[name] = restoreBranch(game, saved, event);
         }
+        syncCatalogue(game);
         return game;
     }
 
@@ -471,6 +487,7 @@ const Simulation = (() => {
     }
     function addBranch(game, name) {
         game.otherLocations[name] = restoreBranch(game, null, openingEvent(game, Math.random));
+        syncCatalogue(game);
     }
 
     function productionFactor(game, p) {
@@ -627,6 +644,7 @@ const Simulation = (() => {
         transaction(game, 'Product development: ' + product.name, -product.developmentCost);
         game.products.push({ ...product, design: appearance(product.category, product.design), features: restoreFeatures(product.features), tier: 0, research: 0, priceScale: sector(game).scale, stock: 0, stockValue: 0, stockOnly: false, missed: 0, autoRestock: null,
             id: id('p'), unitsSold: 0, lastSold: 0, revenue: 0, active: true });
+        syncCatalogue(game);
         return true;
     }
 
@@ -1370,6 +1388,7 @@ const Simulation = (() => {
             description:'Acquired product range', developmentCost:0, unitCost:round(r.averagePrice * 0.4),
             price:r.averagePrice, priceScale:sector(game).scale, features:0, tier:0, research:0,
             stock:0, stockValue:0, stockOnly:false, missed:0, autoRestock:null, unitsSold:0, lastSold:0, revenue:0, active:true });
+        syncCatalogue(game);
         return true;
     }
     function acquisitionPrice(game,index) {
