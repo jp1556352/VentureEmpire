@@ -1256,3 +1256,9 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .dashboard-redesign .plot { background:#10251a; border-radius:12px; }
 .dashboard-redesign .welcome-graphic .graphic-card { background:#183525; border-color:#476650; }
 @media(max-width:600px) { .dashboard-redesign { padding:14px; } }
+
+/* Trading history uses the green cards and bars shown on the information page. */
+#trends { background:#10251a; border:1px solid #34503d; border-radius:14px; }
+#trends .plot { background:#10251a; border:1px solid #34503d; border-radius:12px; padding:16px; }
+#trends h2, #trends strong { color:#edf8ee; }
+#trends .metrics button[aria-pressed="true"] { background:#c2fb75; color:#102017; }
