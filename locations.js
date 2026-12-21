@@ -98,7 +98,7 @@ function ukPanel() {
 function marketPreview(index) {
     const c = sim.strategyAPI.countries[index];
     const { cost } = sim.strategyAPI.marketQuote(game, c);
-    const fee = new Intl.NumberFormat('en-GB', {style:'currency', currency:c.currency}).format(c.localCost);
+    const fee = new Intl.NumberFormat('en-GB', {style:'currency', currency:c.currency}).format(sim.freeEntry?.() ? 0 : c.localCost);
     return `<p class="muted">${fee} entry · ${localQuote(c)}<br>Extra 15% reach, plus 10% for ${esc(c.preference)}.</p>
         <button class="secondary-button" data-action="enter-country" data-id="${index}" ${cost > game.money || game.bankrupt ? 'disabled' : ''}>
             Enter market · ${cash(cost)}</button>
@@ -177,7 +177,7 @@ function locationAction(el) {
         'Pay ' + cash(cost) + ' from ' + game.activeLocation + ' and leave ' + cash(game.money - cost) +
         ' in its pot. ' + name + ' starts with £0 and no products or staff.',
         country ? 'Enter market' : 'Open branch', () => {
-            if (!country && sim.expansionCost(game) !== cost) {
+            if ((country ? sim.strategyAPI.marketQuote(game, market).cost : sim.expansionCost(game)) !== cost) {
                 return finish('locations', 'The branch price has changed. Review the current offer.');
             }
             const opened = country ? sim.strategyAPI.enterCountry(game, index) : sim.expand(game, name);
