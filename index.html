@@ -1,86 +1,97 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en-GB">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#0b0e14">
-    <meta name="description" content="Build and manage your own company in Venturely, a business simulation game.">
-    <title>Venturely | Business Simulator</title>
-    <link rel="stylesheet" href="style.css?v=1.0.1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071511">
+<title>Venturely | Build a business. Learn by doing.</title>
+<meta name="description" content="Venturely is a browser-based business simulation. Design products, manage your team, compete in markets and grow your company week by week.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Venturely | Build a business. Learn by doing.">
+<meta property="og:description" content="Take charge of your own simulated company and explore the decisions behind running a business.">
+<meta property="og:url" content="https://headless-vkahnrdsmak-jp1556352-1409.wix-site-host.com/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%23091612%22%2F%3E%3Cg%20fill%3D%22%23c2fb75%22%20transform%3D%22skewX(-12)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2238%22%20width%3D%228%22%20height%3D%2213%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2227%22%20width%3D%228%22%20height%3D%2224%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2244%22%20y%3D%2215%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<link rel="stylesheet" href="venturely.css">
+<script>
+/* Preserve old game, practice, multiplayer, and authentication callback links. */
+(() => {
+    const search = new URLSearchParams(location.search);
+    const hash = location.hash.slice(1);
+    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','achievements','sign-in']);
+    const callback = ['code','error','error_code','error_description','access_token','refresh_token'].some(key => search.has(key) || new URLSearchParams(hash).has(key));
+    if (search.has('practice') || callback || gameRoutes.has(hash) || hash.startsWith('multiplayer/')) {
+        location.replace('game.html' + location.search + location.hash);
+    }
+})();
+</script>
 </head>
 <body>
-    <div class="app">
-        <aside class="sidebar">
-            <div class="logo">venturely<span>.</span></div>
-            <div class="nav-label">WORKSPACE</div>
-            <nav aria-label="Main navigation">
-                <a class="active" href="#dashboard" data-page="dashboard" aria-current="page">Dashboard</a>
-                <a href="#multiplayer" data-page="multiplayer">Multiplayer</a>
-                <a href="#business" data-page="business">My Business</a>
-                <a href="#locations" data-page="locations" id="locationsNav">Locations<span id="locationLock" class="location-lock">Locked</span></a>
-                <a href="#products" data-page="products">Products</a>
-                <a href="#warehouse" data-page="warehouse">Warehouse</a>
-                <a href="#marketing" data-page="marketing">Marketing</a>
-                <a href="#competition" data-page="competition">Competition</a>
-                <a href="#market" data-page="market">Market map</a>
-                <a href="#employees" data-page="employees">Employees</a>
-                <a href="#finances" data-page="finances">Finances</a>
-                <a href="#strategy" data-page="strategy">Company strategy</a>
-                <a href="#achievements" data-page="achievements">Achievements</a>
-            </nav>
-            <div class="sidebar-bottom">
-                <p>VENTURELY SIMULATOR</p>
-                <span>Version 1.0.1</span>
-            </div>
-        </aside>
-        <main class="main-content">
-            <div id="mode"></div>
-            <div id="saveWarning" role="alert" hidden></div>
-            <div id="notice" role="status" hidden></div>
-            <div id="screen">
-                <h1>Venturely</h1>
-                <p>Loading your workspace…</p>
-                <noscript>Enable JavaScript to play Venturely.</noscript>
-            </div>
-            <section id="accountPage" aria-labelledby="accountTitle" hidden>
-                <header class="topbar">
-                    <div><h1 id="accountTitle" tabindex="-1">Sign in to Venturely</h1></div>
-                    <a class="secondary-button export-link" href="#dashboard">Back to dashboard</a>
-                </header>
-                <div class="setup-panel">
-                    <form data-cloud-sign-in>
-                        <p class="muted">Use your Supabase team email to sign in during the cloud saves preview.</p>
-                        <label for="cloudEmail">Email address</label>
-                        <input id="cloudEmail" name="email" type="email" autocomplete="email" required data-cloud-work>
-                        <button type="submit" data-cloud-work>Send sign-in link</button>
-                    </form>
-                    <div data-cloud-actions hidden>
-                        <p data-cloud-account></p>
-                        <p class="muted" data-cloud-availability aria-live="polite"></p>
-                        <div class="button-row">
-                            <button type="button" data-cloud-save data-cloud-work>Save to cloud</button>
-                            <button type="button" class="secondary-button" data-cloud-load data-cloud-work>Load from cloud</button>
-                            <button type="button" class="secondary-button" data-cloud-sign-out data-cloud-work>Sign out</button>
-                        </div>
-                    </div>
-                    <p class="muted" data-cloud-status role="status"></p>
-                </div>
-            </section>
-        </main>
-    </div>
-    <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
-    <script src="simulation.js?v=1.0.1"></script>
-    <script src="trends.js?v=1.0.1"></script>
-    <script src="growth.js?v=1.0.1"></script>
-    <script src="strategy.js?v=1.0.1"></script>
-    <script src="locations.js?v=1.0.1"></script>
-    <script src="match.js?v=1.0.1"></script>
-    <script src="multiplayer.js?v=1.0.1"></script>
-    <script src="market-export.js?v=1.0.1"></script>
-    <script src="market.js?v=1.0.1"></script>
-    <script src="studio.js?v=1.0.1"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
-    <script src="cloud-saves.js?v=2" defer></script>
-    <script src="script.js?v=cloud-2" defer></script>
-</body>
-</html>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="header">
+<div class="shell nav">
+<a class="brand" href="./" aria-label="Venturely home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>venturely<span class="brand-dot">.</span></a>
+<nav aria-label="Main navigation"><a href="#simulation">The simulation</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+<a class="button top-play" href="game.html">Play Venturely <span aria-hidden="true">↗</span></a>
+</div>
+</header>
+<main id="main">
+<section class="hero">
+<div class="shell hero-grid">
+<div class="hero-copy">
+<p class="eyebrow"><span></span> Business simulation</p>
+<h1>Build a business.<br> <em>Learn by doing.</em></h1>
+<p class="lead">Take the reins of your own company. Make the decisions, face the competition and turn an idea into an enterprise — one simulated week at a time.</p>
+<div class="actions"><a class="button primary" href="game.html">Start your business <span aria-hidden="true">↗</span></a><a class="text-link" href="game.html?practice=1">Try practice mode <span aria-hidden="true">→</span></a></div>
+<p class="support">Play in your browser • No real money involved</p>
+</div>
+<div class="hero-art">
+<div class="dash">
+<div class="dash-head"><span class="mini-logo">v.</span><span>Company overview</span><span class="dash-status"><span></span> Week 12</span></div>
+<div class="dash-body">
+<div class="dash-caption"><span>Performance</span><span>Illustrative simulation</span></div>
+<div class="metrics"><div><span>Cash</span><strong>£62,480</strong><small>+£12,480</small></div><div><span>Weekly sales</span><strong>£8,720</strong><small>Growing</small></div></div>
+<div class="chart" role="img" aria-label="Illustrative bar chart showing company sales growth over twelve simulated weeks">
+<div class="chart-title">Trading history <span>12 weeks</span></div>
+<div class="chart-content"><div class="axis"><span>9k</span><span>6k</span><span>3k</span><span>0</span></div><div class="bars">
+<i style="--h:28%"></i><i style="--h:38%"></i><i style="--h:34%"></i><i style="--h:47%"></i><i style="--h:45%"></i><i style="--h:58%"></i><i style="--h:54%"></i><i style="--h:69%"></i><i style="--h:63%"></i><i style="--h:78%"></i><i style="--h:83%"></i><i style="--h:96%"></i>
+</div></div><div class="chart-labels"><span>Week 1</span><span>Week 6</span><span>Week 12</span></div></div>
+<div class="dash-bottom"><div><span class="signal" aria-hidden="true">↗</span><div><b>Next decision</b><small>Review your business strategy</small></div></div><span class="next-tag">Advance week →</span></div>
+</div>
+</div>
+<p class="preview-label">Illustrative view of a simulated company</p>
+</div>
+</div>
+</section>
+<section class="facts" aria-label="Simulation features"><div class="shell fact-grid"><div><strong>£50,000</strong><span>Starting virtual capital</span></div><div><strong>8</strong><span>Industries to explore</span></div><div><strong>23</strong><span>UK starting locations</span></div><div><strong>2–4</strong><span>Players in multiplayer</span></div></div></section>
+<section id="simulation" class="section features"><div class="shell">
+<div class="section-heading"><div><p class="eyebrow">The simulation</p><h2>Every department.<br>Every decision.</h2></div><p>From your first product to your next market, see how different parts of a company work together.</p></div>
+<div class="feature-grid">
+<article class="feature"><span class="feature-symbol" aria-hidden="true">▥</span><h3>Products &amp; operations</h3><p>Design products, set prices, manage stock and invest in research to improve your offerings.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">↗</span><h3>Marketing &amp; competition</h3><p>Plan campaigns, compare competitors and respond as market conditions change.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">◎</span><h3>People &amp; leadership</h3><p>Build a team, train employees and balance wages, morale and performance.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">≋</span><h3>Financial management</h3><p>Track virtual revenue, profit, expenses and cash flow as your business develops.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⊕</span><h3>Expansion &amp; strategy</h3><p>Open new branches, explore overseas markets and make long-term decisions for your company.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⇄</span><h3>Multiplayer</h3><p>Compete with friends in a separate, turn-based market and compare your strategies.</p></article>
+</div>
+</div></section>
+<section id="how" class="section how"><div class="shell how-grid">
+<div class="how-intro"><p class="eyebrow">How it works</p><h2>From idea to enterprise</h2><p>Start small. Think strategically. Learn what happens when your decisions meet a simulated market.</p><a class="text-link" href="game.html">Launch the simulation <span aria-hidden="true">↗</span></a></div>
+<ol class="steps">
+<li><span aria-hidden="true">01</span><div><h3>Create your company</h3><p>Choose an industry, name your business and select your headquarters.</p></div></li>
+<li><span aria-hidden="true">02</span><div><h3>Develop your strategy</h3><p>Launch a product, choose a price, organise stock and decide how to reach customers.</p></div></li>
+<li><span aria-hidden="true">03</span><div><h3>Advance the week</h3><p>Review trading results, adapt your plans and unlock opportunities as the company grows.</p></div></li>
+</ol>
+</div></section>
+<section class="section modes"><div class="shell"><div class="section-heading"><div><p class="eyebrow">Choose your experience</p><h2>Play your way</h2></div></div>
+<div class="mode-grid"><article class="mode"><div class="mode-top"><span>Solo simulation</span><span class="mode-icon" aria-hidden="true">↗</span></div><h3>Your business.<br>Your rules.</h3><p>Build a company at your own pace and learn from each decision as you compete against simulated rivals.</p><a class="button primary" href="game.html">Play Venturely <span aria-hidden="true">↗</span></a></article>
+<article class="mode alt"><div class="mode-top"><span>Practice mode</span><span class="mode-icon" aria-hidden="true">↗</span></div><h3>Experiment.<br>Find your edge.</h3><p>Explore different strategies in a separate practice company without changing your main business.</p><a class="button secondary" href="game.html?practice=1">Try practice mode <span aria-hidden="true">↗</span></a></article></div></div></section>
+<section id="faq" class="section faq"><div class="shell faq-grid"><div><p class="eyebrow">FAQ</p><h2>Good to know</h2><p>Everything you need to get started.</p></div><div class="accordion">
+<details><summary>What is Venturely?</summary><p>Venturely is a business-management simulation game where you build a virtual company and explore the challenges of running it.</p></details>
+<details><summary>Do I use real money?</summary><p>No. The company's money, markets and financial results are fictional and are used only as part of the simulation.</p></details>
+<details><summary>Can I play with friends?</summary><p>Yes. Multiplayer supports two to four human players in turn-based matches. You can share a device or exchange turn links.</p></details>
+<details><summary>How does the simulation progress?</summary><p>Time advances when you choose to complete a simulated week, so you can take time to review your decisions before continuing.</p></details>
+</div></div></section>
+<section class="final-cta"><div class="shell final-inner"><div><h2>Ready to run your own company?</h2><p>Your first business decision starts here.</p></div><a class="button dark-button" href="game.html">Start your business <span aria-hidden="true">↗</span></a></div></section>
+</main>
+<footer><div class="shell foot"><a class="brand" href="./" aria-label="Venturely home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>venturely<span class="brand-dot">.</span></a><p>A business simulation. All game finances are virtual.</p><nav aria-label="Footer navigation"><a href="#simulation">Simulation</a><a href="#faq">FAQ</a><a href="https://github.com/jp1556352/Venturely">Project source ↗</a></nav></div></footer>
+</body></html>

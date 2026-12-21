@@ -3,7 +3,7 @@
 const CloudSaves = (() => {
     const projectUrl = "https://vclrpbebqwdogtkhhxzi.supabase.co";
     const publishableKey = "sb_publishable_JLjQw6JMK7l5H4HMzb7N3w_7tIJoPOL";
-    const siteUrl = 'https://jp1556352.github.io/Venturely/';
+    const siteUrl = location.protocol === 'file:' ? 'https://jp1556352.github.io/Venturely/' : new URL('./', location.href).href;
 
     function mount({ page, link, returningFromEmail, finishSignIn, readLocal, loadLocal }) {
         const signIn = page.querySelector('[data-cloud-sign-in]');

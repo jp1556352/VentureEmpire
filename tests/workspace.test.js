@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const source = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
-const html = source('index.html');
+const html = source('game.html');
 const realKey = 'venturelyBusiness';
 
 function storage() {
@@ -41,7 +41,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     for (const match of html.matchAll(/id="([^"]+)"/g)) create(match[1]);
     for (const [attribute] of html.matchAll(/data-cloud-[a-z-]+/g)) create('[' + attribute + ']');
     for (const id of ['h1', 'form', '.sidebar nav']) create(id);
-    const location = { hash: '', search: practice ? '?practice=1' : search, pathname: '/Venturely/' };
+    const location = { hash: '', search: practice ? '?practice=1' : search, pathname: '/Venturely/game.html', protocol: 'https:', href: 'https://jp1556352.github.io/Venturely/game.html' };
     const window = { localStorage, sessionStorage, supabase, addEventListener() {}, scrollTo() {} };
     const routeTo = (_, __, url) => { location.hash = new URL(url, 'https://example.test').hash; };
     const context = vm.createContext({
