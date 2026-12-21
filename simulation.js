@@ -147,8 +147,9 @@ const Simulation = (() => {
     const tactics = ['Growth', 'Value', 'Premium'];
     function challengerName(week) {
         const names = ['Orbit', 'Summit', 'Atlas', 'Vertex', 'Horizon', 'Pioneer', 'Beacon', 'Lumen', 'Keystone', 'Meridian'];
-        const index = week / 10 - 1;
-        return names[index % names.length] + ' ' + (index < 10 ? 'Group' : 'Labs ' + Math.floor(index / 10));
+        const index = Math.floor(week / 15) - 1;
+        const safeIndex = Math.max(0, index);
+        return names[safeIndex % names.length] + ' ' + (safeIndex < 10 ? 'Group' : 'Labs ' + Math.floor(safeIndex / 10));
     }
 
     function rivals(industry, saved) {
@@ -158,9 +159,14 @@ const Simulation = (() => {
             ['rival-apex', 'Apex Works', 41, 39]
         ];
         const byId = new Map(saved.map(r => [r.id, r]));
+        if (saved.some(r => r.entered > 0)) {
+            for (let i = firms.length - 1; i >= 0; i--) {
+                if (!byId.has(firms[i][0])) firms.splice(i, 1);
+            }
+        }
         for (const r of byId.values()) {
             if (Number.isSafeInteger(r.entered) && r.entered > 0 && (r.entered % 10 === 0 || r.entered % 15 === 0) && r.id === 'entrant-' + r.entered) {
-                firms.push([r.id, challengerName(r.entered), 45, 42, r.entered]);
+                firms.push([r.id, text(r.name, challengerName(r.entered)), 45, 42, r.entered]);
             }
         }
         return firms.map(([id, name, rating, price, entered = 0], i) => {
@@ -790,6 +796,11 @@ const Simulation = (() => {
             lines: Math.max(2, game.products.length), move: 'Entered the market', strategy: tactics[game.competitors.length % 3]
         });
         week.news.push(name + ' entered the market ahead of you. Check Competition to see the gap.');
+        while (activeRivals(game).length > 10) {
+            const lowest = rankings(game).filter(r => !r.player).pop();
+            game.competitors = game.competitors.filter(r => r.id !== lowest.id);
+            week.news.push(lowest.name + ' exited the market as the lowest-ranked competitor.');
+        }
     }
 
     function marketPrice(game) {
