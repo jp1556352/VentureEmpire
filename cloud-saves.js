@@ -73,9 +73,9 @@ const CloudSaves = (() => {
             auth.hidden = !ready || Boolean(member);
             actions.hidden = !member;
             const title = page.querySelector('h1');
-            title.textContent = member ? 'My Businesses' : 'Your Venturely account';
+            title.textContent = member ? 'My Businesses' : 'Your VentureEmpire account';
             link.textContent = member ? 'My Businesses' : 'Sign in / My Businesses';
-            if (!page.hidden) document.title = title.textContent + ' | Venturely';
+            if (!page.hidden) document.title = title.textContent + ' | VentureEmpire';
             if (member) {
                 account.textContent = 'Signed in as ' + (member.displayName || member.loginEmail || 'your account');
                 availability.textContent = active ? (blocked ? 'Cloud autosave paused. Your local progress is safe.' : 'Cloud autosave is on for your current business.') : 'Save the current company to start cloud autosave, or open an existing business.';

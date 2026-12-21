@@ -141,14 +141,14 @@ function show(route, notice = '') {
     if (signingIn) {
         if (typeof CloudSaves !== 'undefined') CloudSaves.open();
         accountLink.setAttribute('aria-current', 'page');
-        document.title = byId('accountTitle').textContent + ' | Venturely';
+        document.title = byId('accountTitle').textContent + ' | VentureEmpire';
         window.scrollTo(0, 0);
         byId('accountTitle').focus({ preventScroll: true });
         return;
     }
     accountLink?.removeAttribute('aria-current');
     if (publicViewing) {
-        document.title = 'Public Businesses | Venturely';
+        document.title = 'Public Businesses | VentureEmpire';
         if (typeof PublicBusinesses !== 'undefined') void PublicBusinesses.open(main,route,()=>location.hash.slice(1)===route);
         window.scrollTo(0,0);
         return;
@@ -175,7 +175,7 @@ function show(route, notice = '') {
     if (game && route === 'new-product') priceGuide();
     if (game && route === 'marketing') boostGuide();
     if (game && route === 'employees') roleGuide();
-    document.title = main.querySelector('h1').textContent + ' | Venturely';
+    document.title = main.querySelector('h1').textContent + ' | VentureEmpire';
     window.scrollTo(0, 0);
     main.querySelector('h1').focus({ preventScroll: true });
 }

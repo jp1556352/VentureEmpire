@@ -1,6 +1,6 @@
-# Venturely
+# VentureEmpire
 
-[Play Venturely](https://jp1556352.github.io/Venturely/) · [Landing page](https://jp1556352.github.io/Venturely/landing.html) · [Try practice mode](https://jp1556352.github.io/Venturely/?practice=1)
+[Play VentureEmpire](https://jp1556352.github.io/Venturely/) · [Landing page](https://jp1556352.github.io/Venturely/landing.html) · [Try practice mode](https://jp1556352.github.io/Venturely/?practice=1)
 
 Start with £50,000 and compete with three simulated companies. Choose your headquarters from 23 UK locations, including Amesbury. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 

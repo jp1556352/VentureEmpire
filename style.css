@@ -1242,3 +1242,5 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .public-directory #publicStatus { margin-top:16px; }
 .public-directory #publicMore { margin-top:14px; }
 .public-stats .stat-card > span { color:var(--muted); font-size:11px; letter-spacing:.08em; font-weight:700; }
+
+@media (max-width: 950px) { .sidebar .logo { font-size: 20px; } }

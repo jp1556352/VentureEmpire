@@ -77,7 +77,7 @@ const Market = (() => {
             <section class="content-panel">
                 <div class="item-card-heading"><h2>Market spreadsheet</h2>
                     <div class="export-market"><button class="small-button" data-action="market-excel">Excel with map ↓</button>
-                    <a id="marketCSV" class="secondary-button export-link" download="venturely-market-week-${game.week}.csv" href="${esc(csvURL)}">CSV ↓</a></div></div>
+                    <a id="marketCSV" class="secondary-button export-link" download="ventureempire-market-week-${game.week}.csv" href="${esc(csvURL)}">CSV ↓</a></div></div>
                 <p class="muted">${esc(game.activeLocation)} · ${game.lastWeek ? 'Share is based on units sold in ' + sim.weekLabel(game.lastWeek.week) + '.' : 'Trade for one week to see market share.'}
                     Prices are current. Revenue and total units cover all weeks. Select a heading to sort.</p>
                 <div class="numbers-table market-table" tabindex="0" id="marketSheet">${table()}</div>
@@ -88,7 +88,7 @@ const Market = (() => {
             const file = document.createElement('a');
             const url = URL.createObjectURL(MarketExport.build(rows,game.activeLocation,game.week));
             file.href = url;
-            file.download = 'venturely-market-week-' + game.week + '.xlsx';
+            file.download = 'ventureempire-market-week-' + game.week + '.xlsx';
             file.click();
             setTimeout(() => URL.revokeObjectURL(url),30000);
             return;

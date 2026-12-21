@@ -90,7 +90,7 @@ const MarketExport = (() => {
             <sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>
             <cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols>
             <sheetData>
-                <row r="2" ht="26" customHeight="1">${stringCell('A2','Venturely market map  /  ' + location + '  /  Week ' + week,2)}</row>
+                <row r="2" ht="26" customHeight="1">${stringCell('A2','VentureEmpire market map  /  ' + location + '  /  Week ' + week,2)}</row>
                 <row r="3">${stringCell('A3','Quality out of 100 (horizontal) and average list price in pounds (vertical). Share uses last week’s unit sales. Companies without listings are omitted from the plot.')}</row>
                 <row r="${headingRow}" ht="22" customHeight="1">${headers.map((s,i)=>stringCell(String.fromCharCode(65+i)+headingRow,s,1)).join('')}</row>
                 ${data}

@@ -92,7 +92,7 @@
     panel.setAttribute('aria-labelledby', 'analytics-preferences-title');
     panel.innerHTML = [
         '<h2 id="analytics-preferences-title" tabindex="-1">Optional analytics cookies</h2>',
-        '<p>Venturely uses Google Analytics to count visits and understand how people use the hub and game. Google receives device, approximate location and usage information. You can reject analytics and still play. <a href="privacy.html">Privacy and cookies</a>.</p>',
+        '<p>VentureEmpire uses Google Analytics to count visits and understand how people use the hub and game. Google receives device, approximate location and usage information. You can reject analytics and still play. <a href="privacy.html">Privacy and cookies</a>.</p>',
         '<div class="analytics-prompt-actions">',
         '<button type="button" data-choice="reject">Reject analytics</button>',
         '<button type="button" data-choice="accept">Accept analytics</button>',
