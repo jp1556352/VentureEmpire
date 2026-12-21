@@ -1,0 +1,76 @@
+.privacy-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem 1rem;
+    margin-block: 1.25rem;
+    font: 0.875rem/1.5 system-ui, sans-serif;
+}
+.privacy-controls a, .analytics-prompt a, .privacy-page a {
+    color: #c2fb75;
+    text-underline-offset: 3px;
+}
+.cookie-control, .analytics-prompt button {
+    appearance: none;
+    background: #182521;
+    border: 1px solid #93a7a1;
+    border-radius: .45rem;
+    color: #f3f7f5;
+    cursor: pointer;
+    font: inherit;
+    padding: .55rem .8rem;
+}
+.cookie-control:hover, .analytics-prompt button:hover {
+    background: #2b3e36;
+}
+.privacy-controls :focus-visible, .analytics-prompt :focus-visible, .privacy-page :focus-visible {
+    outline: 2px solid #c2fb75;
+    outline-offset: 3px;
+}
+.analytics-prompt {
+    position: fixed;
+    z-index: 1000;
+    inset: auto .75rem .75rem auto;
+    box-sizing: border-box;
+    width: min(26rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - 1.5rem);
+    overflow: auto;
+    padding: 1rem;
+    border: 1px solid #62766e;
+    border-radius: .75rem;
+    background: #14211d;
+    color: #f3f7f5;
+    box-shadow: 0 .4rem 1.5rem #0008;
+    font: .875rem/1.5 system-ui, sans-serif;
+}
+.analytics-prompt h2 {
+    margin: 0;
+    font-size: 1.125rem;
+}
+.analytics-prompt p {
+    margin: .5rem 0 .75rem;
+    color: inherit;
+}
+.analytics-prompt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.analytics-prompt-actions button {
+    flex: 1 1 auto;
+    margin: 0;
+}
+.privacy-page {
+    margin: 0;
+    background: #0b0e14;
+    color: #f2f5fa;
+    font: 1rem/1.65 system-ui, sans-serif;
+}
+.privacy-page main {
+    max-width: 44rem;
+    margin-inline: auto;
+    padding: clamp(1.25rem, 5vw, 3rem);
+}
+.privacy-page h1, .privacy-page h2 {
+    line-height: 1.2;
+}

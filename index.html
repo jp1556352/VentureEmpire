@@ -7,8 +7,10 @@
     <meta name="description" content="Build and manage your own company in Venturely, a business simulation game.">
     <title>Venturely | Business Simulator</title>
     <link rel="stylesheet" href="style.css?v=public-1">
+    <link rel="stylesheet" href="analytics-consent.css?v=1">
+    <script src="analytics-consent.js?v=2" defer></script>
 </head>
-<body>
+<body data-analytics-page="game">
     <div class="app">
         <aside class="sidebar">
             <div class="logo">venturely<span>.</span></div>
@@ -71,6 +73,9 @@
                     <div class="device-backups"><h2>Device backups</h2><p class="muted">When you switch companies, the previous local save is backed up in this browser. These backups do not sync online.</p><div data-cloud-backups></div></div>
                 </div>
             </section>
+            <footer class="privacy-controls" data-cookie-settings>
+                <a href="privacy.html">Privacy and cookies</a>
+            </footer>
         </main>
     </div>
     <dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
