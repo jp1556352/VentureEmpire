@@ -611,7 +611,7 @@ function competitionPage() {
     });
     return header('MARKET POSITION', 'Competition') + `
         <section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are #${position} of ${rankings.length}</h2>
-            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 15) * 15)}</strong> and every 15 weeks after that.</p>
+            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 15) * 15)}</strong> and every 15 weeks after that. Once there are more than 10 active rivals, the lowest-ranked rival exits.</p>
             <p class="muted">Rival prices and product ranges are reducing demand by ${(sim.rivalPressure(game)*100).toFixed(1)}% this week.
                 Sales take customers from your rivals, who can respond with price cuts or new launches.
                 Rankings use total revenue in pounds plus 20 points per unit sold and 100 per reputation point.</p>
