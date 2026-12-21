@@ -32,7 +32,7 @@ const Trends = (() => {
 
     function plot(rows, selected) {
         const { data, low, high } = scale(rows);
-        const x = i => rows.length === 1 ? 500 : i * 1000 / (rows.length - 1);
+        const x = i => (i + 0.5) * 1000 / rows.length;
         const y = n => 8 + 164 * (high - n) / (high - low);
         const coords = data.map((n, i) => x(i) + ' ' + y(n)).join(' L');
         const label = n => metric === 'share' ? n + '%' : (n < 0 ? '−' : '') + '£' + compact.format(Math.abs(n));
@@ -40,14 +40,16 @@ const Trends = (() => {
             <div class="scale"><span>${label(high)}</span><span>${label(low)}</span></div>
             <div class="plot-area" id="plotArea">
                 <svg viewBox="0 0 1000 180" preserveAspectRatio="none" aria-hidden="true">
-                    <defs><linearGradient id="fade" x2="0" y2="1">
-                        <stop stop-color="currentColor" stop-opacity=".25"/>
-                        <stop offset="1" stop-color="currentColor" stop-opacity=".01"/>
+                    <defs><linearGradient id="trendBarGradient" x1="0" y1="1" x2="0" y2="0">
+                        <stop stop-color="#4d8d3e"/><stop offset="1" stop-color="#c2fb75"/>
                     </linearGradient></defs>
-                    ${[8,49,90,131,172].map(n => `<path stroke="#293643" d="M0 ${n} H1000"/>`).join('')}
-                    <path stroke="#708095" stroke-dasharray="5 5" d="M0 ${y(0)} H1000"/>
-                    ${rows.length > 1 ? `<path fill="url(#fade)" d="M${coords} L1000 172 H0 Z"/>
-                    <path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="M${coords}"/>` : ''}
+                    ${[8,49,90,131,172].map(n => `<path stroke="#34503d" d="M0 ${n} H1000"/>`).join('')}
+                    <path stroke="#779281" stroke-dasharray="5 5" d="M0 ${y(0)} H1000"/>
+                    ${data.map((v,i) => {
+                        const step = 1000 / rows.length, width = Math.max(1,step * .78);
+                        const top = Math.min(y(v),y(0)), height = Math.abs(y(v)-y(0));
+                        return `<rect x="${i*step + (step-width)/2}" y="${top}" width="${width}" height="${height}" rx="3" fill="url(#trendBarGradient)"/>`;
+                    }).join('')}
                 </svg>
                 <div class="cursor-line" style="left:${x(selected) / 10}%;--marker:${y(data[selected]) / 1.8}%"></div>
                 <input type="range" id="trendWeek" min="0" max="${rows.length - 1}" step="1" value="${selected}"
@@ -89,7 +91,7 @@ const Trends = (() => {
         const { data, low, high } = scale(rows);
         slider.value = i;
         slider.setAttribute('aria-valuetext', Simulation.weekLabel(rows[i].week) + ', ' + format(data[i]));
-        line.style.left = (rows.length === 1 ? 50 : 100 * i / (rows.length - 1)) + '%';
+        line.style.left = (100 * (i + 0.5) / rows.length) + '%';
         line.style.setProperty('--marker', (8 + 164 * (high - data[i]) / (high - low)) / 1.8 + '%');
         document.getElementById('trendValues').innerHTML = values(rows, i);
     }
