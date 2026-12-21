@@ -118,27 +118,36 @@ test('sign-in has its own route and leaves the saved company intact', () => {
     assert.equal(localStorage.getItem(realKey), before);
 });
 
-test('Warehouse can configure auto-restock during the freeze and charges only after it ends', () => {
+test('Warehouse edits the selected product beside batch controls and restocks it after the freeze', () => {
     const localStorage = storage();
     localStorage.setItem(realKey, JSON.stringify({
         week: 15, name: 'Orbit', industry: 'Technology', money: 50000, cities: ['Amesbury'],
-        products: [{ name: 'Speaker', price: 1000, unitCost: 5, developmentCost: 1000 }]
+        products: [
+            { name: 'Speaker', price: 1000, unitCost: 5, developmentCost: 1000 },
+            { name: 'Scanner', price: 1000, unitCost: 8, developmentCost: 1000 }
+        ]
     }));
     const ui = workspace({ localStorage });
     ui.go('warehouse');
     assert.match(ui.screen.innerHTML, /Tax year purchase freeze/);
     ui.click('warehouse-upgrade');
     assert.equal(ui.game().warehouses, 0);
-    ui.form('restock-0', { 'restockThreshold-0': 0, 'restockQuantity-0': 25 });
+    ui.click('manage-restock', ui.game().products[1].id);
+    assert.equal(ui.get('batchItem').value, '1');
+    assert.match(ui.get('restockEditor').innerHTML, /Scanner/);
+    ui.go('warehouse');
+    assert.match(ui.screen.innerHTML, /<option value="1" selected>/);
+    ui.form('restock-1', { 'restockThreshold-1': 0, 'restockQuantity-1': 25 });
     assert.match(ui.screen.innerHTML, /Auto-restock · On/);
+    assert.equal(ui.game().products[0].autoRestock, null);
     for (let i = 0; i < 3; i++) ui.advance();
-    assert.equal(ui.game().products[0].stock, 0);
+    assert.equal(ui.game().products[1].stock, 0);
     assert.doesNotMatch(ui.screen.innerHTML, /Tax year purchase freeze/);
     ui.advance();
-    assert.equal(ui.game().products[0].stock, 25);
+    assert.equal(ui.game().products[1].stock, 25);
     ui.go('warehouse');
-    ui.click('stop-restock', ui.game().products[0].id);
-    assert.equal(ui.game().products[0].autoRestock, null);
+    ui.click('stop-restock', ui.game().products[1].id);
+    assert.equal(ui.game().products[1].autoRestock, null);
 });
 
 test('an old email link still opens the account page without removing progress', () => {

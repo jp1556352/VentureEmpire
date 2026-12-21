@@ -727,10 +727,15 @@ function action(event) {
         case 'paint': Studio.paint(el,value('productCategory')); break;
         case 'design': Studio.edit(p); break;
         case 'manage-stock':
+            warehouseProduct = p;
             navigate('warehouse');
-            byId('batchItem').value = game.products.indexOf(p);
-            batchGuide();
             break;
+        case 'manage-restock': {
+            const index = game.products.indexOf(p);
+            selectWarehouseProduct(index);
+            byId('restockThreshold-' + index).focus();
+            break;
+        }
         case 'partner':
             byId('celebrityName').value = el.dataset.id;
             boostGuide();
@@ -835,7 +840,7 @@ main.addEventListener('change', e => {
     }
     if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
-    if (e.target.id === 'batchItem') batchGuide();
+    if (e.target.id === 'batchItem') selectWarehouseProduct(Number(e.target.value));
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
     if (e.target.id === 'employeeRole') roleGuide();
     if (e.target.id === 'campaignChannel') boostGuide();
