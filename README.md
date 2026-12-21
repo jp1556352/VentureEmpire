@@ -15,7 +15,7 @@ Start with £50,000 and compete with three simulated companies. Choose your head
 | Products | Choose a style, colour, pattern, label and category details. Edit your price and see stock, sales and development for each product. Pause sales or research automation, a premium edition and wider distribution. Each project costs money once and takes one to four weeks. |
 | Warehouse | Manufacturing in batches saves 10%, or 20% for Food & Drink. Orders use stock first. Switch to stock only to stop selling when the warehouse runs out. |
 | Marketing | Run four-week campaigns. Choose a fictional celebrity partner or type a name. Matching the partner’s industry increases reach by 25%, up to 50 base customers. |
-| Competition | Select Easy, Standard, Hard or Expert. Rival cards show difficulty out of five. A new competitor joins at the end of every thirtieth week. |
+| Competition | Select Easy, Standard, Hard or Expert. Rival cards show difficulty out of five. A new competitor joins at the end of every fifteenth week. |
 | Market map | Compare current prices and reputation. Sort the spreadsheet, inspect a rival or download an Excel file with the chart or a CSV of the figures. |
 | Employees | Hire for 11 roles. Staff collect wages every week. Train employees to improve their performance and qualify them for promotion. Low pay or negative cash reduces morale. Employees resign at zero morale. |
 | Finances | Track local revenue, profit, costs, closing cash and market share. Apply for a business loan, review repayments and export up to 1,000 local transactions as CSV. |
@@ -36,7 +36,7 @@ Each product category has three visual styles and two optional details. For exam
 
 **Market map** compares the average list price of your active products with the current prices of local rivals. Select a dot or a name in the table to see the gap. Paused products have no effect on the average. Share uses units sold in the last completed week, while scores and revenue cover the full trading history.
 
-Every thirty weeks, one established competitor enters each open market with a lead over your local score. The lead is set only on arrival. Raising the AI difficulty increases the starting lead, rival sales and demand pressure across the company.
+Every fifteen weeks, one established competitor enters each open market with a lead over your local score. The lead is set only on arrival. Raising the AI difficulty increases the starting lead, rival sales and demand pressure across the company.
 
 ## Loans and hiring
 
