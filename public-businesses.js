@@ -3,6 +3,7 @@
 // The public collection contains a deliberately limited, game-only snapshot.
 // Never copy the cloud payload, member details, raw descriptions, or ledger.
 const PublicBusinesses = (() => {
+    const { weekLabel } = typeof module === 'undefined' ? Simulation : require('./simulation');
     const COLLECTION = 'VenturelyPublicBusinesses';
     const PRIVATE = 'VenturelyBusinessSaves';
     const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -127,7 +128,7 @@ const PublicBusinesses = (() => {
     function card(item) {
         const s=item.summary||{};
         if(!idPattern.test(item._id||'')||s.version!==1) return '';
-        return '<article class="item-card public-company-card"><div class="item-card-heading"><div><p class="muted">'+escape(str(s.industry))+' · Week '+count(s.week)+'</p><h3>'+escape(str(item.title,40)||'Untitled company')+'</h3></div><span class="status status-live">Public</span></div><div class="detail-grid compact-grid">'+detail('Company value',cash(s.value))+detail('Employees',count(s.employees))+detail('Revenue',cash(s.revenue))+detail('Products',count(s.products))+'</div><a class="secondary-button export-link" href="'+urlFor(item._id)+'">View business ↗</a></article>';
+        return '<article class="item-card public-company-card"><div class="item-card-heading"><div><p class="muted">'+escape(str(s.industry))+' · '+weekLabel(s.week)+'</p><h3>'+escape(str(item.title,40)||'Untitled company')+'</h3></div><span class="status status-live">Public</span></div><div class="detail-grid compact-grid">'+detail('Company value',cash(s.value))+detail('Employees',count(s.employees))+detail('Revenue',cash(s.revenue))+detail('Products',count(s.products))+'</div><a class="secondary-button export-link" href="'+urlFor(item._id)+'">View business ↗</a></article>';
     }
     function profile(item) {
         const s=item.summary;
@@ -136,7 +137,7 @@ const PublicBusinesses = (() => {
         const products=rows(s.productList).slice(0,200);
         return title(str(item.title,40)||'Public business')+
             '<div class="public-profile-bar"><a class="inline-link" href="#public-businesses">← All public businesses</a><span class="status status-live">Read only</span></div>'+
-            '<section class="content-panel"><h2>'+escape(str(s.industry)||'Company overview')+'</h2><p class="muted">Week '+count(s.week)+' · '+(s.bankrupt?'Trading ended':'Trading')+' · Updated '+escape(date(item.publishedAt))+'</p><p class="muted">All figures are simulated. Visitors cannot make decisions or change this business.</p></section>'+
+            '<section class="content-panel"><h2>'+escape(str(s.industry)||'Company overview')+'</h2><p class="muted">'+weekLabel(s.week)+' · '+(s.bankrupt?'Trading ended':'Trading')+' · Updated '+escape(date(item.publishedAt))+'</p><p class="muted">All figures are simulated. Visitors cannot make decisions or change this business.</p></section>'+
             '<section class="stats public-stats">'+stat('COMPANY VALUE',cash(s.value))+stat('CASH',cash(s.cash))+stat('LIFETIME REVENUE',cash(s.revenue))+stat('NET PROFIT',cash(num(s.revenue)-num(s.expenses)))+'</section>'+
             '<section class="content-panel"><h2>Company overview</h2><div class="detail-grid">'+detail('Employees',count(s.employees))+detail('Products',count(s.products))+detail('Units sold',count(s.unitsSold))+detail('Locations',count(locations.length))+'</div></section>'+
             '<section class="content-panel"><h2>Locations</h2><div class="public-grid">'+(locations.map(l=>'<article class="item-card"><h3>'+escape(str(l?.name)||'Location')+'</h3><div class="detail-grid compact-grid">'+detail('Revenue',cash(l?.revenue))+detail('Employees',count(l?.employees))+detail('Products',count(l?.products))+detail('Reputation',Math.min(100,Math.max(0,num(l?.reputation))).toFixed(1)+'/100')+'</div></article>').join('')||'<p class="muted">No locations to show.</p>')+'</div></section>'+

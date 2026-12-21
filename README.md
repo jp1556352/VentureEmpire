@@ -40,7 +40,7 @@ Every ten weeks, one established competitor enters each open market with a lead 
 
 ## Loans and hiring
 
-Under **Finances**, give a purpose, choose £100 to £1,000,000 and set a term of 1 to 104 whole weeks. Interest is a fixed charge for the whole term. Borrowing £9,000 costs £900 in interest. Borrowing £10,000 costs £1,500. Review the total and first payment before accepting. Principal and interest split over the term to the nearest penny. Early repayment settles all remaining charges. Loans in older saves keep their original weekly terms.
+Under **Finances**, give a purpose, choose £100 to £1,000,000 and set a term of 1 to 104 whole weeks. The economy reviews new offers every four weeks. Standard rates are 10% below £10,000 and 15% from £10,000, with a two-percentage-point change in a recession or expansion. The rate locks when you accept. Review the total and first payment before borrowing. Principal and interest split over the term to the nearest penny. Early repayment settles all remaining charges. Existing loans keep their agreed terms.
 
 New roles include Human resources for morale, Public relations for reputation, Procurement for cheaper supply and production, Customer support for repeat demand, Quality assurance for product appeal and Logistics for shorter supplier lead times.
 
@@ -50,6 +50,8 @@ Open **Locations** in the sidebar to see how close you are to each unlock. Both 
 
 - At **£500k** company value you can open UK branches. The first costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand.
 - At **£1m** you can enter Ireland, Canada, Japan, France, the United States, China or Australia, even with just a UK headquarters. Choose a market to see the current entry fee.
+
+When the usual UK branch fee exceeds £20,000, a one-week offer can appear once per game year. It covers one branch at £20,000.
 
 The local pot pays the opening fee. You stay at your current location until you select another one and press **Swap location**. Only the selected location's products, stock, staff, campaigns, suppliers, orders, contracts, market conditions and financial records appear in your workspace. The game remembers your selection.
 
@@ -77,6 +79,8 @@ Each simulated week sets a new pound value for one unit of each currency. France
 These are fictional ranges for gameplay. Reloading keeps the same quotes. Saves from before 0.6.2 start near the middle of each range until you advance a week.
 
 ## Reading the numbers
+
+Solo companies use a 52-week calendar across all locations. Existing saves continue in the year and week that match their progress. Easter targets triple the previous week’s chocolate sales in week 15, with a minimum of 150 orders across the company and normal stock limits. Week 17 closes the simulated tax year and adds a summary to **Finances**. On week 47, choose a 25% or 50% Black Friday discount for extra demand. Christmas increases demand in weeks 51 and 52, and week 1 of each new year brings a shared random market event.
 
 The charts keep up to 104 completed weeks. One-off purchases can change cash before a week closes. Weekly trading results reflect revenue less the production cost of units sold and wages. Net profit also includes other costs such as campaigns, development, interest and expansion.
 

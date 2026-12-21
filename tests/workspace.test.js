@@ -84,6 +84,26 @@ function launch(ui) {
     });
 }
 
+test('an existing company can play Black Friday and see the calendar roll into New Year', () => {
+    const localStorage = storage();
+    localStorage.setItem(realKey, JSON.stringify({
+        week: 99, name: 'Orbit', industry: 'Technology', money: 50000, cities: ['Amesbury'],
+        products: [{ name: 'Speaker', price: 30, unitCost: 5, developmentCost: 1000 }]
+    }));
+    const ui = workspace({ localStorage });
+    assert.match(ui.screen.innerHTML, /YEAR 2, WEEK 47/);
+    assert.match(ui.screen.innerHTML, /Black Friday/);
+    ui.click('advance');
+    assert.match(ui.get('dialog').innerHTML, /value="black-friday-50"/);
++    ui.get('form').onsubmit({ preventDefault() {}, submitter: { value: 'black-friday-50' } });
+    assert.equal(ui.game().lastWeek.revenue, ui.game().lastWeek.sold * 15);
+    assert.equal(ui.game().products[0].price, 30);
+    for (let i = 0; i < 5; i++) ui.advance();
+    const reopened = workspace({ localStorage });
+    assert.match(reopened.screen.innerHTML, /YEAR 3, WEEK 1/);
+    assert.equal(reopened.game().week, 105);
+});
+
 test('sign-in has its own route and leaves the saved company intact', () => {
     const localStorage = storage();
     const ui = workspace({ localStorage });

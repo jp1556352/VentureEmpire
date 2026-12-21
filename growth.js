@@ -83,7 +83,8 @@ function bankPanel() {
             </div>
             <button data-action="payoff" ${game.money < sim.settlement(loan) ? 'disabled' : ''}>Pay off loan · ${cash(sim.settlement(loan))}</button>`
         : game.bankrupt ? '<p class="muted">Trading has stopped.</p>' : `
-            <p class="muted">One loan across all branches. Interest for the entire term is 10% below £10,000 and 15% from £10,000.
+            <p class="muted">Current offers are ${rateText(sim.loanRate(5000, game))} below £10,000 and ${rateText(sim.loanRate(10000, game))} from £10,000.
+                Rates are reviewed every four weeks and fixed for the full term when you borrow.
                 Weekly payments come from ${esc(game.activeLocation)}. Paying early still costs the full interest.</p>
             <form id="loanApplication" class="setup-panel" novalidate>
                 <label for="loanPurpose">What will you use the money for?</label>
@@ -101,11 +102,15 @@ function bankPanel() {
     </section>`;
 }
 
+function rateText(rate) {
+    return (rate * 100).toFixed(0) + '%';
+}
+
 function loanGuide(amount, weeks) {
-    const loan = sim.loanQuote(amount, weeks);
+    const loan = sim.loanQuote(amount, weeks, game);
     if (!loan) return '<p class="negative preview">Enter £100 to £1 million in pounds and pence and a whole number of weeks from 1 to 104.</p>';
     return `<div class="detail-grid compact-grid">
-        ${detail('Fixed rate', (loan.rate * 100) + '%')}${detail('Total interest', cash(loan.interestLeft))}
+        ${detail('Fixed rate', rateText(loan.rate))}${detail('Total interest', cash(loan.interestLeft))}
         ${detail('First payment', cash(sim.payment(loan).total))}${detail('Total to repay', cash(sim.settlement(loan)))}
     </div>`;
 }
@@ -113,12 +118,15 @@ function loanGuide(amount, weeks) {
 function applyForLoan() {
     const purpose = value('loanPurpose');
     const amount = Number(value('loanAmount')), weeks = Number(value('loanWeeks'));
-    const loan = sim.loanQuote(amount, weeks);
+    const loan = sim.loanQuote(amount, weeks, game);
     if (!purpose || purpose.length > 120) return formError('Describe the purpose of the loan in up to 120 characters.');
     if (!loan) return formError('Check the amount and number of weeks.');
     ask('Borrow ' + cash(amount) + '?',
-        `${purpose} · ${weeks} weeks at ${loan.rate * 100}% fixed interest. Repay ${cash(sim.settlement(loan))} in total, including ${cash(loan.interestLeft)} interest. The first payment of ${cash(sim.payment(loan).total)} is due when you advance.`,
+        `${purpose} · ${weeks} weeks at ${rateText(loan.rate)} fixed interest. Repay ${cash(sim.settlement(loan))} in total, including ${cash(loan.interestLeft)} interest. The first payment of ${cash(sim.payment(loan).total)} is due when you advance.`,
         'Take loan', () => {
+            if (sim.loanQuote(amount, weeks, game)?.rate !== loan.rate) {
+                return finish('finances', 'Loan rates have changed. Review the new offer.');
+            }
             if (sim.borrow(game, {purpose,amount,weeks})) finish('finances','Loan received. ' + cash(amount) + ' added to the local pot.');
             else formError('A company can have only one loan at a time.');
         });
@@ -132,7 +140,7 @@ function achievementsPage() {
         const progress = Math.max(0, Math.min(100, m.read(game) * 100 / m.target));
         return `<article data-earned="${Boolean(earned)}" class="item-card ${earned ? 'player-card' : ''}">
             <div class="item-card-heading"><h3>${m.title}</h3><span class="status ${earned ? 'status-live' : ''}">
-                ${earned ? '✓ Week ' + earned : Math.floor(progress) + '%'}</span></div>
+                ${earned ? '✓ ' + sim.weekLabel(earned) : Math.floor(progress) + '%'}</span></div>
             <p class="muted">${m.goal}</p>
             <progress aria-label="${m.goal}" value="${earned ? 100 : progress}" max="100"></progress>
         </article>`;
@@ -146,8 +154,22 @@ function achievementsPage() {
 }
 
 function marketAlert() {
-    const event = sim.events[game.event];
-    return `<div class="notice"><strong>Week ${game.week} · ${event.name}</strong> &nbsp; ${event.description}</div>`;
+    const local = game.event === 'normal' ? null : sim.events[game.event];
+    const branchSale = sim.branchSaleActive(game) ?
+        '<div class="notice"><strong>UK branch flash sale</strong> &nbsp; Open one branch for £20,000 this week. <a href="#locations">View locations</a></div>' : '';
+    return [sim.seasonalEvent(game), local].filter(Boolean).map(event =>
+        `<div class="notice"><strong>${sim.weekLabel(game.week)} · ${event.name}</strong> &nbsp; ${event.description}</div>`).join('') + branchSale;
+}
+
+function taxYearPanel() {
+    const report = sim.taxYearReport(game);
+    if (!report) return '';
+    return `<section class="content-panel"><h2>Tax year summary</h2>
+        <p class="muted">Recorded results across all locations from ${sim.weekLabel(report.start)} to ${sim.weekLabel(report.end)}.</p>
+        <div class="detail-grid compact-grid">
+            ${detail('Revenue', cash(report.revenue))}${detail('Expenses', cash(report.expenses))}
+            ${detail('Profit', cash(report.profit), tone(report.profit))}
+        </div></section>`;
 }
 
 function researchPanel(p) {
@@ -166,19 +188,21 @@ function planWeek() {
     const week = game.week;
     const locationCount = sim.locationNames(game).length;
     const event = sim.events[game.event];
+    const seasonal = sim.seasonalEvent(game);
     const committed = sim.round(sim.payroll(game) + sim.payment(game.loan).total);
     const active = game.products.some(p => p.active);
     dialog.className = 'plan-week';
     dialog.innerHTML = `<form class="setup-panel">
-        <p class="eyebrow">WEEK ${week} · TRADING PLAN</p>
+        <p class="eyebrow">${sim.weekLabel(week).toUpperCase()} · TRADING PLAN</p>
         <h2 id="dialogTitle">How will you trade?</h2>
         <p class="muted"><strong>${esc(game.activeLocation)} · ${event.name}</strong> · ${event.description}</p>
+        ${seasonal ? `<p class="muted"><strong>${seasonal.name}</strong> · ${seasonal.description}</p>` : ''}
         <div class="detail-grid compact-grid">${detail('Local pot', cash(game.money))}${detail('Local wages &amp; loan due', cash(committed))}</div>
         ${active ? '' : '<p class="negative preview">No products are active here. Local wages, loans and campaigns will still run.</p>'}
         ${game.deficitWeeks === 2 ? '<p class="negative preview">Another week below £0 across all pots will end this business.</p>' : ''}
         <p class="muted preview">${locationCount > 1 ?
             `This plan applies to all ${locationCount} locations for one week. Each has its own event. Any plan fee comes out of the ${esc(game.activeLocation)} pot once.` :
-            `Choose a plan to finish week ${week}. Each choice lasts one week.`}</p>
+            'Each choice lasts one week.'}</p>
         ${sim.decisions(game).map(plan => `
             <button class="option" type="submit" value="${plan.id}" ${plan.cost && plan.cost > game.money ? 'disabled' : ''}>
                 <strong>${plan.label}</strong><span>${plan.detail}</span></button>`).join('')}
