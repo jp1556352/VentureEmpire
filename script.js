@@ -5,6 +5,7 @@ const byId = id => document.getElementById(id);
 const PRACTICE = new URLSearchParams(location.search).get('practice') === '1';
 const STORAGE_KEY = PRACTICE ? 'venturelyPractice' : 'venturelyBusiness';
 const main = byId('screen');
+const accountPage = byId('accountPage');
 const dialog = byId('dialog');
 const moneyFormat = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
 const cash = amount => moneyFormat.format(amount);
@@ -85,14 +86,15 @@ function save(clear = false) {
 function show(route, notice = '') {
     if (route.startsWith('multiplayer/')) route = 'multiplayer';
     const multiplayer = route === 'multiplayer';
+    const signingIn = !PRACTICE && route === 'sign-in';
     if (!multiplayer) Multiplayer.leave();
-    if (!Object.hasOwn(screens, route)) route = 'dashboard';
+    if (!signingIn && !Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
     if (csvURL) {
         URL.revokeObjectURL(csvURL);
         csvURL = null;
     }
-    if (!multiplayer && !game && route !== 'dashboard') {
+    if (!signingIn && !multiplayer && !game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
     }
@@ -105,6 +107,17 @@ function show(route, notice = '') {
     }
     updateLocationsNav();
     message('notice', notice);
+    main.hidden = signingIn;
+    accountPage.hidden = !signingIn;
+    const accountLink = byId('accountLink');
+    if (signingIn) {
+        accountLink.setAttribute('aria-current', 'page');
+        document.title = byId('accountTitle').textContent + ' | Venturely';
+        window.scrollTo(0, 0);
+        byId('accountTitle').focus({ preventScroll: true });
+        return;
+    }
+    accountLink?.removeAttribute('aria-current');
     if (unreadable && !multiplayer) {
         main.innerHTML = `<section class="content-panel danger-panel"><h1>Save could not be read</h1>
             <p class="muted">Your saved data is still in this browser. Try reloading before resetting it.</p>
@@ -794,13 +807,21 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
 window.addEventListener('hashchange', () => show(location.hash.slice(1)));
 byId('mode').innerHTML = PRACTICE
     ? '<div class="mode-bar practice"><span>Practice · Saved in this tab only</span><a href="?practice=0">Back to game</a></div>'
-    : '<div class="mode-bar"><span>Autosave on this device</span><button class="secondary-button" id="cloudSaves">Cloud saves</button><a href="?practice=1">Try practice mode</a></div>';
-show(location.hash.slice(1));
+    : '<div class="mode-bar"><span>Autosave on this device</span><a id="accountLink" href="#sign-in">Sign in</a><a href="?practice=1">Try practice mode</a></div>';
+const searchParams = new URLSearchParams(location.search);
+const hashParams = new URLSearchParams(location.hash.slice(1));
+const returningFromEmail = !PRACTICE && (searchParams.has('code') || searchParams.has('error_code') || searchParams.has('error')
+    || hashParams.has('error_code') || hashParams.has('error'));
+show(returningFromEmail ? 'sign-in' : location.hash.slice(1));
 
 if (!PRACTICE && typeof CloudSaves !== 'undefined') {
     CloudSaves.mount({
-        dialog: byId('cloudDialog'),
-        button: byId('cloudSaves'),
+        page: accountPage,
+        link: byId('accountLink'),
+        returningFromEmail,
+        finishSignIn() {
+            if (!accountPage.hidden) history.replaceState(null, '', location.pathname + '#sign-in');
+        },
         readLocal() {
             if (unreadable || !game || !lastRaw || storage().getItem(STORAGE_KEY) !== lastRaw) return null;
             return JSON.parse(lastRaw);
