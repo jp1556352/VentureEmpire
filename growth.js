@@ -1,19 +1,23 @@
 'use strict';
 
+let warehouseProduct;
+
 function warehousePage() {
     const used = sim.stocked(game);
     const capacity = sim.capacity(game);
     const cost = sim.warehousePrice(game);
-    const cards = game.products.map((p, index) => `<article class="item-card">
+    const selected = Math.max(0, game.products.indexOf(warehouseProduct));
+    const cards = game.products.map(p => `<article class="item-card">
         <div class="item-card-heading"><h3>${esc(p.name)}</h3><span class="status ${p.stock ? 'status-live' : ''}">${units(p.stock)} in stock</span></div>
         <div class="detail-grid compact-grid">
             ${detail('Stock value', cash(p.stockValue))}${detail('Last week', units(p.lastSold) + ' sold')}
             ${detail('Missed orders', units(p.missed), p.missed ? 'negative' : '')}
             ${detail('When empty', p.stockOnly ? 'Stop selling' : 'Make to order')}
         </div>
-        <div class="button-row"><button class="secondary-button" data-action="stock-mode" data-id="${esc(p.id)}">
-            ${p.stockOnly ? 'Allow orders when empty' : 'Sell stock only'}</button></div>
-        ${restockControls(p, index, capacity)}
+        <div class="button-row">
+            <button class="secondary-button" data-action="stock-mode" data-id="${esc(p.id)}">${p.stockOnly ? 'Allow orders when empty' : 'Sell stock only'}</button>
+            <button class="secondary-button" data-action="manage-restock" data-id="${esc(p.id)}">Auto-restock · ${p.autoRestock ? 'On' : 'Off'}</button>
+        </div>
     </article>`);
     return header('SUPPLY &amp; STORAGE', 'Warehouse') + `
         <section class="content-panel">
@@ -23,27 +27,35 @@ function warehousePage() {
                 ${detail('Available cash', cash(game.money))}${detail('Free spaces', units(capacity - used))}</div>
             <button class="secondary-button spaced" data-action="warehouse-upgrade" ${game.money < cost ? 'disabled' : ''}>Add 250 spaces · ${cash(cost)}</button>
         </section>
-        ${cards.length ? `<form class="setup-panel" id="batch" novalidate>
-            <h2>Make a batch</h2><p class="muted">Pay up front to save ${sim.batchDiscount(game)}% on production. Orders use stored units first.
-            By default, extra units are made to order at the normal cost.</p>
-            <label for="batchItem">Product</label><select id="batchItem">
-                ${game.products.map((p, i) => `<option value="${i}">${esc(p.name)} · ${units(p.stock)} in stock</option>`).join('')}
-            </select>
-            <label for="batchSize">Units to make</label>
-            <input type="number" min="1" step="1" max="${capacity - used}" value="${Math.min(25, capacity - used)}" id="batchSize">
-            <p id="batchGuide" class="muted preview" aria-live="polite"></p>
-            <button>Manufacture batch</button><p id="errorMessage" role="alert"></p>
-        </form>
-        <section class="lower-section"><div class="section-heading"><h2>Stock by product</h2>
-            <p class="muted">Auto-restock checks available stock before trading and pays from this location’s pot. Each automatic batch costs 5% more than a manual batch.</p></div>
+        ${cards.length ? `<div class="warehouse-workflows">
+            <form class="setup-panel" id="batch" novalidate>
+                <h2>Make a batch</h2><p class="muted">Pay up front to save ${sim.batchDiscount(game)}% on production. Orders use stored units first.
+                By default, extra units are made to order at the normal cost.</p>
+                <label for="batchItem">Product</label><select id="batchItem">
+                    ${game.products.map((p, i) => `<option value="${i}"${i === selected ? ' selected' : ''}>${esc(p.name)} · ${units(p.stock)} in stock</option>`).join('')}
+                </select>
+                <label for="batchSize">Units to make</label>
+                <input type="number" min="1" step="1" max="${capacity - used}" value="${Math.min(25, capacity - used)}" id="batchSize">
+                <p id="batchGuide" class="muted preview" aria-live="polite"></p>
+                <button>Manufacture batch</button><p id="errorMessage" role="alert"></p>
+            </form>
+            <section class="setup-panel" aria-labelledby="warehouseRestockTitle">
+                <h2 id="warehouseRestockTitle">Auto-restock</h2>
+                <p class="muted">Uses the product selected in Make a batch. When stock is low, it pays from this location’s pot before trading for 5% more than a manual batch.</p>
+                <div id="restockEditor">${restockControls(game.products[selected], selected, capacity)}</div>
+            </section>
+        </div>
+        <section class="lower-section"><div class="section-heading"><h2>Stock by product</h2></div>
             <div class="item-grid">${cards.join('')}</div></section>` :
         '<section class="content-panel">Launch a product to start manufacturing.<br><button data-action="new-product">Develop a product ↗</button></section>'}`;
 }
 
 function restockControls(product, index, capacity) {
     const settings = product.autoRestock;
-    return `<details class="spaced"><summary>Auto-restock · ${settings ? 'On' : 'Off'}</summary>
-        <form class="setup-panel" id="restock-${index}">
+    return `<form id="restock-${index}">
+            <div class="item-card-heading spaced">
+                <strong>${esc(product.name)}</strong><span class="status ${settings ? 'status-live' : ''}">${settings ? 'On' : 'Off'}</span>
+            </div>
             <div class="form-grid city-grid">
                 <div><label for="restockThreshold-${index}">Restock at or below</label>
                     <input type="number" id="restockThreshold-${index}" min="0" max="${capacity - 1}" step="1" value="${settings?.threshold ?? 10}" required></div>
@@ -54,7 +66,14 @@ function restockControls(product, index, capacity) {
             <div class="button-row"><button>Save auto-restock</button>
                 ${settings ? `<button type="button" class="secondary-button" data-action="stop-restock" data-id="${esc(product.id)}">Turn off</button>` : ''}
             </div>
-        </form></details>`;
+        </form>`;
+}
+
+function selectWarehouseProduct(index) {
+    warehouseProduct = game.products[index];
+    byId('batchItem').value = String(index);
+    byId('restockEditor').innerHTML = restockControls(warehouseProduct, index, sim.capacity(game));
+    batchGuide();
 }
 
 function saveAutoRestock(index) {
