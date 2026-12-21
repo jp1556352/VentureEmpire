@@ -4,7 +4,7 @@
 
 Start with £50,000 and compete with three simulated companies. Choose your headquarters from 23 UK locations, including Amesbury. Pick an industry, launch a product and choose **Advance week** to make a trading decision. Time passes only when you choose a plan. You can cancel and keep preparing.
 
-## Playing version 1.0.1
+## Playing version 1.1.0
 
 | Section | Decisions and results |
 | --- | --- |
