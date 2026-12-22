@@ -1,0 +1,5 @@
+# Account-based multiplayer
+
+Multiplayer uses the existing Wix member login, validated server-side against VentureEmpire's OAuth client/site. The Supabase edge endpoint rejects visitor tokens. Rooms and company revisions stay in Supabase; Wix solo saves are untouched. Each team member's Wix member ID, nickname and join date are persisted. Team codes request admission, not direct access. Existing approved members have equal votes; new members must receive unanimous approval. An existing legacy room has no recorded owner, so the first signed-in holder of its existing invite code claims its initial membership, and further holders request approval. Existing saved companies remain in place. Return to joined teams from My multiplayer companies on any device. No chat feature is included in this change.
+
+Deployment: apply the membership migration, deploy ve-team-account with verify_jwt=false (the function validates Wix access tokens itself before database access), publish the updated coop.js and index.html, then revoke anonymous/authenticated execution of the old ve_team endpoint. Never put a service-role key in the public client.
