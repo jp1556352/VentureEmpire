@@ -65,8 +65,152 @@ const Multiplayer = (() => {
   return `<h2>Team members (${roster.length})</h2><div class="business-saves">${roster.map(m=>`<div class="business-save"><div><h3>${esc(m.name)}${m.id===me?' (you)':''}</h3><p class="muted">Member · joined ${esc(new Date(m.joinedAt).toLocaleDateString('en-GB'))}</p></div></div>`).join('')}</div>
   <h2>Join requests (${requests.length})</h2>${requests.length?requests.map(m=>`<div class="business-save"><div><h3>${esc(m.name)}</h3><p class="muted">${m.voted?'You approved · awaiting other members':'Approval needed from all members'}</p></div><div class="button-row"><button type="button" class="small-button" data-action="match-approve" data-member="${esc(m.id)}" ${m.voted?'disabled':''}>Approve</button><button type="button" class="secondary-button" data-action="match-reject" data-member="${esc(m.id)}">Decline</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}`;
  }
+ // Chat is scoped to an active, approved multiplayer company.
+ const chatEndpoint='https://vclrpbebqwdogtkhhxzi.supabase.co/functions/v1/ve-team-chat';
+ let chatState=null, chatSelected=null, chatStream=null, chatConnecting=false, chatClosed=false, chatLive=false, chatStatus='Connecting…', chatDraft='',chatWorking=false,chatRefreshPending=false,chatReadKey='',chatRetry=1000;
+ async function chatRequest(action,extra={},signal){
+  const api=await import('./js/wix/client.js');
+  if(api.loadTokens()?.role!=='member')throw Object.assign(new Error('Sign in first.'),{status:401});
+  const token=await api.accessToken();
+  if(api.loadTokens()?.role!=='member')throw Object.assign(new Error('Sign in first.'),{status:401});
+  const res=await fetch(chatEndpoint,{method:'POST',headers:{apikey:'sb_publishable_JLjQw6JMK7l5H4HMzb7N3w_7tIJoPOL','Content-Type':'application/json','x-wix-token':token},body:JSON.stringify({room,action,...extra}),signal:signal||AbortSignal.timeout(35000)});
+  if(action==='stream'&&res.ok)return res;
+  const data=await res.json();
+  if(!res.ok||data.error)throw Object.assign(new Error(data.error||'Chat unavailable.'),{status:res.status});
+  return data;
+ }
+ const chatEl=()=>byId('veChat');
+ const chatCurrent=()=>chatState?.channels?.find(c=>c.id===chatSelected);
+ function chatNote(t){const el=byId('veChatNote');if(el)el.textContent=t;}
+ function chatSetStatus(s){chatStatus=s;const el=byId('veChatConnection');if(el)el.textContent=s;}
+ function chatReplace(id,html){const el=byId(id);if(el&&el.dataset.lastHtml!==html){el.innerHTML=html;el.dataset.lastHtml=html;}}
+ function chatBadge(){
+  const n=chatState?.channels?.reduce((total,c)=>total+(c.state==='pending'?1:c.muted?0:Number(c.unread||0)),0)||0;
+  const link=byId('teamChatLink');if(link)link.textContent=n?'Team & chat ('+n+')':'Team & chat';
+ }
+ function chatRender(){
+  chatBadge();
+  if(!chatEl()||!byId('veChatMessages'))return;
+  chatSetStatus(chatStatus);
+  const channels=chatState?.channels||[],current=chatCurrent();
+  chatReplace('veChatChannels',channels.map(c=>'<button type="button" class="'+(c.id===chatSelected?'small-button':'secondary-button small-button')+'" data-chat="open" data-channel="'+esc(c.id)+'">'+esc(c.title)+(c.state==='pending'?' · invitation':c.state==='left'?' · left':c.unread&&!c.muted?' ('+c.unread+')':'')+(c.muted?' · muted':'')+'</button>').join(' ')||'<p class="muted">Loading your conversations…</p>');
+  const allowed=current?.state==='accepted';
+  const form=byId('veChatSend');if(form){form.hidden=!allowed;form.style.display=allowed?'':'none';}
+  if(!current){chatReplace('veChatControls','<p>Choose a chat or create a group.</p>');chatReplace('veChatMessages','');return;}
+  if(current.state==='pending'||current.state==='left'){
+   chatReplace('veChatControls',current.state==='pending'?'<p>You have been invited to this group. Accept only if you know the members.</p><button type="button" class="small-button" data-chat="accept">Accept</button> <button type="button" class="secondary-button small-button" data-chat="leave">Decline</button>':'<p>You left this chat.</p><button type="button" class="small-button" data-chat="rejoin">Rejoin team chat</button>');
+   chatReplace('veChatMessages','');return;
+  }
+  const group=current.id!==room, participants=current.members||[];
+  const inviteOptions=roster.filter(m=>m.id!==chatState.me&&!chatState.blocked?.includes(m.id)&&!participants.some(p=>p.id===m.id)).map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>').join('');
+  chatReplace('veChatControls','<div class="button-row"><button type="button" class="secondary-button small-button" data-chat="mute">'+(current.muted?'Unmute':'Mute')+'</button><button type="button" class="secondary-button small-button" data-chat="leave">Leave chat</button></div>'+
+   (group?'<p class="muted">Group members: '+participants.map(m=>esc(m.name)+(m.state==='pending'?' (invited)':'')).join(', ')+'</p>'+(inviteOptions?'<form id="veChatInvite"><label>Invite approved teammate<select name="target" required><option value="">Choose teammate</option>'+inviteOptions+'</select></label><button class="small-button">Invite</button></form>':''):'<p class="muted">Only approved members of this company can see this chat.</p>'));
+  const log=byId('veChatMessages'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<70;
+  const prevHeight=log.scrollHeight;
+  const messages=chatState.selected===chatSelected?chatState.messages||[]:[];
+  chatReplace('veChatMessages',messages.length?messages.map(m=>'<article style="padding:8px 0;border-bottom:1px solid rgba(128,128,128,.25);overflow-wrap:anywhere"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><strong>'+esc(m.sender===chatState.me?'You':m.name)+'</strong><small class="muted">'+esc(new Date(m.sent_at).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}))+'</small></div><div style="white-space:pre-wrap">'+esc(m.body)+'</div>'+(m.sender!==chatState.me?'<button type="button" class="secondary-button small-button" data-chat="report" data-message="'+esc(m.id)+'" style="margin-top:4px">Report</button>':'')+'</article>').join(''):'<p class="muted">No messages yet.</p>');
+  if(atBottom||!prevHeight)log.scrollTop=log.scrollHeight;
+  chatReplace('veChatSafety',roster.filter(m=>m.id!==chatState.me).map(m=>'<div class="business-save"><span>'+esc(m.name)+'</span><button type="button" class="secondary-button small-button" data-chat="'+(chatState.blocked?.includes(m.id)?'unblock':'block')+'" data-member="'+esc(m.id)+'">'+(chatState.blocked?.includes(m.id)?'Unblock':'Block')+'</button></div>').join('')||'<p class="muted">No other team members.</p>');
+  if(chatState.selected===chatSelected&&chatState.latest&&!document.hidden&&atBottom&&current.unread){
+   const key=chatSelected+':'+chatState.latest;
+   if(chatReadKey!==key){
+    chatReadKey=key;
+    const id=chatState.latest,channel=chatSelected;
+    chatRequest('read',{channel,id}).then(()=>{const c=chatState?.channels?.find(c=>c.id===channel);if(c&&chatState.latest===id&&chatSelected===channel){c.unread=0;chatBadge();}}).catch(()=>{chatReadKey='';});
+   }
+  }
+ }
+ async function chatSync(){
+  if(chatClosed||!room)return;
+  if(chatWorking){chatRefreshPending=true;return;}
+  chatWorking=true;
+  try{
+   const desired=chatSelected||room;
+   const data=await chatRequest('list',{channel:desired});
+   chatState=data;
+   if(!chatSelected||!data.channels.some(c=>c.id===chatSelected))chatSelected=data.selected||data.channels[0]?.id||room;
+   chatRender();
+  }catch(e){chatSetStatus(e.status===401?'Sign in to chat':'Could not load chat · reconnecting');if(e.status===401)chatStop();}
+  finally{chatWorking=false;if(chatRefreshPending){chatRefreshPending=false;void chatSync();}}
+ }
+ async function chatCommand(action,extra={}){
+  if(chatWorking){chatNote('Chat is syncing. Try again in a moment.');return false;}
+  chatWorking=true;chatNote('');
+  try{
+   const data=await chatRequest(action,{channel:chatSelected||room,...extra});
+   chatState=data;
+   if(['create','accept','rejoin'].includes(action)&&data.selected)chatSelected=data.selected;
+   if(!data.channels.some(c=>c.id===chatSelected))chatSelected=data.channels[0]?.id||room;
+   chatRender();
+   chatNote(action==='report'?'Report saved for review.':action==='invite'?'Invitation sent.':action==='block'?'Member blocked. Their messages and invitations are hidden.':'');
+   return true;
+  }catch(e){chatNote(e.message);return false;}
+  finally{chatWorking=false;if(chatRefreshPending){chatRefreshPending=false;void chatSync();}}
+ }
+ async function chatConnect(){
+  if(chatConnecting||chatClosed||!room)return;
+  chatConnecting=true;
+  const controller=new AbortController();chatStream=controller;let watchdog=setTimeout(()=>controller.abort(),35000);
+  try{
+   chatSetStatus('Connecting live chat…');
+   const response=await chatRequest('stream',{},controller.signal);
+   const reader=response.body.getReader(), decoder=new TextDecoder();
+   let buffer='';
+   while(!controller.signal.aborted){
+    const part=await reader.read();if(part.done)break;clearTimeout(watchdog);watchdog=setTimeout(()=>controller.abort(),35000);
+    buffer+=decoder.decode(part.value,{stream:true});
+    let i;while((i=buffer.indexOf('\n\n'))>=0){
+     const event=buffer.slice(0,i);buffer=buffer.slice(i+2);
+     if(event.includes('event: ready')){chatLive=true;chatRetry=1000;chatSetStatus('Live');void chatSync();}
+     else if(event.includes('event: changed'))void chatSync();
+     else if(event.includes('event: unavailable'))chatSetStatus('Live connection unavailable');
+    }
+   }
+  }catch(e){if(e.status===401||e.status===403){chatStop();chatSetStatus('Sign in with an approved team account');}}
+  finally{
+   clearTimeout(watchdog);chatConnecting=false;chatLive=false;if(chatStream===controller)chatStream=null;
+   if(!chatClosed){chatSetStatus('Reconnecting live chat…');const delay=chatRetry;chatRetry=Math.min(15000,chatRetry*2);setTimeout(chatConnect,delay);}
+  }
+ }
+ function chatStop(){chatClosed=true;chatStream?.abort();chatState=null;chatDraft='';chatBadge();}
+ function chatMount(){
+  const el=chatEl();if(!el)return;
+  if(!el.dataset.mounted){
+   el.dataset.mounted='1';
+   el.innerHTML='<h2>Multiplayer chat</h2><p class="muted" id="veChatConnection" role="status"></p><div id="veChatChannels" style="display:flex;gap:6px;flex-wrap:wrap"></div><details style="margin:12px 0"><summary>Create private group</summary><form id="veChatCreate"><label>Group name<input name="title" maxlength="50" required></label><button class="small-button">Create group</button></form></details><div id="veChatControls"></div><div id="veChatMessages" role="log" aria-live="polite" style="max-height:340px;min-height:100px;overflow:auto;margin:10px 0;padding:8px;border:1px solid rgba(128,128,128,.3);border-radius:8px"></div><form id="veChatSend" hidden><label>Message<textarea name="body" maxlength="500" rows="2" required placeholder="Message your teammates"></textarea></label><button class="small-button">Send</button></form><p id="veChatNote" role="status"></p><details><summary>Privacy and safety</summary><p class="muted">Only chat with people you know. Keep personal details private. You can block members, leave chats or report messages.</p><div id="veChatSafety"></div></details>';
+   el.querySelector('[name=body]').value=chatDraft;
+   el.addEventListener('input',e=>{if(e.target.name==='body')chatDraft=e.target.value;});
+   el.querySelector('#veChatMessages').addEventListener('scroll',()=>{if(chatEl()===el)chatRender();},{passive:true});
+   el.addEventListener('submit',async e=>{
+    e.preventDefault();e.stopPropagation();
+    const f=e.target,d=new FormData(f),btn=f.querySelector('button');btn.disabled=true;
+    try{
+     if(f.id==='veChatSend'){const body=String(d.get('body')||'').trim();if(body&&await chatCommand('send',{text:body})){chatDraft='';if(chatEl())chatEl().querySelector('[name=body]').value='';const log=byId('veChatMessages');if(log)log.scrollTop=log.scrollHeight;}}
+     else if(f.id==='veChatCreate'){if(await chatCommand('create',{text:String(d.get('title')||'')}))f.reset();}
+     else if(f.id==='veChatInvite'){if(await chatCommand('invite',{target:String(d.get('target')||'')}))f.reset();}
+    }finally{btn.disabled=false;}
+   });
+   el.addEventListener('click',async e=>{
+    const target=e.target.closest('[data-chat]');if(!target)return;e.preventDefault();e.stopPropagation();
+    const type=target.dataset.chat;
+    if(type==='open'){
+     if(chatWorking){chatNote('Chat is syncing. Try again in a moment.');return;}
+     chatSelected=target.dataset.channel;chatDraft='';el.querySelector('[name=body]').value='';chatReadKey='';chatRender();await chatSync();return;
+    }
+    if(type==='leave'&&!confirm('Leave or decline this chat?'))return;
+    if(type==='block'&&!confirm('Block this member? Their messages and invitations will be hidden.'))return;
+    if(type==='report'&&!confirm('Report this message for review?'))return;
+    const extra=type==='report'?{id:Number(target.dataset.message),text:'other'}:type==='mute'?{flag:!chatCurrent()?.muted}:target.dataset.member?{target:target.dataset.member}:{};
+    target.disabled=true;try{await chatCommand(type,extra);}finally{target.disabled=false;}
+   });
+  }
+  chatRender();if(!chatState)void chatSync();
+ }
+ document.addEventListener('visibilitychange',()=>{if(active&&room&&!document.hidden&&!chatClosed){chatRender();void chatSync();}});
+ window.addEventListener('pagehide',chatStop);
+
  function page(){
-  if(active)return `<section class="setup-panel"><h1>Shared company</h1><p>All approved members can manage the company. Share the invite code only with people you trust.</p>${inviteCode?`<label>Team invite code<input id="teamCode" readonly value="${esc(inviteCode)}"></label><button class="small-button" data-action="match-copy">Copy code</button>`:'<p>Invite code unavailable.</p>'} <a class="secondary-button" href="#dashboard">Back to company</a><div id="teamRoster">${teamMembers()}</div></section>`;
+  if(active){queueMicrotask(chatMount);return `<section class="setup-panel"><h1>Shared company</h1><p>All approved members can manage the company. Share the invite code only with people you trust.</p>${inviteCode?`<label>Team invite code<input id="teamCode" readonly value="${esc(inviteCode)}"></label><button class="small-button" data-action="match-copy">Copy code</button>`:'<p>Invite code unavailable.</p>'} <a class="secondary-button" href="#dashboard">Back to company</a><div id="teamRoster">${teamMembers()}</div><section id="veChat" style="margin-top:24px"></section></section>`;}
   if(PRACTICE)return '<section class="setup-panel"><h1>Multiplayer</h1><a href="?practice=0#multiplayer">Open multiplayer outside practice</a></section>';
   queueMicrotask(loadLobby);
   return '<section class="setup-panel"><h1>Run one company together</h1><p>Share cash, products, staff, locations and the same week with approved teammates.</p><div id="teamLobbyData" aria-live="polite"><p>Checking your account…</p></div></section>';
@@ -101,7 +245,7 @@ const Multiplayer = (() => {
  function updateMembers(result){
   roster=result.members||[];requests=result.pending||[];inviteCode=result.inviteCode;me=result.me;
   const el=byId('teamRoster');
-  if(el&&!el.contains(document.activeElement))el.innerHTML=teamMembers();
+  if(el&&!el.contains(document.activeElement))el.innerHTML=teamMembers();if(chatEl())chatRender();
  }
  async function action(el){
   const action=el.dataset.action;
@@ -124,7 +268,7 @@ const Multiplayer = (() => {
   game=next;rev=result.rev;message('saveWarning','');show(location.hash.slice(1),notice);
  }
  function exit(messageText){
-  game=null;rev=0;main.inert=true;main.textContent=messageText;
+  chatStop();game=null;rev=0;main.inert=true;main.textContent=messageText;
   location.replace('?practice=0#multiplayer');
  }
  async function poll(){
@@ -158,7 +302,7 @@ const Multiplayer = (() => {
   }finally{main.inert=busy=false;}
  }
  async function start(){
-  byId('mode').innerHTML='<div class="mode-bar"><span id="teamStatus" role="status">Connecting…</span><a href="#multiplayer">Team members</a><a href="?practice=0#multiplayer">Back to multiplayer lobby</a></div>';
+  byId('mode').innerHTML='<div class="mode-bar"><span id="teamStatus" role="status">Connecting…</span><a id="teamChatLink" href="#multiplayer">Team &amp; chat</a><a href="?practice=0#multiplayer">Back to multiplayer lobby</a></div>';
   main.inert=true;
   try{
    room=sessionStorage.getItem(slot);
@@ -171,8 +315,9 @@ const Multiplayer = (() => {
    }
    window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=true;}});
    window.addEventListener('storage',e=>{if(e.key==='wix-visitor-7a91fed0-08bf-4a27-be69-041817c0d435'){try{if(JSON.parse(e.newValue||'null')?.role!=='member')exit('Signed out.');}catch{exit('Signed out.');}}});
-   await poll();setInterval(poll,4000);
+   await poll();if(!chatClosed){void chatSync();void chatConnect();}setInterval(poll,4000);
   }catch(e){exit(e.message||'Unable to connect.');}
  }
  return {active,start,page,action,submit:form=>enter(form==='matchHost'),leave(){},guide(){},save(clear){if(clear||busy||!rev)return false;write();return true;}};
 })();
+
