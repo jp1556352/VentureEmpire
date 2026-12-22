@@ -1,0 +1,1 @@
+revoke execute on function public.ve_team(text,bigint,jsonb) from public,anon,authenticated;
