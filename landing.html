@@ -26,13 +26,26 @@
     }
 })();
 </script>
+<style>
+.cost-reference{padding:56px 0}
+.cost-reference .section-heading{margin-bottom:24px}
+.cost-reference .cost-table-wrap{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel)}
+.cost-reference table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+.cost-reference th,.cost-reference td{padding:12px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.cost-reference thead th{background:var(--panel2);color:var(--muted);font-size:13px}
+.cost-reference tbody th{font-weight:650;width:37%}
+.cost-reference tbody td{color:var(--muted)}
+.cost-reference tbody strong{color:var(--accent);font-weight:700}
+.cost-reference tbody tr:last-child>*{border-bottom:0}
+@media(max-width:480px){.cost-reference th,.cost-reference td{padding:10px 12px}.cost-reference table{font-size:13px}.cost-reference tbody th{width:38%}}
+</style>
 </head>
 <body data-analytics-page="hub">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="header">
 <div class="shell nav">
 <a class="brand" href="landing.html" aria-label="VentureEmpire home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>VentureEmpire<span class="brand-dot">.</span></a>
-<nav aria-label="Main navigation"><a href="#simulation">The simulation</a><a href="#how">How it works</a><a href="#faq">FAQ</a></nav>
+<nav aria-label="Main navigation"><a href="#simulation">The simulation</a><a href="#how">How it works</a><a href="#costs">Costs &amp; rates</a><a href="#faq">FAQ</a></nav>
 <a class="button top-play" href="./#dashboard">Play VentureEmpire <span aria-hidden="true">↗</span></a>
 </div>
 </header>
@@ -109,6 +122,26 @@
 <section class="section modes"><div class="shell"><div class="section-heading"><div><p class="eyebrow">Choose your experience</p><h2>Play your way</h2></div></div>
 <div class="mode-grid"><article class="mode"><div class="mode-top"><span>Solo simulation</span><span class="mode-icon" aria-hidden="true">↗</span></div><h3>Your business.<br>Your rules.</h3><p>Build a company at your own pace and learn from each decision as you compete against simulated rivals.</p><a class="button primary" href="./#dashboard">Play VentureEmpire <span aria-hidden="true">↗</span></a></article>
 <article class="mode alt"><div class="mode-top"><span>Practice mode</span><span class="mode-icon" aria-hidden="true">↗</span></div><h3>Experiment.<br>Find your edge.</h3><p>Explore different strategies in a separate practice company without changing your main business.</p><a class="button secondary" href="./?practice=1#dashboard">Try practice mode <span aria-hidden="true">↗</span></a></article></div></div></section>
+<section id="costs" class="section cost-reference" aria-labelledby="costs-title"><div class="shell">
+<div class="section-heading"><div><h2 id="costs-title">Costs &amp; rates</h2></div><p>In-game charges, minimum budgets and set rules. Loan interest is fixed over the full term once agreed, not charged at that percentage every week.</p></div>
+<div class="cost-table-wrap"><table aria-labelledby="costs-title">
+<thead><tr><th scope="col">Item</th><th scope="col">Cost or rate</th></tr></thead>
+<tbody>
+<tr><th scope="row">Product development</th><td><strong>£100 minimum</strong> · You choose the budget for each product.</td></tr>
+<tr><th scope="row">Product research</th><td><strong>£2,000 / £4,000 / £7,500</strong> · Automation, premium edition and wider distribution respectively. Technology businesses pay 20% less.</td></tr>
+<tr><th scope="row">Marketing campaign</th><td><strong>£100 minimum</strong> · You choose the budget; each campaign runs for 4 weeks.</td></tr>
+<tr><th scope="row">Employee training</th><td><strong>£600 / £1,200 / £1,800</strong> · Successive training levels.</td></tr>
+<tr><th scope="row">Warehouse expansion</th><td><strong>£2,500 initially</strong> · Each previous warehouse expansion adds £1,000 to the next price.</td></tr>
+<tr><th scope="row">Manual batch discount</th><td><strong>10%</strong> · Food &amp; Drink businesses receive 20% instead.</td></tr>
+<tr><th scope="row">Auto-restock</th><td><strong>+5%</strong> · Premium on the normal batch cost.</td></tr>
+<tr><th scope="row">Loan interest under £10,000</th><td><strong>10%</strong> in a stable economy (8% in expansion, 12% in recession).</td></tr>
+<tr><th scope="row">Loan interest from £10,000</th><td><strong>15%</strong> in a stable economy (13% in expansion, 17% in recession).</td></tr>
+<tr><th scope="row">Tax rate and tax year</th><td><strong>No tax is deducted currently.</strong> Tax-year reporting at week 17; new purchases pause in weeks 15–17 and resume in week 18.</td></tr>
+<tr><th scope="row">UK branch expansion</th><td><strong>£12,000 initially</strong> · Each previous UK expansion adds £8,000. Unlocks at £500,000 company value; eligible flash sales cost £20,000.</td></tr>
+<tr><th scope="row">Overseas expansion</th><td><strong>£1,000,000 company value</strong> to unlock; entry fees vary by country and exchange rate.</td></tr>
+</tbody>
+</table></div>
+</div></section>
 <section id="faq" class="section faq"><div class="shell faq-grid"><div><p class="eyebrow">FAQ</p><h2>Good to know</h2><p>Everything you need to get started.</p></div><div class="accordion">
 <details><summary>What is VentureEmpire?</summary><p>VentureEmpire is a business-management simulation game where you build a virtual company and explore the challenges of running it.</p></details>
 <details><summary>Do I use real money?</summary><p>No. The company's money, markets and financial results are fictional and are used only as part of the simulation.</p></details>
