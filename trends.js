@@ -4,7 +4,7 @@
 // from a completed trading week in the current company's save.
 const Trends = (() => {
     const labels = { revenue: 'Revenue', profit: 'Profit', expenses: 'Costs', cash: 'Cash', share: 'Market share' };
-    const colours = { revenue: '#a3e635', profit: '#53e3c1', expenses: '#ffaf70', cash: '#7fbaff', share: '#bcadff' };
+    const colours = { revenue: '#B6FF45', profit: '#53e3c1', expenses: '#ffaf70', cash: '#7fbaff', share: '#bcadff' };
     const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
     const compact = new Intl.NumberFormat('en-GB', { notation: 'compact', maximumFractionDigits: 1 });
     let metric = 'revenue';
@@ -41,10 +41,10 @@ const Trends = (() => {
             <div class="plot-area" id="plotArea">
                 <svg viewBox="0 0 1000 180" preserveAspectRatio="none" aria-hidden="true">
                     <defs><linearGradient id="trendBarGradient" x1="0" y1="1" x2="0" y2="0">
-                        <stop stop-color="#4d8d3e"/><stop offset="1" stop-color="#c2fb75"/>
+                        <stop stop-color="#B6FF45"/><stop offset="1" stop-color="#B6FF45"/>
                     </linearGradient></defs>
-                    ${[8,49,90,131,172].map(n => `<path stroke="#34503d" d="M0 ${n} H1000"/>`).join('')}
-                    <path stroke="#779281" stroke-dasharray="5 5" d="M0 ${y(0)} H1000"/>
+                    ${[8,49,90,131,172].map(n => `<path stroke="#3B3B55" d="M0 ${n} H1000"/>`).join('')}
+                    <path stroke="#575775" stroke-dasharray="5 5" d="M0 ${y(0)} H1000"/>
                     ${data.map((v,i) => {
                         const step = 1000 / rows.length, width = Math.max(1,step * .78);
                         const top = Math.min(y(v),y(0)), height = Math.abs(y(v)-y(0));
