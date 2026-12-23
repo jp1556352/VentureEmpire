@@ -145,8 +145,8 @@ function bankPanel() {
             </div>
             <button data-action="payoff" ${game.money < sim.settlement(loan) ? 'disabled' : ''}>Pay off loan · ${cash(sim.settlement(loan))}</button>`
         : game.bankrupt ? '<p class="muted">Trading has stopped.</p>' : `
-            <p class="muted">Current offers are ${rateText(sim.loanRate(5000, game))} below £10,000 and ${rateText(sim.loanRate(10000, game))} from £10,000.
-                Rates are reviewed every four weeks and fixed for the full term when you borrow.
+            <p class="muted">${esc(game.difficulty)} difficulty: current offers are ${rateText(sim.loanRate(5000, game))} below £10,000 and ${rateText(sim.loanRate(10000, game))} from £10,000.
+                New rates depend on local difficulty and the economy (reviewed every four weeks). Your rate is fixed for the full term when you borrow.
                 Weekly payments come from ${esc(game.activeLocation)}. Paying early still costs the full interest.</p>
             <form id="loanApplication" class="setup-panel" novalidate>
                 <label for="loanPurpose">What will you use the money for?</label>
@@ -225,13 +225,14 @@ function marketAlert() {
 
 function taxYearPanel() {
     const report = sim.taxYearReport(game);
-    if (!report) return '';
     return `<section class="content-panel"><h2>Tax year summary</h2>
-        <p class="muted">Recorded results across all locations from ${sim.weekLabel(report.start)} to ${sim.weekLabel(report.end)}.</p>
+        <p class="muted">${esc(game.activeLocation)} · ${esc(game.difficulty)} difficulty · <strong>${sim.taxRate(game)}% local tax rate</strong>. Tax is paid from each local pot on positive tax-year profit at the end of week 17 each year.</p>
+        ${report ? `<p class="muted">Recorded results across all locations from ${sim.weekLabel(report.start)} to ${sim.weekLabel(report.end)}.</p>
         <div class="detail-grid compact-grid">
-            ${detail('Revenue', cash(report.revenue))}${detail('Expenses', cash(report.expenses))}
-            ${detail('Profit', cash(report.profit), tone(report.profit))}
-        </div></section>`;
+            ${detail('Revenue', cash(report.revenue))}${detail('Expenses before tax', cash(sim.round(report.expenses-report.tax)))}
+            ${detail('Profit before tax', cash(report.beforeTax), tone(report.beforeTax))}
+            ${detail('Tax paid', cash(report.tax))}${detail('Profit after tax', cash(report.profit), tone(report.profit))}
+        </div>` : '<p class="muted">Your first tax-year report will appear after week 17.</p>'}</section>`;
 }
 
 function researchPanel(p) {
