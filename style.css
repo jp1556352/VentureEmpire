@@ -1306,3 +1306,14 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 #trendRange { color: var(--text); }
 .secondary-button { background: var(--surface); border: 1px solid #575775; color: var(--text); }
 .secondary-button:hover { background: var(--surface-light); }
+
+/* Muted dark green cards; retain indigo navigation and controls. */
+:root { --card-surface: #25312F; }
+.welcome, .graphic-card, .stat-card, .journey-card, .setup-panel,
+.content-panel, .item-card, .empty-state, .current-site, .duel-table,
+#mapSummary, #trends,
+.dashboard-redesign .company-welcome, .dashboard-redesign .stat-card,
+.dashboard-redesign .content-panel, .dashboard-redesign .plot, #trends .plot,
+.dashboard-redesign .welcome-graphic .graphic-card {
+    background: var(--card-surface);
+}
