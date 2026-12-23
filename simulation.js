@@ -149,11 +149,29 @@ const Simulation = (() => {
     }
 
     const tactics = ['Growth', 'Value', 'Premium'];
+    // A name is tied to the entrant ID (its absolute arrival week), not the
+    // number of active firms. This keeps names unique even after rivals leave.
+    const challengerRoots = [
+        'Orbit', 'Summit', 'Atlas', 'Vertex', 'Horizon', 'Pioneer', 'Beacon', 'Lumen', 'Keystone', 'Meridian',
+        'Silverbrook', 'Oakridge', 'Redwood', 'Cobalt', 'Clearwater', 'Evergreen', 'Fernwood', 'Ironbridge',
+        'Crestwood', 'Highgate', 'Mapleford', 'Bluehaven', 'Falcon', 'Stonebridge', 'Ridgeway', 'Westfield',
+        'Cloudcrest', 'Marigold', 'Sandstone', 'Brookside', 'Eastpoint', 'Foxglove', 'Ashbourne', 'Windward',
+        'Copperleaf', 'Riverstone', 'Meadowbrook', 'Juniper', 'Harbourview', 'Starling', 'Amberline', 'Elmhurst',
+        'Glenmore', 'Whitestone', 'Cedarvale', 'Silverfern', 'Solstice', 'Northwind', 'Rainford', 'Fairhaven',
+        'Coralwood', 'Greenfield', 'Sable', 'Roseland', 'Kingsbridge', 'Larkspur', 'Springvale', 'Suncrest',
+        'Everstone', 'Dovetail'
+    ];
+    const challengerSuffixes = ['Group', 'Industries', 'Works', 'Collective', 'Holdings', 'Solutions', 'Partners', 'Trading'];
     function challengerName(week) {
-        const names = ['Orbit', 'Summit', 'Atlas', 'Vertex', 'Horizon', 'Pioneer', 'Beacon', 'Lumen', 'Keystone', 'Meridian'];
-        const index = Math.floor(week / 15) - 1;
-        const safeIndex = Math.max(0, index);
-        return names[safeIndex % names.length] + ' ' + (safeIndex < 10 ? 'Group' : 'Labs ' + Math.floor(safeIndex / 10));
+        const legacy = week % 15 !== 0;
+        const index = Math.max(0, Math.floor(week / (legacy ? 10 : 15)) - 1);
+        const root = challengerRoots[index % challengerRoots.length];
+        // Reserve a separate suffix for old 10-week entrants, which used to
+        // collide with 15-week entrants when their weeks rounded to one index.
+        const block = Math.floor(index / challengerRoots.length);
+        const suffix = legacy ? 'Enterprises' : challengerSuffixes[block % challengerSuffixes.length];
+        const cycle = Math.floor(block / (legacy ? 1 : challengerSuffixes.length));
+        return root + ' ' + suffix + (cycle ? ' ' + (cycle + 1) : '');
     }
 
     function rivals(industry, saved) {
@@ -170,7 +188,7 @@ const Simulation = (() => {
         }
         for (const r of byId.values()) {
             if (Number.isSafeInteger(r.entered) && r.entered > 0 && (r.entered % 10 === 0 || r.entered % 15 === 0) && r.id === 'entrant-' + r.entered) {
-                firms.push([r.id, text(r.name, challengerName(r.entered)), 45, 42, r.entered]);
+                firms.push([r.id, challengerName(r.entered), 45, 42, r.entered]);
             }
         }
         return firms.map(([id, name, rating, price, entered = 0], i) => {
@@ -1245,7 +1263,7 @@ const Simulation = (() => {
             shareholders: list(s.shareholders).map(x => ({ name: text(x.name), percent: number(x.percent) })),
             listed: Boolean(s.listed), shares: Math.max(1000, count(s.shares)),
             portfolio: [...new Map(list(s.portfolio).filter(h => /^(rival-[a-z]+|entrant-\d+)$/.test(h.id) && count(h.quantity) > 0)
-                .map(h => [h.id, { id: h.id, name: text(h.name), quantity: Math.min(1000, count(h.quantity)),
+                .map(h => [h.id, { id: h.id, name: h.id.startsWith('entrant-') ? challengerName(Number(h.id.slice(8))) : text(h.name), quantity: Math.min(1000, count(h.quantity)),
                     cost: round(Math.max(0, number(h.cost))), lastPrice: round(Math.max(0.01, number(h.lastPrice, 1))) }])).values()],
             sharePrice: Math.max(0, number(s.sharePrice)), index: Math.max(0, number(s.index, 100)) || 100,
             inflation: number(s.inflation, 2), rates: number(s.rates, 4), cycle: text(s.cycle, 'Stable'),
