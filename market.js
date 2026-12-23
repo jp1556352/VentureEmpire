@@ -5,7 +5,7 @@ const Market = (() => {
         ['rank','Rank',n => '#' + n], ['name','Company',n => esc(n)], ['difficulty','AI',n => n + '/5'],
         ['averagePrice','Avg price',n => cash(n)], ['reputation','Reputation',n => n.toFixed(2)], ['quality','Quality / 100',n => n.toFixed(1)],
         ['lines','Lines',number], ['lastSold','Last week',number], ['share','Share',n => n.toFixed(1) + '%'],
-        ['unitsSold','All units',number], ['revenue','Revenue',n => cash(n)], ['score','Score',number]
+        ['unitsSold','All units',number], ['revenue','Revenue',n => cash(n)], ['score','Market value',n => cash(n)]
     ];
     function number(n) { return units(n); }
     let rows, selected, sort, direction;
