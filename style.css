@@ -18,7 +18,7 @@
 }
 
 body {
-    background: var(--background);
+    background: #15152B;
     color: var(--text);
     font-family: 'DM Sans', sans-serif;
 }
