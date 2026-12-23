@@ -293,6 +293,7 @@ function weeklyResults(index = game.history.length - 1) {
             ${detail('Wages', cash(w.wages))}${detail('Trading result', cash(result), tone(result))}
         </div>
         ${w.principal ? `<p class="muted">Loan payment · ${cash(w.principal)} principal and ${cash(w.interest)} interest.</p>` : ''}
+        ${w.tax ? `<p class="muted">Tax year payment · ${cash(w.tax)}.</p>` : ''}
         ${w.news.map(item => `<p class="week-news">${esc(item)}</p>`).join('')}
         ${w.missed ? `<p class="negative">${units(w.missed)} orders lost because stock ran out. <a href="#warehouse">Restock</a></p>` : ''}
         <p class="muted">${w.missed ? '' : feedback} See Finances for one-off spending and total profit.</p>
@@ -594,7 +595,7 @@ function financesPage() {
         <section class="content-panel finance-panel">
             <div class="section-heading page-intro"><h2>Transaction history</h2>
                 <a class="secondary-button export-link" href="${esc(csvURL)}" download="${esc(filename)}">Export transactions (CSV)</a></div>
-            <p class="muted">This ledger covers ${esc(game.activeLocation)} only. Transfers, starting capital and loan principal are excluded from profit. Interest counts as a cost.
+            <p class="muted">This ledger covers ${esc(game.activeLocation)} only. Transfers, starting capital and loan principal are excluded from profit. Interest and tax payments count as costs.
                 Stored units count as an expense when sold, so your cash flow may differ from your profit.
                 ${f.trimmed ? 'The ledger and CSV contain the latest ' + units(f.transactions.length) + ' saved entries. Totals cover all weeks.' : ''}</p>
             <div class="transaction-list" id="ledger">${f.transactions.slice(0, 50).map(transactionRow).join('') || empty('No transactions yet', 'Your activity will appear here.')}</div>
@@ -603,9 +604,9 @@ function financesPage() {
 }
 
 function difficultyControl(level) {
-    return `<label for="difficulty">AI difficulty at this location</label>
-        <select id="difficulty">${Object.keys(sim.difficulties).map(d => `<option${d === level ? ' selected' : ''}>${d}</option>`).join('')}</select>
-        <p class="muted preview">Higher levels boost rival sales, increase pressure on demand and give new competitors a bigger lead.</p>`;
+    return `<label for="difficulty">Difficulty at this location</label>
+        <select id="difficulty">${Object.keys(sim.difficulties).map(d => `<option value="${d}"${d === level ? ' selected' : ''}>${d} · ${sim.difficulties[d].tax}% tax</option>`).join('')}</select>
+        <p class="muted preview">Difficulty controls rival strength, new loan rates and tax. Tax is charged on positive local profit at year end using this location's selected level. Existing loan terms do not change.</p>`;
 }
 
 function competitionPage() {
@@ -874,7 +875,7 @@ main.addEventListener('change', e => {
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
         game.difficulty = e.target.value;
-        finish('competition','AI difficulty at ' + game.activeLocation + ' changed to ' + game.difficulty + '.');
+        finish('competition','Difficulty at ' + game.activeLocation + ' changed to ' + game.difficulty + '.');
     }
 });
 document.querySelector('.sidebar nav').addEventListener('click', event => {
