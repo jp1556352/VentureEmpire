@@ -24,9 +24,20 @@ const Multiplayer = (() => {
   sessionStorage.removeItem(legacy);
   location.assign('?coop=1#dashboard');
  }
+ function deleteControls(id,vote,name='') {
+  if(!vote)return `<button type="button" class="secondary-button small-button" data-action="match-delete-start" data-room="${esc(id)}">Delete company</button>`;
+  if(vote.voted)return '<p class="muted" role="status">Your anonymous vote has been recorded.</p>';
+  return `<section role="status" aria-live="polite" style="border:1px solid currentColor;border-radius:8px;padding:12px;margin:8px 0">
+   <strong>${name?esc(name)+' · ':''}Would you like to delete your shared company?</strong>
+   <p class="muted">${vote.unanimous?'Every member must vote Yes.':'Any approved member voting Yes will permanently delete the shared company for everyone.'} Your vote is anonymous to teammates.</p>
+   <div class="button-row"><button type="button" class="small-button" data-action="match-delete-yes" data-room="${esc(id)}" data-vote="${esc(vote.id)}">Yes</button>
+   <button type="button" class="secondary-button small-button" data-action="match-delete-no" data-room="${esc(id)}" data-vote="${esc(vote.id)}">No</button></div></section>`;
+ }
+ function lobbyTeams(teams){
+  return teams.length?teams.map(t=>`<div class="business-save"><div><h3>${esc(t.name||'Shared company')}</h3><p class="muted">${t.approved?'Member':'Awaiting approval from all team members'}</p></div>${t.approved?`<div class="button-row"><button type="button" class="small-button" data-action="match-open" data-room="${esc(t.id)}">Open company</button>${deleteControls(t.id,t.deleteVote,t.name)}</div>`:''}</div>`).join(''):'<p class="muted">No multiplayer companies yet.</p>';
+ }
  function lobbyContent(teams) {
-  return `<h2>My multiplayer companies</h2>
-  ${teams.length?teams.map(t=>`<div class="business-save"><div><h3>${esc(t.name||'Shared company')}</h3><p class="muted">${t.approved?'Member':'Awaiting approval from all team members'}</p></div>${t.approved?`<button type="button" class="small-button" data-action="match-open" data-room="${esc(t.id)}">Open company</button>`:''}</div>`).join(''):'<p class="muted">No multiplayer companies yet.</p>'}
+  return `<h2>My multiplayer companies</h2><div id="teamLobbyCards">${lobbyTeams(teams)}</div>
   <button type="button" class="secondary-button small-button" data-action="match-refresh">Refresh teams</button>
         <details><summary class="small-button">Create shared company</summary>
         <form id="matchHost">
@@ -46,7 +57,7 @@ const Multiplayer = (() => {
 
  <p class="muted">New members must sign in and receive approval from every existing member. Your companies are saved to your account.</p>`;
  }
- async function loadLobby() {
+ async function loadLobby(quiet=false) {
   if(loadingLobby||!byId('teamLobbyData'))return;
   loadingLobby=true;
   const container=byId('teamLobbyData');
@@ -54,13 +65,19 @@ const Multiplayer = (() => {
    const data=await rpc('list');
    if(!container.isConnected)return;
    memberReady=true;
-   container.innerHTML=lobbyContent(Array.isArray(data.teams)?data.teams:[]);
+   const teams=Array.isArray(data.teams)?data.teams:[];
+   const cards=byId('teamLobbyCards'),html=lobbyTeams(teams);
+   if(cards){if(cards.dataset.lastHtml!==html&&!cards.contains(document.activeElement)){cards.innerHTML=html;cards.dataset.lastHtml=html;}}
+   else{container.innerHTML=lobbyContent(teams);byId('teamLobbyCards').dataset.lastHtml=html;}
+   const deleted=sessionStorage.getItem('veTeamDeletedNotice');if(deleted){sessionStorage.removeItem('veTeamDeletedNotice');message('notice',deleted);}
   }catch(e){
+   if(quiet&&byId('teamLobbyCards')&&e.status!==401)return;
    memberReady=false;
    if(!container.isConnected)return;
    container.innerHTML=e.status===401?'<p>Sign in to your VentureEmpire account to create or join a multiplayer company.</p><a class="secondary-button" href="#sign-in">Sign in / My Businesses</a>':'<p role="alert">Could not load your teams. Check your connection and try again.</p><button type="button" data-action="match-refresh">Retry</button>';
   }finally{loadingLobby=false;if(container!==byId('teamLobbyData')&&byId('teamLobbyData'))void loadLobby();}
  }
+ if(!active)setInterval(()=>{if(!busy&&!document.hidden&&byId('teamLobbyData'))void loadLobby(true);},4000);
  function teamMembers() {
   return `<h2>Team members (${roster.length})</h2><div class="business-saves">${roster.map(m=>`<div class="business-save"><div><h3>${esc(m.name)}${m.id===me?' (you)':''}</h3><p class="muted">Member · joined ${esc(new Date(m.joinedAt).toLocaleDateString('en-GB'))}</p></div></div>`).join('')}</div>
   <h2>Join requests (${requests.length})</h2>${requests.length?requests.map(m=>`<div class="business-save"><div><h3>${esc(m.name)}</h3><p class="muted">${m.voted?'You approved · awaiting other members':'Approval needed from all members'}</p></div><div class="button-row"><button type="button" class="small-button" data-action="match-approve" data-member="${esc(m.id)}" ${m.voted?'disabled':''}>Approve</button><button type="button" class="secondary-button" data-action="match-reject" data-member="${esc(m.id)}">Decline</button></div></div>`).join(''):'<p class="muted">No pending requests.</p>'}`;
@@ -210,7 +227,7 @@ const Multiplayer = (() => {
  window.addEventListener('pagehide',chatStop);
 
  function page(){
-  if(active){queueMicrotask(chatMount);return `<section class="setup-panel"><h1>Shared company</h1><p>All approved members can manage the company. Share the invite code only with people you trust.</p>${inviteCode?`<label>Team invite code<input id="teamCode" readonly value="${esc(inviteCode)}"></label><button class="small-button" data-action="match-copy">Copy code</button>`:'<p>Invite code unavailable.</p>'} <a class="secondary-button" href="#dashboard">Back to company</a><div id="teamRoster">${teamMembers()}</div><section id="veChat" style="margin-top:24px"></section></section>`;}
+  if(active){queueMicrotask(chatMount);return `<section class="setup-panel"><h1>Shared company</h1><p>All approved members can manage the company. Share the invite code only with people you trust.</p>${inviteCode?`<label>Team invite code<input id="teamCode" readonly value="${esc(inviteCode)}"></label><button class="small-button" data-action="match-copy">Copy code</button>`:'<p>Invite code unavailable.</p>'} <a class="secondary-button" href="#dashboard">Back to company</a><div class="button-row"><button type="button" class="secondary-button small-button" data-action="match-delete-start" data-room="${esc(room)}">Delete company</button></div><div id="teamRoster">${teamMembers()}</div><section id="veChat" style="margin-top:24px"></section></section>`;}
   if(PRACTICE)return '<section class="setup-panel"><h1>Multiplayer</h1><a href="?practice=0#multiplayer">Open multiplayer outside practice</a></section>';
   queueMicrotask(loadLobby);
   return '<section class="setup-panel"><h1>Run one company together</h1><p>Share cash, products, staff, locations and the same week with approved teammates.</p><div id="teamLobbyData" aria-live="polite"><p>Checking your account…</p></div></section>';
@@ -244,6 +261,7 @@ const Multiplayer = (() => {
  }
  function updateMembers(result){
   roster=result.members||[];requests=result.pending||[];inviteCode=result.inviteCode;me=result.me;
+  const notice=byId('teamDeleteNotice');if(notice){const html=result.deleteVote?deleteControls(room,result.deleteVote):'';if(notice.dataset.lastHtml!==html){notice.innerHTML=html;notice.dataset.lastHtml=html;}}
   const el=byId('teamRoster');
   if(el&&!el.contains(document.activeElement))el.innerHTML=teamMembers();if(chatEl())chatRender();
  }
@@ -251,6 +269,22 @@ const Multiplayer = (() => {
   const action=el.dataset.action;
   if(action==='match-refresh'){void loadLobby();return;}
   if(action==='match-open'){if(memberReady)openTeam(el.dataset.room);return;}
+  if(['match-delete-start','match-delete-yes','match-delete-no'].includes(action)){
+   const target=el.dataset.room;
+   if(busy||!uuid(target)||(active&&target!==room))return;
+   if(action!=='match-delete-start'&&!uuid(el.dataset.vote))return;
+   busy=true;el.disabled=true;
+   try{
+    const result=await rpc(action.replace('match-delete-','delete_'),{room:target,candidate:el.dataset.vote||null,expected:active?rev:null});
+    if(result.deleted){
+     if(active){exit('Shared company deleted.');return;}
+     message('notice','Shared company deleted.');
+    }else if(active){updateMembers(result);if(action!=='match-delete-start')message('notice','Anonymous vote recorded.');}
+    else if(action!=='match-delete-start')message('notice','Anonymous vote recorded.');
+   }catch(e){if(active&&e.message==='Shared company deleted'){exit('Shared company deleted.');return;}message('notice',e.message,'error');}
+   finally{busy=false;el.disabled=false;if(!active){el.blur();void loadLobby();}}
+   return;
+  }
   if(action==='match-copy'){
    const field=byId('teamCode');if(!field)return;
    try{await navigator.clipboard.writeText(field.value);message('notice','Code copied.');}catch{field.select();message('notice','Copy the selected code manually.');}
@@ -268,7 +302,7 @@ const Multiplayer = (() => {
   game=next;rev=result.rev;message('saveWarning','');show(location.hash.slice(1),notice);
  }
  function exit(messageText){
-  chatStop();game=null;rev=0;main.inert=true;main.textContent=messageText;
+  chatStop();sessionStorage.removeItem(slot);sessionStorage.removeItem(legacy);if(messageText==='Shared company deleted.')sessionStorage.setItem('veTeamDeletedNotice',messageText);game=null;rev=0;main.inert=true;main.textContent=messageText;
   location.replace('?practice=0#multiplayer');
  }
  async function poll(){
@@ -284,7 +318,7 @@ const Multiplayer = (() => {
    }
    status('Team synced');main.inert=false;
   }catch(e){
-   if(e.status===401||e.status===403){exit('Your multiplayer session needs approval or sign-in.');return;}
+   if(e.status===401||e.status===403){exit(e.message==='Shared company deleted'?'Shared company deleted.':'Your multiplayer session needs approval or sign-in.');return;}
    if(!busy&&before===rev)status('Unable to sync · retrying');
   }finally{polling=false;}
  }
@@ -297,12 +331,13 @@ const Multiplayer = (() => {
    else rev=result.rev;
    status('Team synced');
   }catch(e){
-   if(e.status===401||e.status===403){exit('Sign in to continue playing.');return;}
+   if(e.status===401||e.status===403){exit(e.message==='Shared company deleted'?'Shared company deleted.':'Sign in to continue playing.');return;}
    status('Save unconfirmed · reconnecting');message('saveWarning','Check the latest team progress before retrying.','error');rev=0;game=null;main.textContent='Reconnecting…';
   }finally{main.inert=busy=false;}
  }
  async function start(){
-  byId('mode').innerHTML='<div class="mode-bar"><span id="teamStatus" role="status">Connecting…</span><a id="teamChatLink" href="#multiplayer">Team &amp; chat</a><a href="?practice=0#multiplayer">Back to multiplayer lobby</a></div>';
+  byId('mode').innerHTML='<div class="mode-bar"><span id="teamStatus" role="status">Connecting…</span><a id="teamChatLink" href="#multiplayer">Team &amp; chat</a><a href="?practice=0#multiplayer">Back to multiplayer lobby</a></div><div id="teamDeleteNotice"></div>';
+  byId('teamDeleteNotice').addEventListener('click',e=>{const el=e.target.closest('button[data-action]');if(el)void action(el);});
   main.inert=true;
   try{
    room=sessionStorage.getItem(slot);

@@ -23,9 +23,9 @@ Deno.serve(async req=>{
   const raw=await req.text();
   if(raw.length>1600000)return reply({error:'Company save too large'},413);
   let b;try{b=JSON.parse(raw)}catch{return reply({error:'Invalid request'},400)}
-  if(!b||!['list','create','join','fetch','save','approve','reject'].includes(b.action))return reply({error:'Invalid request'},400);
-  if(['fetch','save','approve','reject'].includes(b.action)&&!uuid(b.room))return reply({error:'Invalid team'},400);
-  if(['approve','reject'].includes(b.action)&&!uuid(b.candidate))return reply({error:'Invalid request'},400);
+  if(!b||!['list','create','join','fetch','save','approve','reject','delete_start','delete_yes','delete_no'].includes(b.action))return reply({error:'Invalid request'},400);
+  if(['fetch','save','approve','reject','delete_start','delete_yes','delete_no'].includes(b.action)&&!uuid(b.room))return reply({error:'Invalid team'},400);
+  if(['approve','reject','delete_yes','delete_no'].includes(b.action)&&!uuid(b.candidate))return reply({error:'Invalid request'},400);
   const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if(!service)return reply({error:'Team service unavailable'},503);
   const name=typeof member.profile?.nickname==='string'?member.profile.nickname:'Player '+member.id.slice(0,8);
