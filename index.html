@@ -181,6 +181,105 @@ if (choice === 'accepted') {
 }
 </script>
 
+<style>
+#cookie-consent {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, 85vw);
+  background: #15152B;
+  color: white;
+  padding: 24px;
+  border: 1px solid #444;
+  border-radius: 14px;
+  z-index: 999999;
+  box-shadow: 0 8px 30px #0008;
+}
+#cookie-consent button {
+  padding: 12px 18px;
+  margin: 5px;
+  background: #a3e635;
+  color: black;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+</style>
+
+<div id="cookie-consent" hidden
+     role="dialog" aria-label="Cookie preferences">
+
+  <h2>Privacy & Cookie Preferences</h2>
+
+  <h3>Essential — Always enabled</h3>
+  <ul>
+    <li>Account authentication</li>
+    <li>Saving game progress</li>
+    <li>Necessary security features</li>
+    <li>Remembering privacy preferences</li>
+  </ul>
+
+  <h3>Optional — Analytics</h3>
+  <ul>
+    <li>Approximate country and city</li>
+    <li>Device and browser categories</li>
+    <li>Page views and visitor counts</li>
+    <li>Visit duration</li>
+    <li>Traffic sources</li>
+  </ul>
+
+  <p>Rejecting analytics will not affect
+  your ability to play VentureEmpire.</p>
+
+  <button onclick="saveConsent('accepted')">
+    Accept analytics
+  </button>
+
+  <button onclick="saveConsent('rejected')">
+    Essential only
+  </button>
+
+</div>
+
+<button onclick="resetConsent()">
+  Privacy preferences
+</button>
+
+<script>
+const consentKey = 've-cookie-consent';
+
+function loadAnalytics() {
+  if (document.getElementById('wix-site-script')) return;
+
+  const script = document.createElement('script');
+  script.id = 'wix-site-script';
+  script.src = 'https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js';
+  script.dataset.clientId = '7a91fed0-08bf-4a27-be69-041817c0d435';
+  script.async = true;
+  document.head.appendChild(script);
+}
+
+function saveConsent(choice) {
+  localStorage.setItem(consentKey, choice);
+  location.reload();
+}
+
+function resetConsent() {
+  localStorage.removeItem(consentKey);
+  location.reload();
+}
+
+const consent = localStorage.getItem(consentKey);
+
+if (consent === 'accepted') {
+  loadAnalytics();
+} else if (consent !== 'rejected') {
+  document.getElementById('cookie-consent').hidden = false;
+}
+</script>
+
 </body>
 </html>
 
