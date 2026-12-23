@@ -31,7 +31,7 @@ body {
 .sidebar {
     width: 245px;
     padding: 32px 22px;
-    background: #10151e;
+    background: #15152B;
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
