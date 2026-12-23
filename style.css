@@ -100,7 +100,7 @@ nav a.active {
 .main-content {
     flex: 1;
     padding: 35px 48px;
-    max-width: 1600px;
+    max-width: none;
 }
 
 .topbar {
