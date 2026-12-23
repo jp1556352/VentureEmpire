@@ -11,7 +11,7 @@ function strategyPage() {
         ${btn('invest',i,'Accept investment',s.listed || s.ownership-o.percent<50)}`));
     const rivalCards = game.competitors.map((r,i) => card(r.name, `<p class="muted">${esc(r.strategy)} strategy ·
         ${units(r.lines)} products · ${cash(r.revenue)} lifetime sales.</p>
-        ${btn('acquire',i,s.acquisitions.includes(r.id) ? 'Acquired' : 'Acquire · ' + cash(sim.strategyAPI.acquisitionPrice ? sim.strategyAPI.acquisitionPrice(game,i) : 0),s.acquisitions.includes(r.id)||sim.transferableCash(game)<api.acquisitionPrice(game,i))}`));
+        ${btn('acquire',i,r.bankrupt ? 'Closed' : s.acquisitions.includes(r.id) ? 'Acquired' : 'Acquire · ' + cash(sim.strategyAPI.acquisitionPrice ? sim.strategyAPI.acquisitionPrice(game,i) : 0),r.bankrupt||s.acquisitions.includes(r.id)||sim.transferableCash(game)<api.acquisitionPrice(game,i))}`));
     const supplierCards = api.suppliers.map((v,i) => card(v.name, `<p class="muted">Unit cost ${Math.round(v.factor*100)}% of base ·
         ${sim.deliveryWeeks(game,v)} week${sim.deliveryWeeks(game,v) === 1 ? '' : 's'} · ${Math.round(v.reliability*100)}% delivery reliability.</p>
         ${btn('supplier',i,s.supplier===i ? 'Selected' : 'Select supplier',s.supplier===i)}`));

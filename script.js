@@ -621,6 +621,7 @@ function competitionPage() {
             <div class="detail-grid compact-grid">
                 ${detail('Sales revenue', cash(r.revenue))}${detail('Units sold', units(r.unitsSold))}
                 ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Market value', cash(r.score))}
+                ${r.player ? '' : detail('Cash balance', cash(r.cash)) + detail('Last week profit', cash(r.lastProfit)) + detail('Stock', units(r.stock)) + detail('Trading profit to date', cash(r.profit))}
             </div>
             ${!r.player ? `<p class="muted">${esc(r.move)} · Learning ${Math.round((r.learning || 0) * 100)}% · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
             ${total ? `<div class="market-share"><span>Last week · ${units(r.lastSold)} sold</span><strong>${share.toFixed(1)}% share</strong></div>
@@ -629,8 +630,8 @@ function competitionPage() {
     });
     return header('MARKET POSITION', 'Competition') + `
         <section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are #${position} of ${rankings.length}</h2>
-            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 15) * 15)}</strong> and every 15 weeks after that. Each new rival starts with at least 30% more market value than you. Once there are more than 10 active rivals, the lowest-ranked rival exits.</p>
-            <p class="muted">AI rivals learn from better-performing competitors, copy successful strategies and become more efficient over time. They can respond with price cuts or new launches.
+            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 15) * 15)}</strong> and every 15 weeks after that. Each new rival starts with at least 30% more market value than you. Once there are more than 10 active rivals, the lowest-ranked existing rival exits.</p>
+            <p class="muted">AI rivals manage cash, manufacture stock, pay operating costs and invest when affordable. They learn from profitable rivals, respond to prices and can close if they cannot pay their costs for three weeks.
                 Market value is calculated from total sales revenue plus £20 per unit sold and £100 per reputation point.</p>
             <a class="inline-link" href="#market">View market map &amp; spreadsheet ↗</a>
         </section>

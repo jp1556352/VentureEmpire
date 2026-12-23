@@ -202,9 +202,27 @@ const Simulation = (() => {
                 strategy: text(r.strategy, tactics[i % tactics.length]),
                 tactic: tactics.includes(r.tactic) ? r.tactic : tactics.includes(r.strategy) ? r.strategy : tactics[i % tactics.length],
                 learning: clamp(number(r.learning), 1),
-                lastSold: count(r.lastSold)
+                lastSold: count(r.lastSold),
+                ...rivalFinances(r, industry)
             };
         });
+    }
+
+    function rivalFinances(r, industry) {
+        const base = 42 * sector({industry}).scale;
+        const opening = round(12000 + Math.min(100000, Math.max(0, number(r.revenue)) * 0.12));
+        const stock = count(r.stock);
+        return {
+            cash: round(Math.max(0, number(r.cash, opening))),
+            stock, stockValue: stock ? round(Math.max(0, number(r.stockValue, stock * base * 0.45))) : 0,
+            expenses: round(Math.max(0, number(r.expenses))),
+            profit: round(number(r.profit)),
+            lastRevenue: round(Math.max(0, number(r.lastRevenue))),
+            lastExpenses: round(Math.max(0, number(r.lastExpenses))),
+            lastProfit: round(number(r.lastProfit)),
+            lastDemand: count(r.lastDemand), lastPrice: round(Math.max(0, number(r.lastPrice))),
+            cashShortWeeks: Math.min(3, count(r.cashShortWeeks)), bankrupt: Boolean(r.bankrupt)
+        };
     }
 
     function restoreResult(last) {
@@ -861,10 +879,17 @@ const Simulation = (() => {
         return round((35 + Math.min(35, Math.sqrt(budget) / 5)) * quality * scale);
     }
 
-    // Retained for compatibility; competition no longer reduces player demand by a blanket percentage.
-    const rivalPressure = () => 0;
+    const activeRivals = game => game.competitors.filter(r => !r.bankrupt && !game.strategy.acquisitions.includes(r.id));
 
-    const activeRivals = game => game.competitors.filter(r => !game.strategy.acquisitions.includes(r.id));
+    function rivalPressure(game) {
+        const base = marketPrice(game);
+        const strength = activeRivals(game).reduce((sum, r) => sum +
+            (0.35 + r.reputation / 100) *
+            Math.max(0.5, Math.min(1.5, base / r.averagePrice)) *
+            (1 + Math.min(0.4, (r.lines - 1) * 0.08)) *
+            (1 + r.learning * 0.3), 0);
+        return Math.min(0.45, strength * 0.045 * difficultyOf(game).pressure);
+    }
 
     const marketValue = r => round(r.revenue + r.unitsSold * 20 + r.reputation * 100);
 
@@ -889,11 +914,12 @@ const Simulation = (() => {
             reputation, averagePrice,
             unitsSold, lastSold, revenue,
             lines: Math.max(2, game.products.length), move: 'Entered the market', strategy: tactics[game.competitors.length % 3],
-            tactic: tactics[game.competitors.length % 3], learning: 0
+            tactic: tactics[game.competitors.length % 3], learning: 0,
+            ...rivalFinances({ revenue }, game.industry)
         });
         week.news.push(name + ' entered the market ahead of you. Check Competition to see the gap.');
         while (activeRivals(game).length > 10) {
-            const lowest = rankings(game).filter(r => !r.player).pop();
+            const lowest = rankings(game).filter(r => !r.player && r.entered !== game.week).pop();
             game.competitors = game.competitors.filter(r => r.id !== lowest.id);
             week.news.push(lowest.name + ' exited the market as the lowest-ranked competitor.');
         }
@@ -903,41 +929,86 @@ const Simulation = (() => {
         return 42 * sector(game).scale;
     }
 
-    function tradeRivals(game, playerSales, random) {
+    function rivalExpense(r, amount) {
+        r.cash = round(r.cash - amount);
+        r.lastExpenses = round(r.lastExpenses + amount);
+    }
+
+    function tradeRivals(game, week, random) {
+        const playerSales = week.sold;
         const pressure = Math.min(0.35, playerSales / 300);
         const base = marketPrice(game);
         const prices = game.products.filter(p => p.active).map(p => p.price);
         const playerPrice = prices.length ? Math.min(...prices) : base;
         for (const [index, rival] of game.competitors.entries()) {
+            rival.lastSold = 0;
+            rival.lastRevenue = rival.lastExpenses = rival.lastProfit = 0;
+            if (rival.bankrupt || game.strategy.acquisitions.includes(rival.id)) continue;
             const style = tactics.includes(rival.tactic) ? tactics.indexOf(rival.tactic) : index % tactics.length;
             const tactic = rival.tactic = tactics[style];
             rival.strategy = game.strategy.cycle === 'Recession' ? 'Cost control' : tactic;
-            const appeal = Math.max(0.8, Math.min(1.35, base / rival.averagePrice)) *
+            const price = rival.averagePrice;
+            const appeal = Math.max(0.8, Math.min(1.35, base / price)) *
                 (tactic === 'Growth' ? 1.08 : tactic === 'Value' ? 1.04 : 0.96);
             const variety = 1 + Math.min(0.35, (rival.lines - 1) * 0.04);
             const skill = difficultyOf(game).sales * (1 + (rivalRating(game, rival) - difficultyOf(game).stars) * 0.08) *
-                (1 + clamp(number(rival.learning), 1) * 0.8);
-            const units = game.strategy.acquisitions.includes(rival.id) ? 0 : Math.floor((11 + rival.reputation / 4 + random() * 12) * (1 - pressure) *
-                skill * appeal * variety / Math.pow(sector(game).scale, 0.9));
+                (1 + rival.learning * 0.8);
+            const demand = Math.max(0, Math.floor((11 + rival.reputation / 4 + random() * 12) * (1 - pressure) *
+                skill * appeal * variety * economyDemand(game) * (events[game.event]?.demand || 1) / Math.pow(sector(game).scale, 0.9)));
+            const unitCost = Math.max(0.01, round(base * [0.45, 0.38, 0.55][style] * economyFactor(game) * (events[game.event]?.cost || 1) * (1 - rival.learning * 0.15)));
+            const overhead = round(55 + rival.lines * 22);
+            const paid = Math.min(rival.cash, overhead);
+            rivalExpense(rival, paid);
+            // Forecast from last week's demand, retain unsold inventory, and pay for manufacturing up front.
+            const planning = { Expert: 0.65, High: 0.5, Standard: 0.35, Easy: 0.15 }[normalizeDifficulty(game.difficulty)];
+            const expected = (11 + rival.reputation / 4 + 6) * (1 - pressure) * skill * appeal * variety *
+                economyDemand(game) * (events[game.event]?.demand || 1) / Math.pow(sector(game).scale, 0.9);
+            const forecast = Math.ceil((rival.lastDemand ? rival.lastDemand * (1 - planning) + expected * planning : expected) *
+                (style === 0 ? 1.15 : 1.03));
+            const targetStock = Math.max(0, forecast - rival.stock);
+            const produced = Math.min(targetStock, Math.floor(rival.cash / unitCost));
+            const productionCost = round(produced * unitCost);
+            rival.cash = round(rival.cash - productionCost);
+            rival.stock += produced;
+            rival.stockValue = round(rival.stockValue + productionCost);
+            const units = Math.min(demand, rival.stock);
+            const costOfSales = units ? round(rival.stockValue * units / rival.stock) : 0;
+            rival.stock -= units;
+            rival.stockValue = round(rival.stockValue - costOfSales);
+            rival.lastExpenses = round(rival.lastExpenses + costOfSales);
             rival.lastSold = units;
+            rival.lastDemand = demand;
+            rival.lastPrice = price;
+            rival.lastRevenue = round(units * price);
+            rival.cash = round(rival.cash + rival.lastRevenue);
             rival.unitsSold += units;
-            rival.revenue = round(rival.revenue + units * rival.averagePrice);
+            rival.revenue = round(rival.revenue + rival.lastRevenue);
             rival.reputation = round(Math.min(100, rival.reputation + units * 0.035));
 
-            // Rival moves are visible before the player sets next week's prices.
             const cycle = game.strategy.cycle === 'Recession' ? 0.93 :
                 game.strategy.cycle === 'Expansion' && style === 0 ? 1.06 : 1;
             const target = base * [0.94, 0.78, 1.12][style] * cycle;
-            if ((game.week + index * 2) % 6 === 0) {
+            const floor = Math.max(base * 0.55, unitCost * (game.difficulty === 'Expert' ? 1.25 : 1.15));
+            const launchCost = round(400 + base * 12);
+            if ((game.week + index * 2) % 6 === 0 && units >= Math.max(1, forecast * 0.7) &&
+                rival.cash >= launchCost + overhead * 4 && rival.lines < 30 && !purchasesFrozen(game.week)) {
+                rivalExpense(rival, launchCost);
                 rival.lines++;
                 rival.move = 'Launched product ' + rival.lines;
-                rival.averagePrice = round(target * 1.05);
-            } else if (prices.length && (playerSales > units || playerPrice < rival.averagePrice || style === 1)) {
-                rival.averagePrice = round(Math.max(base * 0.55, Math.min(target, playerPrice * 0.95)));
+                rival.averagePrice = round(Math.max(floor, target * 1.05));
+            } else if (prices.length && (playerSales > units || playerPrice < price || style === 1)) {
+                rival.averagePrice = round(Math.max(floor, Math.min(target, playerPrice * 0.95)));
                 rival.move = rival.averagePrice < playerPrice ? 'Undercutting your price' : 'Holding a price floor';
             } else {
-                rival.averagePrice = round(target);
+                rival.averagePrice = round(Math.max(floor, target));
                 rival.move = style === 2 ? 'Premium pricing' : 'Standard pricing';
+            }
+            rival.cashShortWeeks = paid < overhead || (demand > 0 && units === 0 && rival.cash < unitCost) ?
+                Math.min(3, rival.cashShortWeeks + 1) : 0;
+            if (rival.cashShortWeeks >= 3) {
+                rival.bankrupt = true;
+                rival.move = 'Closed due to insolvency';
+                week.news.push(rival.name + ' closed due to insolvency.');
             }
         }
     }
@@ -1123,7 +1194,7 @@ const Simulation = (() => {
         if (seasonal) week.news.push('Fashion season · 40% more demand.');
         const quality = 1 + Math.min(0.4, 0.12 * staff('Quality assurance'));
         const perProduct = (plan.demand || 1) * (seasonal ? 1.4 : 1) * (event.demand || 1) *
-            (season?.demand || 1) * reach * quality * customers / Math.max(1, active.length);
+            (season?.demand || 1) * reach * quality * customers * (1 - rivalPressure(game)) / Math.max(1, active.length);
         let carry = 0;
         for (const p of game.products) {
             p.lastSold = 0;
@@ -1164,8 +1235,13 @@ const Simulation = (() => {
         const taper = Math.max(0.4, 1 - Math.max(0, previous - 60) * 0.015);
         game.reputation = round(Math.min(100, previous + (publicity + reputationGain) * taper));
         week.reputationChange = round(game.reputation - previous);
-        tradeRivals(game, week.sold, random);
+        tradeRivals(game, week, random);
         rivalStrategy(game);
+        for (const r of game.competitors) {
+            r.lastProfit = round(r.lastRevenue - r.lastExpenses);
+            r.expenses = round(r.expenses + r.lastExpenses);
+            r.profit = round(r.profit + r.lastProfit);
+        }
         learnFromRivals(game);
         enterRival(game, week);
         closeSupply(game, week, random);
@@ -1495,11 +1571,12 @@ const Simulation = (() => {
     }
     function rivalStrategy(game) {
         for (const [i,r] of game.competitors.entries()) {
-            if (game.strategy.acquisitions.includes(r.id)) continue;
+            if (r.bankrupt || game.strategy.acquisitions.includes(r.id)) continue;
             const style = tactics.includes(r.tactic) ? tactics.indexOf(r.tactic) : i % tactics.length;
-            if (game.week % (4+style) === 0) {
+            const cost = round(180 + marketPrice(game) * 4);
+            if (game.week % (4+style) === 0 && r.cash >= cost + 400 && !purchasesFrozen(game.week)) {
+                rivalExpense(r, cost);
                 r.reputation = Math.min(100, round(r.reputation + 1 + style));
-                if (game.strategy.cycle === 'Expansion' && style === 0) r.lines++;
                 r.move = r.strategy + ' investment';
             }
         }
@@ -1510,19 +1587,18 @@ const Simulation = (() => {
         const rivals = activeRivals(game);
         if (rivals.length < 2) return;
         const observations = rivals.map(r => ({
-            r, performance: r.lastSold * r.averagePrice, tactic: r.tactic, lines: r.lines
+            r, performance: r.lastProfit, tactic: r.tactic, lines: r.lines
         })).sort((a,b) => b.performance - a.performance);
         const leader = observations[0];
         if (leader.performance <= 0) return;
         const speed = { Expert: 0.08, High: 0.06, Standard: 0.04, Easy: 0.025 }[normalizeDifficulty(game.difficulty)];
         for (const peer of observations.slice(1)) {
-            const gap = 1 - peer.performance / leader.performance;
+            const gap = Math.min(2, 1 - peer.performance / leader.performance);
             if (gap <= 0.03) continue;
             const before = clamp(number(peer.r.learning), 1);
             peer.r.learning = round(Math.min(1, before + speed * (0.5 + gap)));
             if (game.week % 3 === 0) {
                 peer.r.tactic = leader.tactic;
-                if (peer.r.lines < leader.lines) peer.r.lines++;
                 peer.r.move = 'Learning from ' + leader.r.name;
             } else if (peer.r.learning > before) {
                 peer.r.move += ' · Improving operations';
@@ -1532,7 +1608,7 @@ const Simulation = (() => {
 
     function acquire(game, index) {
         const r = game.competitors[index], s = game.strategy;
-        if (!canPurchase(game) || !r || s.acquisitions.includes(r.id)) return false;
+        if (!canPurchase(game) || !r || r.bankrupt || s.acquisitions.includes(r.id)) return false;
         const price = acquisitionPrice(game, index);
         if (transferableCash(game) < price) return false;
         transaction(game, 'Acquisition: ' + r.name, -price, true, false);
