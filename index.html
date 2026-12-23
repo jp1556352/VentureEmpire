@@ -98,6 +98,89 @@
     <script src="public-businesses.js?v=unique2" defer></script>
     <script src="cloud-saves.js?v=snapshot1" defer></script>
     <script src="script.js?v=marketValue1" defer></script>
+    
+<style>
+#cookie-consent {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 85vw);
+  background: #15152B;
+  color: white;
+  padding: 24px;
+  border: 1px solid #444;
+  border-radius: 14px;
+  z-index: 999999;
+  box-shadow: 0 8px 30px #0008;
+}
+#cookie-consent button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+.cookie-choice {
+  background: #a3e635;
+  color: black;
+}
+</style>
+
+<div id="cookie-consent" hidden
+     role="dialog" aria-label="Cookie preferences">
+  <h2>Cookie preferences</h2>
+  <p>VentureEmpire uses optional analytics
+  to understand website traffic and improve
+  the game. Accepting enables Wix analytics
+  and its associated functional storage.</p>
+
+  <button class="cookie-choice"
+    onclick="saveCookieChoice('accepted')">
+    Accept analytics
+  </button>
+
+  <button class="cookie-choice"
+    onclick="saveCookieChoice('rejected')">
+    Reject analytics
+  </button>
+</div>
+
+<button onclick="changeCookieChoice()">
+  Cookie preferences
+</button>
+
+<script>
+function loadWixAnalytics() {
+  if (document.getElementById('wix-site-script')) return;
+
+  const script = document.createElement('script');
+  script.id = 'wix-site-script';
+  script.src = 'https://manage.wix.com/_api/headless-business-setup/v1/headless-business/site-script.js';
+  script.dataset.clientId = '7a91fed0-08bf-4a27-be69-041817c0d435';
+  script.async = true;
+  document.head.appendChild(script);
+}
+
+function saveCookieChoice(choice) {
+  localStorage.setItem('ve-cookie-consent', choice);
+  location.reload();
+}
+
+function changeCookieChoice() {
+  localStorage.removeItem('ve-cookie-consent');
+  location.reload();
+}
+
+const choice = localStorage.getItem('ve-cookie-consent');
+
+if (choice === 'accepted') {
+  loadWixAnalytics();
+} else if (choice !== 'rejected') {
+  document.getElementById('cookie-consent').hidden = false;
+}
+</script>
+
 </body>
 </html>
 
