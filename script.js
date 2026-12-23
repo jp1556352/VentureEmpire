@@ -622,7 +622,7 @@ function competitionPage() {
                 ${detail('Sales revenue', cash(r.revenue))}${detail('Units sold', units(r.unitsSold))}
                 ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Score', units(r.score))}
             </div>
-            ${!r.player ? `<p class="muted">${r.entered ? 'Joined ' + sim.weekLabel(r.entered) + ' · ' : ''}${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
+            ${!r.player ? `<p class="muted">${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
             ${total ? `<div class="market-share"><span>Last week · ${units(r.lastSold)} sold</span><strong>${share.toFixed(1)}% share</strong></div>
                 <progress value="${share}" max="100" aria-label="Share of units sold last week"></progress>` : ''}
         </article>`;
