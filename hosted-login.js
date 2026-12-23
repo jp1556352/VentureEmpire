@@ -42,5 +42,7 @@ export async function completeHostedLogin() {
     if(params.get('error') || !params.get('code')) throw new Error('Sign-in was cancelled or could not be completed. Please try again.');
     const tokens=await mintTokens({grantType:'authorization_code',redirectUri:pending.callback,code:params.get('code'),codeVerifier:pending.verifier},'member');
     setTokens(tokens);
-    location.replace('./#sign-in');
+    let invite=null;try{invite=JSON.parse(sessionStorage.getItem('vePendingTeamInvite')||'null');}catch{}
+    const join=invite&&/^[0-9a-f]{32}$/.test(invite.code)&&Date.now()-invite.created<30*60*1000;
+    location.replace(join?'./#multiplayer':'./#sign-in');
 }

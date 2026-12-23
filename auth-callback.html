@@ -15,7 +15,7 @@
 <a href="./#sign-in" class="secondary-button export-link">Return to Venturely</a>
 </section></main>
 <script type="module">
-import { completeHostedLogin } from './hosted-login.js?v=clean-1';
+import { completeHostedLogin } from './hosted-login.js?v=directInvite1';
 completeHostedLogin().catch(error => {
  document.getElementById('callbackStatus').textContent=error?.message || 'Could not finish signing in. Please try again.';
 });
