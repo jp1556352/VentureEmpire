@@ -278,3 +278,52 @@ test('legacy locations keep their demand and can be named for free without addin
     assert.deepEqual(reload(g).strategy.countries, ['Ireland']);
     assert.equal(sim.strategyAPI.enterCountry(g, 1), false);
 });
+
+
+// Difficulty rates must stay ordered in every economy; older Hard saves remain High.
+test('full difficulty tiers control AI, tax and new fixed loan offers', () => {
+    const tiers = ['Expert','High','Standard','Easy'];
+    assert.deepEqual(Object.keys(sim.difficulties), tiers);
+    const games = tiers.map(difficulty => sim.migrate({...start(), difficulty}));
+    assert.deepEqual(games.map(sim.taxRate), [45,30,15,5]);
+    assert.deepEqual(games.map(g=>sim.loanRate(5000,g)), [.20,.15,.10,.05]);
+    assert.deepEqual(games.map(g=>sim.loanRate(10000,g)), [.25,.20,.15,.10]);
+    for (const cycle of ['Recession','Expansion']) {
+        for (const g of games) g.strategy.cycle = cycle;
+        const rates = games.map(g=>sim.loanRate(5000,g));
+        assert.ok(rates.every((r,i)=>i===0||r<rates[i-1]));
+    }
+    assert.equal(sim.migrate({...start(),difficulty:'Hard'}).difficulty,'High');
+    const g=games[2]; g.strategy.cycle='Stable';
+    assert.ok(sim.borrow(g,{amount:5000,weeks:12,purpose:'Test'}));
+    g.difficulty='Expert';
+    assert.equal(reload(g).loan.rate,.10);
+});
+
+test('tax year charges positive local net profit once per site and preserves reports after reload', () => {
+    const history = profit => [{week:16, revenue:5000, expenses:5000-profit, profit, cash:50000, share:0}];
+    const g = sim.migrate({name:'Tax demo',industry:'Technology',products:[],cities:['London','Leeds','Amesbury'],expansions:2,week:17,
+        difficulty:'Expert',money:50000,history:history(1000),
+        finances:{revenue:5000,expenses:4000,weekExpenses:0},
+        otherLocations:{
+            Leeds:{difficulty:'Easy',money:50000,history:history(2000),finances:{revenue:5000,expenses:3000,weekExpenses:0}},
+            Amesbury:{difficulty:'High',money:50000,history:history(-1000),finances:{revenue:5000,expenses:6000,weekExpenses:0}}
+        }});
+    sim.advance(g,fixed);
+    assert.equal(g.money,49550);
+    assert.equal(g.otherLocations.Leeds.money,49900);
+    assert.equal(g.otherLocations.Amesbury.money,50000);
+    assert.equal(g.history.at(-1).tax,450);
+    assert.equal(g.otherLocations.Leeds.history.at(-1).tax,100);
+    assert.equal(g.otherLocations.Amesbury.history.at(-1).tax,0);
+    assert.equal(g.finances.transactions.filter(t=>t.description.startsWith('Tax year payment')).length,1);
+    const r=reload(g), report=sim.taxYearReport(r);
+    assert.equal(report.tax,550);
+    assert.equal(report.beforeTax,2000);
+    assert.equal(report.profit,1450);
+    assert.ok(sim.swapLocation(r,'Leeds'));
+    assert.equal(sim.taxRate(r),5);
+    sim.advance(r,fixed);
+    assert.equal(r.money,49900);
+    assert.equal(sim.taxYearReport(r).tax,550);
+});
