@@ -38,12 +38,14 @@ const Simulation = (() => {
         'Skye Morgan': ['Food & Drink', 'Health & Fitness']
     };
     const difficulties = {
-        Easy: { sales: 0.75, pressure: 0.65, lead: 0.03, stars: 1 },
-        Standard: { sales: 1, pressure: 1, lead: 0.08, stars: 2 },
-        Hard: { sales: 1.25, pressure: 1.45, lead: 0.15, stars: 3 },
-        Expert: { sales: 1.55, pressure: 2, lead: 0.25, stars: 4 }
+        Expert: { sales: 1.55, pressure: 2, lead: 0.25, stars: 4, tax: 45, loan: [20, 25] },
+        High: { sales: 1.25, pressure: 1.45, lead: 0.15, stars: 3, tax: 30, loan: [15, 20] },
+        Standard: { sales: 1, pressure: 1, lead: 0.08, stars: 2, tax: 15, loan: [10, 15] },
+        Easy: { sales: 0.75, pressure: 0.65, lead: 0.03, stars: 1, tax: 5, loan: [5, 10] }
     };
-    const difficultyOf = game => Object.hasOwn(difficulties, game.difficulty) ? difficulties[game.difficulty] : difficulties.Standard;
+    const normalizeDifficulty = level => level === 'Hard' ? 'High' : Object.hasOwn(difficulties, level) ? level : 'Standard';
+    const difficultyOf = game => difficulties[normalizeDifficulty(game?.difficulty)];
+    const taxRate = game => difficultyOf(game).tax;
     const rivalRating = (game, rival) => Math.max(1, difficultyOf(game).stars +
         (rival.entered || rival.id === 'rival-apex' ? 1 : rival.id === 'rival-brightline' ? -1 : 0));
     const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -77,7 +79,7 @@ const Simulation = (() => {
         const { year, week } = calendarWeek(game.week);
         if (week === 1 && year > 1) return newYearEvents[game.newYearEvent] || newYearEvents[0];
         if (week === 15) return { name: 'Easter', description: 'Chocolate orders target triple last week’s sales, with at least 150 orders across the company.' };
-        if (week === TAX_YEAR_END) return { name: 'Tax year end', description: 'Finish trading to see the company’s tax-year summary in Finances.' };
+        if (week === TAX_YEAR_END) return { name: 'Tax year end', description: 'Tax is charged on positive tax-year profit at each location’s current difficulty rate.' };
         if (week === 47) return { name: 'Black Friday', description: 'Choose a 25% or 50% discount in your weekly plan to attract more orders.' };
         if (week >= 51) return { name: 'Christmas rush', demand: 1.75, description: 'Christmas shopping lifts demand by 75%.' };
         return null;
@@ -186,7 +188,7 @@ const Simulation = (() => {
 
     function restoreResult(last) {
         return last && count(last.week) ? {
-                principal: number(last.principal), interest: number(last.interest),
+                principal: number(last.principal), interest: number(last.interest), tax: number(last.tax),
                 news: Array.isArray(last.news) ? last.news.map(x => text(x)) : [],
                 week: count(last.week), missed: count(last.missed), sold: count(last.sold), revenue: round(number(last.revenue)),
                 production: round(number(last.production)), wages: round(number(last.wages)),
@@ -231,7 +233,7 @@ const Simulation = (() => {
         const history = list(data.history).map((h, i, rows) => ({
             result: i >= rows.length - DETAIL_LIMIT ? restoreResult(h.week === last?.week ? last : h.result) : undefined,
             week: count(h.week), revenue: number(h.revenue), expenses: number(h.expenses),
-            profit: number(h.profit), cash: number(h.cash), share: clamp(number(h.share), 100)
+            profit: number(h.profit), cash: number(h.cash), tax: round(number(h.tax, h.result?.tax || 0)), share: clamp(number(h.share), 100)
         }));
         const unreported = transactions.reduce((sum, t) =>
             t.date === 'Week ' + week && t.amount < 0 ? sum - t.amount : sum, 0);
@@ -241,7 +243,7 @@ const Simulation = (() => {
             ? [...new Set(data.cities.filter(city => ukCities.includes(city)))].slice(0, expansions + 1) : [];
         return {
             cities, expansions, strategy: restoreStrategy(data.strategy),
-            difficulty: Object.hasOwn(difficulties, data.difficulty) ? data.difficulty : 'Standard',
+            difficulty: normalizeDifficulty(data.difficulty),
             repaid: count(data.repaid),
             awards: Object.fromEntries(milestones.filter(m => count(data.awards?.[m.id])).map(m => [m.id, count(data.awards[m.id])])),
             name: text(data.name, 'My Business'), industry, description: text(data.description),
@@ -400,7 +402,7 @@ const Simulation = (() => {
         const expenses = game.finances.weekExpenses;
         game.history.push({
             result: restoreResult(week),
-            week: game.week, revenue: week.revenue, expenses,
+            week: game.week, revenue: week.revenue, expenses, tax: round(number(week.tax)),
             profit: round(week.revenue - expenses), cash: game.money,
             share: market ? round(100 * week.sold / market) : 0
         });
@@ -420,7 +422,23 @@ const Simulation = (() => {
             period.expenses += row.expenses;
             return period;
         }, { revenue: 0, expenses: 0 });
-        return { start, end, revenue: round(revenue), expenses: round(expenses), profit: round(revenue - expenses) };
+        const tax = round(rows.reduce((sum, row) => sum + number(row.tax), 0));
+        return { start, end, revenue: round(revenue), expenses: round(expenses), tax,
+            beforeTax: round(revenue - expenses + tax), profit: round(revenue - expenses) };
+    }
+
+    // A location pays tax once when its tax year closes. Losses in that
+    // location offset its profits within the period, never another location's.
+    function settleTax(game, week) {
+        if (calendarWeek(game.week).week !== TAX_YEAR_END) return;
+        const start = Math.max(1, game.week - WEEKS_PER_YEAR + 1);
+        const pastProfit = game.history.filter(row => row.week >= start && row.week < game.week)
+            .reduce((sum, row) => sum + row.profit, 0);
+        const taxable = Math.max(0, round(pastProfit + week.revenue - game.finances.weekExpenses));
+        const rate = taxRate(game);
+        week.tax = round(taxable * rate / 100);
+        if (week.tax > 0) transaction(game, 'Tax year payment · ' + rate + '% (' + game.difficulty + ')', -week.tax);
+        week.news.push('Tax year closed · ' + rate + '% local tax · £' + week.tax.toFixed(2) + ' paid.');
     }
 
     const capacity = game => 250 * (game.warehouses + (game.industry === 'Retail' ? 2 : 1));
@@ -571,7 +589,7 @@ const Simulation = (() => {
     // New applications pay one fixed charge over the entire term. Older saves
     // continue paying the weekly rate on their declining principal.
     function loanRate(amount, game) {
-        const percent = amount < 10000 ? 10 : 15;
+        const percent = difficultyOf(game).loan[amount < 10000 ? 0 : 1];
         const cycle = game?.strategy?.cycle;
         const adjustment = cycle === 'Recession' ? 2 : cycle === 'Expansion' ? -2 : 0;
         return (percent + adjustment) / 100;
@@ -1037,14 +1055,14 @@ const Simulation = (() => {
     }
 
     function tradeWeek(game, random, plan, season, chocolateOrders) {
-        const week = { week: game.week, news: [], missed: 0, sold: 0, revenue: 0, production: 0, wages: payroll(game) };
+        const week = { week: game.week, news: [], missed: 0, sold: 0, revenue: 0, production: 0, tax: 0, wages: payroll(game) };
         autoRestock(game, week);
         closeContracts(game, week);
         if (plan.id !== 'standard') week.news.push('Weekly decision · ' + plan.label);
         const event = events[game.event];
         if (game.event !== 'normal') week.news.push(event.name + ' · ' + event.description);
         if (season) week.news.push(season.name + ' · ' + (calendarWeek(game.week).week === TAX_YEAR_END ?
-            'The company’s tax-year summary is in Finances.' : season.description));
+            'Tax is settled locally; see the company’s tax-year summary in Finances.' : season.description));
         const staff = role => staffPower(game, role);
         const development = 1 + Math.min(0.5, staff('Product development') * 0.08);
         const marketing = (1 + Math.min(1, staff('Marketing') * 0.2)) *
@@ -1108,6 +1126,7 @@ const Simulation = (() => {
         rivalStrategy(game);
         enterRival(game, week);
         closeSupply(game, week, random);
+        settleTax(game, week);
         recordHistory(game, week);
         game.lastWeek = week;
     }
@@ -1415,7 +1434,7 @@ const Simulation = (() => {
         acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
-        calendarWeek, weekLabel, seasonalEvent, taxYearReport, purchasesFrozen, branchSaleActive,
+        calendarWeek, weekLabel, seasonalEvent, taxYearReport, taxRate, purchasesFrozen, branchSaleActive,
         appearance, designs, specifications, patterns, redesign, celebrities, celebrityChannel, difficulties, rivalRating, deliveryWeeks,
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, configureRestock, productionFactor,
