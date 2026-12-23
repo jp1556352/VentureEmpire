@@ -284,7 +284,7 @@ function weeklyResults(index = game.history.length - 1) {
     const feedback = index < rows.length - 1 ? 'Historical results.' : !w.sold ? (active ? 'No sales last week. Compare your prices with the guide on Products.'
         : 'You have no active products. Launch or resume a product to start selling.')
         : w.reputationChange ? 'Your reputation grew by ' + w.reputationChange.toFixed(2) + ' points.'
-            : 'Your reputation is at its maximum.';
+            : game.reputation >= 100 ? 'Your reputation is at its maximum.' : 'No reputation gained this week.';
     return `<section class="content-panel results">
         <p class="eyebrow">${sim.weekLabel(w.week).toUpperCase()} RESULTS</p>
         <h2>${units(w.sold)} ${w.sold === 1 ? 'unit' : 'units'} sold</h2>
@@ -569,7 +569,7 @@ function roleGuide() {
         Operations: 'Cuts production costs by 5% of the base cost, up to 25% off.',
         'Product development': 'Raises demand by 8% of base demand, up to 50% extra. One full-strength developer cuts new research by a week.',
         'Human resources': 'Adds 3 morale to the local team each week, up to 6 extra.',
-        'Public relations': 'Earn up to 1 extra reputation per trading week with sales, starting at 0.5 per specialist.',
+        'Public relations': 'Earn up to 0.15 extra reputation per trading week with sales, starting at 0.075 per specialist before high-reputation tapering.',
         Procurement: 'Reduces supplier and production costs by 4% per specialist, up to 20%.',
         'Customer support': 'Brings back 10% of last week’s customers as potential buyers, up to 30% of the first 100.',
         'Quality assurance': 'Improves demand by 12% per specialist, up to 40%.',
@@ -620,19 +620,18 @@ function competitionPage() {
             <span class="status ${r.player ? 'status-live' : 'status-paused'}">#${i + 1}</span></div>
             <div class="detail-grid compact-grid">
                 ${detail('Sales revenue', cash(r.revenue))}${detail('Units sold', units(r.unitsSold))}
-                ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Score', units(r.score))}
+                ${detail('Reputation', r.reputation.toFixed(2) + ' / 100')}${detail('Market value', cash(r.score))}
             </div>
-            ${!r.player ? `<p class="muted">${esc(r.move)} · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
+            ${!r.player ? `<p class="muted">${esc(r.move)} · Learning ${Math.round((r.learning || 0) * 100)}% · ${units(r.lines)} ${r.lines === 1 ? 'product' : 'products'} · Current price ${cash(r.averagePrice)}</p>` : ''}
             ${total ? `<div class="market-share"><span>Last week · ${units(r.lastSold)} sold</span><strong>${share.toFixed(1)}% share</strong></div>
                 <progress value="${share}" max="100" aria-label="Share of units sold last week"></progress>` : ''}
         </article>`;
     });
     return header('MARKET POSITION', 'Competition') + `
         <section class="content-panel"><p class="eyebrow">INDUSTRY RANKING</p><h2>You are #${position} of ${rankings.length}</h2>
-            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 15) * 15)}</strong> and every 15 weeks after that. Once there are more than 10 active rivals, the lowest-ranked rival exits.</p>
-            <p class="muted">Rival prices and product ranges are reducing demand by ${(sim.rivalPressure(game)*100).toFixed(1)}% this week.
-                Sales take customers from your rivals, who can respond with price cuts or new launches.
-                Rankings use total revenue in pounds plus 20 points per unit sold and 100 per reputation point.</p>
+            <p class="muted">A stronger competitor arrives at the end of <strong>${sim.weekLabel(Math.ceil(game.week / 15) * 15)}</strong> and every 15 weeks after that. Each new rival starts with at least 30% more market value than you. Once there are more than 10 active rivals, the lowest-ranked rival exits.</p>
+            <p class="muted">AI rivals learn from better-performing competitors, copy successful strategies and become more efficient over time. They can respond with price cuts or new launches.
+                Market value is calculated from total sales revenue plus £20 per unit sold and £100 per reputation point.</p>
             <a class="inline-link" href="#market">View market map &amp; spreadsheet ↗</a>
         </section>
         <section class="content-panel setup-panel difficulty">${difficultyControl(game.difficulty)}</section>
