@@ -3,6 +3,7 @@
 // The same rules run in the browser and in the dependency-free test suite.
 const Simulation = (() => {
     const STARTING_CAPITAL = 50000;
+    const BRANCH_GRANT = 50000;
     const ukCities = [
         'Amesbury', 'Belfast', 'Birmingham', 'Bradford', 'Brighton', 'Bristol',
         'Cambridge', 'Cardiff', 'Coventry', 'Edinburgh', 'Glasgow', 'Leeds',
@@ -231,7 +232,7 @@ const Simulation = (() => {
         const last = data.lastWeek;
         const week = Math.max(1, count(data.week));
         const history = list(data.history).map((h, i, rows) => ({
-            result: i >= rows.length - DETAIL_LIMIT ? restoreResult(h.week === last?.week ? last : h.result) : undefined,
+            ...(i >= rows.length - DETAIL_LIMIT ? { result: restoreResult(h.week === last?.week ? last : h.result) } : {}),
             week: count(h.week), revenue: number(h.revenue), expenses: number(h.expenses),
             profit: number(h.profit), cash: number(h.cash), tax: round(number(h.tax, h.result?.tax || 0)), share: clamp(number(h.share), 100)
         }));
@@ -248,6 +249,7 @@ const Simulation = (() => {
             awards: Object.fromEntries(milestones.filter(m => count(data.awards?.[m.id])).map(m => [m.id, count(data.awards[m.id])])),
             name: text(data.name, 'My Business'), industry, description: text(data.description),
             money: round(number(data.money, STARTING_CAPITAL)),
+            restrictedCash: round(clamp(number(data.restrictedCash), Math.max(0, number(data.money, STARTING_CAPITAL)))),
             reputation: clamp(number(data.reputation), 100), week, history,
             event: Object.hasOwn(events, data.event) ? data.event : 'normal',
             warehouses: count(data.warehouses),
@@ -282,10 +284,10 @@ const Simulation = (() => {
     // Only the active site's operations live on the main game object. The
     // company, calendar, ownership and shared pot never move during a swap.
     function locationState(site) {
-        const { money, products, warehouses, employees, campaigns, competitors, difficulty,
+        const { money, restrictedCash, products, warehouses, employees, campaigns, competitors, difficulty,
             reputation, event, loan, repaid, finances, history, lastWeek } = site;
         const { supplier, orders, contracts, interviews, department, acquisitions, acquisitionValues } = site.strategy;
-        return { money, products, warehouses, employees, campaigns, competitors, difficulty,
+        return { money, restrictedCash, products, warehouses, employees, campaigns, competitors, difficulty,
             reputation, event, loan, repaid, finances, history, lastWeek,
             strategy: { supplier, orders, contracts, interviews, department, acquisitions, acquisitionValues } };
     }
@@ -312,7 +314,7 @@ const Simulation = (() => {
     }
 
     function restoreBranch(game, saved, event) {
-        // A branch has no owner capital or inherited stock, even on pre-0.7 saves.
+        // Existing saves keep their balances. New branches receive a restricted grant in addBranch.
         return locationState(restoreState({
             ...saved, industry: game.industry, week: game.week, difficulty: saved ? (saved.difficulty ?? game.difficulty) : "Standard",
             money: saved?.money ?? 0, products: saved?.products ?? [],
@@ -364,25 +366,35 @@ const Simulation = (() => {
         return true;
     }
 
-    function transfer(game, direction, amount) {
-        if (game.bankrupt || !locationsUnlocked(game) || !['deposit', 'withdraw'].includes(direction)) return false;
-        const deposit = direction === 'deposit';
-        if (!validAmount(amount, 0.01, deposit ? game.money : game.sharedMoney)) return false;
-        const delta = deposit ? amount : -amount;
-        game.sharedMoney = round(game.sharedMoney + delta);
-        transaction(game, deposit ? 'Transfer to shared pot' : 'Transfer from shared pot', -delta, true);
+    const transferableCash = site => round(Math.max(0, site.money - (site.restrictedCash || 0)));
+
+    function transfer(game, direction, amount, target = null) {
+        if (game.bankrupt || !locationsUnlocked(game) || !['deposit', 'withdraw', 'branch'].includes(direction)) return false;
+        const destination = direction === 'branch' && target !== game.activeLocation && Object.hasOwn(game.otherLocations, target)
+            ? game.otherLocations[target] : null;
+        if (direction === 'branch' && !destination) return false;
+        if (!validAmount(amount, 0.01, direction === 'withdraw' ? game.sharedMoney : transferableCash(game))) return false;
+        if (destination) {
+            transaction(game, 'Transfer to ' + target, -amount, true, false);
+            transaction(destination, 'Transfer from ' + game.activeLocation, amount, true, false, game.week);
+        } else {
+            const delta = direction === 'deposit' ? amount : -amount;
+            game.sharedMoney = round(game.sharedMoney + delta);
+            transaction(game, direction === 'deposit' ? 'Transfer to shared pot' : 'Transfer from shared pot', -delta, true, false);
+        }
         return true;
     }
 
-    function transaction(game, description, amount, cashOnly = false) {
+    function transaction(game, description, amount, cashOnly = false, useGrant = true, week = game.week) {
         const f = game.finances;
         amount = round(amount);
+        if (amount < 0 && useGrant) game.restrictedCash = round(Math.max(0, (game.restrictedCash || 0) + amount));
         game.money = round(game.money + amount);
         if (!cashOnly) {
             if (amount > 0) f.revenue = round(f.revenue + amount);
             else recordCost(game, -amount);
         }
-        f.transactions.unshift({ date: 'Week ' + game.week, description, amount });
+        f.transactions.unshift({ date: 'Week ' + week, description, amount });
         if (f.transactions.length > LEDGER_LIMIT) {
             f.transactions.length = LEDGER_LIMIT;
             f.trimmed = true;
@@ -511,8 +523,13 @@ const Simulation = (() => {
         const used = new Set(sites(game).map(site => site.event));
         return drawEvent(Object.keys(events).filter(key => !used.has(key)), random, game.event);
     }
-    function addBranch(game, name) {
-        game.otherLocations[name] = restoreBranch(game, null, openingEvent(game, Math.random));
+    function addBranch(game, name, grant = true) {
+        const site = restoreBranch(game, null, openingEvent(game, Math.random));
+        game.otherLocations[name] = site;
+        if (grant) {
+            site.restrictedCash = BRANCH_GRANT;
+            transaction(site, 'Restricted branch opening grant', BRANCH_GRANT, true, false, game.week);
+        }
         syncCatalogue(game);
     }
 
@@ -659,7 +676,7 @@ const Simulation = (() => {
             site.strategy.orders.reduce((a,o) => a+o.cost, 0) +
             site.products.reduce((n, p) => n + p.developmentCost * 0.5, 0) + site.reputation * 200);
         const profit = total(game, site => site.finances.revenue - site.finances.expenses);
-        return round(Math.max(0, totalCash(game) + assets + game.expansions * 6000 + Math.max(0, profit) * 0.5));
+        return round(Math.max(0, totalCash(game) + assets + portfolioValue(game) + game.expansions * 6000 + Math.max(0, profit) * 0.5));
     }
 
     function launch(game, product) {
@@ -769,7 +786,7 @@ const Simulation = (() => {
     function nameLocation(game, city) {
         if (game.bankrupt || game.activeLocation !== headquarters(game) ||
             game.cities.length >= game.expansions + 1 || !availableCity(game, city)) return false;
-        if (game.cities.length) addBranch(game, city);
+        if (game.cities.length) addBranch(game, city, false);
         else game.activeLocation = city;
         game.cities.push(city);
         return true;
@@ -779,10 +796,10 @@ const Simulation = (() => {
         if (!canPurchase(game) || !ukUnlocked(game) || game.cities.length !== game.expansions + 1 ||
             !availableCity(game, city) || (branchSaleActive(game) && game.branchSaleCity && city !== game.branchSaleCity)) return false;
         const cost = expansionCost(game);
-        if (game.money < cost) return false;
+        if (transferableCash(game) < cost) return false;
         const sale = branchSaleActive(game);
         award(game); // Record the qualifying valuation before deducting the entry fee.
-        transaction(game, 'Business expansion: ' + city, -cost);
+        transaction(game, 'Business expansion: ' + city, -cost, false, false);
         addBranch(game, city);
         game.cities.push(city);
         game.expansions++;
@@ -1051,6 +1068,7 @@ const Simulation = (() => {
         game.week++;
         openCalendarWeek(game, random);
         if (branchSaleActive(game)) game.lastWeek.news.push(BRANCH_SALE_NEWS);
+        if (game.history.length) game.history[game.history.length - 1].result = restoreResult(game.lastWeek);
         return game.lastWeek;
     }
 
@@ -1220,12 +1238,15 @@ const Simulation = (() => {
             countries: Array.isArray(s.countries) ? countries.filter(c => s.countries.includes(c.name)).map(c => c.name) : [],
             supplier: Math.min(suppliers.length - 1, count(s.supplier)),
             orders: list(s.orders).map(o => ({ product: text(o.product), quantity: count(o.quantity),
-                weeks: count(o.weeks), cost: round(number(o.cost)), reliability: number(o.reliability, 1) })),
+                weeks: count(o.weeks), cost: round(number(o.cost)), reliability: number(o.reliability, 1), grantUsed: round(clamp(number(o.grantUsed), Math.max(0, number(o.cost)))) })),
             contracts: list(s.contracts).map(c => ({ id: text(c.id), product: text(c.product),
                 quantity: count(c.quantity), price: number(c.price), due: count(c.due), status: text(c.status, 'Active') })),
             ownership: Math.min(100, Math.max(0, number(s.ownership, 100))),
             shareholders: list(s.shareholders).map(x => ({ name: text(x.name), percent: number(x.percent) })),
             listed: Boolean(s.listed), shares: Math.max(1000, count(s.shares)),
+            portfolio: [...new Map(list(s.portfolio).filter(h => /^(rival-[a-z]+|entrant-\d+)$/.test(h.id) && count(h.quantity) > 0)
+                .map(h => [h.id, { id: h.id, name: text(h.name), quantity: Math.min(1000, count(h.quantity)),
+                    cost: round(Math.max(0, number(h.cost))), lastPrice: round(Math.max(0.01, number(h.lastPrice, 1))) }])).values()],
             sharePrice: Math.max(0, number(s.sharePrice)), index: Math.max(0, number(s.index, 100)) || 100,
             inflation: number(s.inflation, 2), rates: number(s.rates, 4), cycle: text(s.cycle, 'Stable'),
             acquisitionValues: s.acquisitionValues || {},
@@ -1248,9 +1269,9 @@ const Simulation = (() => {
         if (!canPurchase(game) || !overseasUnlocked(game) || !Number.isInteger(index) || !c ||
             game.strategy.countries.includes(c.name)) return false;
         const { cost } = marketQuote(game, c);
-        if (!validAmount(cost, 0.01, game.money)) return false;
+        if (!validAmount(cost, 0.01, transferableCash(game))) return false;
         award(game);
-        transaction(game, 'International expansion: ' + c.name, -cost);
+        transaction(game, 'International expansion: ' + c.name, -cost, false, false);
         addBranch(game, c.name);
         game.strategy.countries.push(c.name);
         // Keep the same market order as saved games after restoring.
@@ -1281,9 +1302,10 @@ const Simulation = (() => {
             quantity < 1 || stocked(game) + reserved + quantity > capacity(game)) return false;
         const cost = round(quantity * p.unitCost * supplyFactor(game));
         if (!validAmount(cost, 0.01, game.money)) return false;
+        const grantUsed = round(Math.min(game.restrictedCash || 0, cost));
         transaction(game, 'Supplier order: ' + p.name, -cost, true);
         game.strategy.orders.push({ product: p.id, quantity, weeks: deliveryWeeks(game, supplier), cost,
-            reliability: supplier.reliability });
+            reliability: supplier.reliability, grantUsed });
         return true;
     }
     function closeSupply(game, week, random) {
@@ -1291,8 +1313,8 @@ const Simulation = (() => {
             if (--o.weeks > 0) return true;
             const p = game.products.find(p => p.id === o.product);
             if (!p || random() >= (o.reliability ?? suppliers[game.strategy.supplier].reliability)) {
-                game.money = round(game.money + o.cost);
-                game.finances.transactions.unshift({date:'Week ' + game.week, description:'Supplier refund', amount:o.cost});
+                transaction(game, 'Supplier refund', o.cost, true, false);
+                game.restrictedCash = round(Math.min(Math.max(0, game.money), (game.restrictedCash || 0) + (o.grantUsed || 0)));
                 week.news.push('Supplier order refunded after a delivery failure.');
                 return false;
             }
@@ -1359,8 +1381,9 @@ const Simulation = (() => {
     }
     function issueShares(game) {
         const s = game.strategy;
-        if (game.bankrupt || !s.listed || s.ownership < 50 || s.sharePrice <= 0) return false;
+        if (game.bankrupt || !s.listed || s.sharePrice <= 0) return false;
         const factor = s.shares / (s.shares + 100);
+        if (s.ownership * factor < 50) return false;
         s.ownership = round(s.ownership * factor);
         s.shareholders = s.shareholders.map(x => ({ ...x, percent: round(x.percent * factor) }));
         const publicStake = s.shareholders.find(x => x.name === 'Public shareholders');
@@ -1369,8 +1392,69 @@ const Simulation = (() => {
         transaction(game, 'Public share issue', round(100 * s.sharePrice), true);
         return true;
     }
+    function stockMarket(game) {
+        const companies = new Map();
+        for (const site of sites(game)) {
+            for (const rival of activeRivals(site)) {
+                const row = companies.get(rival.id) || { id: rival.id, name: rival.name, locations: 0, revenue: 0, reputation: 0, lines: 0, sales: 0 };
+                row.locations++;
+                row.revenue += rival.revenue;
+                row.reputation += rival.reputation;
+                row.lines += rival.lines;
+                row.sales += rival.lastSold * rival.averagePrice;
+                companies.set(rival.id, row);
+            }
+        }
+        return [...companies.values()].map(r => ({
+            id: r.id, name: r.name, active: true,
+            price: round(Math.max(0.01, 5 + r.reputation / r.locations * 0.3 + r.lines / r.locations * 2 + r.sales / r.locations / 250)),
+            shares: 1000
+        })).sort((a,b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    }
+
+    function portfolioRows(game) {
+        const market = new Map(stockMarket(game).map(row => [row.id, row]));
+        return game.strategy.portfolio.map(h => {
+            const row = market.get(h.id);
+            const price = row?.price ?? h.lastPrice;
+            const value = round(h.quantity * price);
+            return { ...h, price, active: Boolean(row), value, gain: round(value - h.cost) };
+        });
+    }
+    const portfolioValue = game => game.strategy.portfolio.length ? round(portfolioRows(game).reduce((sum, h) => sum + h.value, 0)) : 0;
+
+    function tradeStock(game, id, quantity, side) {
+        if (game.bankrupt || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 1000) return false;
+        const portfolio = game.strategy.portfolio;
+        const holding = portfolio.find(h => h.id === id);
+        const quote = stockMarket(game).find(row => row.id === id);
+        if (side === 'buy') {
+            if (!canPurchase(game) || !quote || quantity + (holding?.quantity || 0) > quote.shares) return false;
+            const cost = round(quantity * quote.price);
+            if (!validAmount(cost, 0.01, transferableCash(game))) return false;
+            transaction(game, 'Shares purchased: ' + quote.name, -cost, true, false);
+            if (holding) {
+                holding.quantity += quantity;
+                holding.cost = round(holding.cost + cost);
+                holding.lastPrice = quote.price;
+            } else portfolio.push({ id, name: quote.name, quantity, cost, lastPrice: quote.price });
+        } else if (side === 'sell') {
+            if (!holding || quantity > holding.quantity) return false;
+            const price = quote?.price ?? holding.lastPrice;
+            transaction(game, 'Shares sold: ' + holding.name, round(quantity * price), true, false);
+            if (quantity === holding.quantity) portfolio.splice(portfolio.indexOf(holding), 1);
+            else {
+                holding.cost = round(holding.cost * (holding.quantity - quantity) / holding.quantity);
+                holding.quantity -= quantity;
+                holding.lastPrice = price;
+            }
+        } else return false;
+        return true;
+    }
     function closeInvestors(game) {
         const s = game.strategy;
+        const quotes = new Map(stockMarket(game).map(row => [row.id, row.price]));
+        for (const holding of s.portfolio) if (quotes.has(holding.id)) holding.lastPrice = quotes.get(holding.id);
         if (s.listed) s.sharePrice = round(valueOfCompany(game) / s.shares);
     }
     function economyFactor(game) { return 1 + Math.max(0, game.strategy.inflation - 2) / 100; }
@@ -1399,8 +1483,8 @@ const Simulation = (() => {
         const r = game.competitors[index], s = game.strategy;
         if (!canPurchase(game) || !r || s.acquisitions.includes(r.id)) return false;
         const price = acquisitionPrice(game, index);
-        if (game.money < price) return false;
-        transaction(game, 'Acquisition: ' + r.name, -price, true);
+        if (transferableCash(game) < price) return false;
+        transaction(game, 'Acquisition: ' + r.name, -price, true, false);
         s.acquisitions.push(r.id);
         s.acquisitionValues[r.id] = price;
         game.reputation = Math.min(100, round(game.reputation + 3));
@@ -1431,19 +1515,20 @@ const Simulation = (() => {
     }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
         setFeature, enterCountry, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
-        acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand };
+        acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
         calendarWeek, weekLabel, seasonalEvent, taxYearReport, taxRate, purchasesFrozen, branchSaleActive,
         appearance, designs, specifications, patterns, redesign, celebrities, celebrityChannel, difficulties, rivalRating, deliveryWeeks,
         grades, trainingCost, payAfterPromotion, train, promote, performance,
         batchDiscount, capacity, stocked, inventory, warehousePrice, growWarehouse, batchCost, manufacture, configureRestock, productionFactor,
-        STARTING_CAPITAL, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
+        STARTING_CAPITAL, BRANCH_GRANT, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
-        headquarters, locationNames, locationsUnlocked, swapLocation, transfer, totalCash,
+        headquarters, locationNames, locationsUnlocked, swapLocation, transfer, transferableCash, totalCash,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
     };
 })();
 
 if (typeof module !== 'undefined') module.exports = Simulation;
+

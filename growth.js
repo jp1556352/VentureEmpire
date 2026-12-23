@@ -124,7 +124,7 @@ function cashWarning() {
             Finish this week with at least £0 combined to clear the warning. <a href="#finances">Review cash and loans</a></div>`;
     }
     if (game.money < 0) return `<div class="notice error">This location is below £0.
-        <a href="#locations">Move money from the shared pot</a> to cover the shortfall.</div>`;
+        <a href="#locations">Transfer money from another branch or the shared pot</a> to cover the shortfall.</div>`;
     return '';
 }
 
@@ -281,3 +281,4 @@ function planWeek() {
     };
     dialog.showModal();
 }
+

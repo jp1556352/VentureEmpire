@@ -53,18 +53,19 @@ test('moving cash through the shared pot preserves valuation, profit and local a
     assert.equal(g.finances.expenses, costs);
     assert.equal(g.finances.weekExpenses, costs);
     assert.ok(sim.swapLocation(g, 'Leeds'));
-    assert.equal(g.money, 0);
-    assert.equal(g.finances.transactions.length, 0);
+    assert.equal(g.money, 50000);
+    assert.equal(g.restrictedCash, 50000);
+    assert.equal(g.finances.transactions.length, 1);
     assert.equal(sim.transfer(g, 'withdraw', 10000.16), false);
     assert.ok(sim.transfer(g, 'withdraw', 3000.11));
     assert.equal(g.finances.revenue, 0);
-    assert.equal(g.money, 3000.11);
+    assert.equal(g.money, 53000.11);
     assert.equal(g.sharedMoney, 7000.04);
     assert.ok(sim.swapLocation(g, 'Ireland'));
-    assert.equal(g.money, 0);
+    assert.equal(g.money, 50000);
     assert.ok(sim.transfer(g, 'withdraw', 7000.04));
     assert.equal(g.sharedMoney, 0);
-    assert.equal(sim.totalCash(g), before);
+    assert.equal(sim.totalCash(g), before + 100000);
     assert.equal(sim.valueOfCompany(g), value);
     assert.deepEqual(reload(g),g);
     assert.ok(sim.swapLocation(g,'Amesbury'));
@@ -193,6 +194,9 @@ test('a local deficit cannot drain other pots and bankruptcy uses combined cash'
     assert.ok(sim.expand(g, 'Leeds'));
     assert.ok(sim.transfer(g,'deposit',488000));
     assert.ok(sim.swapLocation(g,'Leeds'));
+    assert.ok(sim.launch(g,{name:'Development',category:'Other',description:'Test',developmentCost:50000,unitCost:10,price:40}));
+    g.products[0].active=false;
+    g.otherLocations.Amesbury.products[0].active=false;
     assert.ok(sim.hire(g,'Sam','Sales',450));
     for (let i=0;i<3;i++) sim.advance(g,fixed);
     assert.equal(g.money,-1350);
@@ -229,3 +233,4 @@ test('older saves keep assets at HQ and let players visit paid locations below t
     assert.equal(g.products[0].stock,15);
     assert.equal(sim.totalCash(g),8000);
 });
+

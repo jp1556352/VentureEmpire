@@ -51,20 +51,23 @@ function activeLocationPanel() {
 }
 
 function potsPanel() {
-    const withdraw = game.money <= 0 && game.sharedMoney > 0;
+    const withdraw = sim.transferableCash(game) <= 0 && game.sharedMoney > 0;
+    const branches = sim.locationNames(game).filter(n => n !== game.activeLocation);
     return `<section class="content-panel pots-panel">
         <div class="balances">
             <div><p class="eyebrow">${esc(game.activeLocation)} pot</p><strong class="${game.money < 0 ? 'negative' : ''}">${cash(game.money)}</strong></div>
             <div><p class="eyebrow">Shared pot</p><strong>${cash(game.sharedMoney)}</strong></div>
+            <div><p class="eyebrow">Restricted opening funds</p><strong>${cash(game.restrictedCash)}</strong></div>
         </div>
-        <p class="muted">Sales and costs use the local pot. To fund a different location, move money to the shared pot first, then swap.</p>
+        <p class="muted">Sales and costs use the local pot. Every new branch receives £50,000 for local operations; unused grant money cannot be moved to any other pot. Transferable from this branch: <strong>${cash(sim.transferableCash(game))}</strong>.</p>
         <form id="transfer" novalidate>
             <div><label for="transferAmount">Amount (£)</label>
                 <input id="transferAmount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0.00" required></div>
             <div><label for="transferDirection">Move to</label>
                 <select id="transferDirection">
-                    <option value="deposit">Shared pot</option>
-                    <option value="withdraw" ${withdraw ? 'selected' : ''}>${esc(game.activeLocation)} pot</option>
+                    <option value="deposit">From ${esc(game.activeLocation)} to shared pot</option>
+                    <option value="withdraw" ${withdraw ? 'selected' : ''}>From shared pot to ${esc(game.activeLocation)}</option>
+                    ${branches.map(n => `<option value="branch:${esc(n)}">${esc(n)} · ${cash(game.otherLocations[n].money)}</option>`).join('')}
                 </select></div>
             <button class="secondary-button">Move money</button>
         </form>
@@ -89,9 +92,9 @@ function ukPanel() {
         ${sale ? '<p class="positive">Flash sale · One UK branch costs £20,000 this week.</p>' : ''}
         <label for="branchCity">${label}</label>
         <select id="branchCity"><option value="">Choose a UK city</option>${options(sale && game.branchSaleCity ? remaining.filter(city => city === game.branchSaleCity) : remaining)}</select>
-        <button class="secondary-button" data-action="${naming ? 'name-location' : 'expand'}" ${!naming && cost > game.money ? 'disabled' : ''}>
+        <button class="secondary-button" data-action="${naming ? 'name-location' : 'expand'}" ${!naming && cost > sim.transferableCash(game) ? 'disabled' : ''}>
             ${naming ? 'Set location' : 'Open branch · ' + cash(cost)}</button>
-        ${!naming && cost > game.money ? `<p class="muted">You need another ${cash(cost - game.money)} in the local pot.</p>` : ''}
+        ${!naming && cost > sim.transferableCash(game) ? `<p class="muted">You need another ${cash(cost - sim.transferableCash(game))} in unrestricted local funds.</p>` : ''}
         <p id="errorMessage" role="alert"></p>`;
 }
 
@@ -100,9 +103,9 @@ function marketPreview(index) {
     const { cost } = sim.strategyAPI.marketQuote(game, c);
     const fee = new Intl.NumberFormat('en-GB', {style:'currency', currency:c.currency}).format(c.localCost);
     return `<p class="muted">${fee} entry · ${localQuote(c)}<br>Extra 15% reach, plus 10% for ${esc(c.preference)}.</p>
-        <button class="secondary-button" data-action="enter-country" data-id="${index}" ${cost > game.money || game.bankrupt ? 'disabled' : ''}>
+        <button class="secondary-button" data-action="enter-country" data-id="${index}" ${cost > sim.transferableCash(game) || game.bankrupt ? 'disabled' : ''}>
             Enter market · ${cash(cost)}</button>
-        ${cost > game.money ? `<p class="muted">You need another ${cash(cost - game.money)} in the local pot.</p>` : ''}`;
+        ${cost > sim.transferableCash(game) ? `<p class="muted">You need another ${cash(cost - sim.transferableCash(game))} in unrestricted local funds.</p>` : ''}`;
 }
 
 function overseasPanel() {
@@ -135,14 +138,15 @@ function moveMoney() {
     if (!game || location.hash !== '#locations') return;
     const amount = Number(value('transferAmount'));
     const direction = value('transferDirection');
-    const source = direction === 'deposit' ? game.money : game.sharedMoney;
-    if (!sim.transfer(game, direction, amount)) {
+    const branch = direction.startsWith('branch:') ? direction.slice(7) : null;
+    const source = direction === 'withdraw' ? game.sharedMoney : sim.transferableCash(game);
+    if (!sim.transfer(game, branch ? 'branch' : direction, amount, branch)) {
         byId('transferError').textContent = amount > source && amount > 0 ?
-            'The source pot has ' + cash(Math.max(0, source)) + ' available.' : 'Enter a positive amount in pounds and pence.';
+            'The source pot has ' + cash(Math.max(0, source)) + ' available to transfer. Restricted opening money stays at its branch.' : 'Enter a positive amount in pounds and pence.';
         return;
     }
     const target = byId('swapTarget')?.value;
-    const to = direction === 'deposit' ? 'the shared pot' : 'the ' + game.activeLocation + ' pot';
+    const to = branch || (direction === 'deposit' ? 'the shared pot' : 'the ' + game.activeLocation + ' pot');
     finish('locations', cash(amount) + ' moved to ' + to + '.');
     if (target) byId('swapTarget').value = target;
 }
@@ -153,7 +157,7 @@ function locationAction(el) {
         const target = value('swapTarget');
         if (!sim.swapLocation(game, target)) return;
         const tip = game.sharedMoney > 0 ? ' Move money from the shared pot to get started.' :
-            ' To fund this location, first put money in the shared pot from a location with cash.';
+            ' To fund this location, send available cash directly from another location.';
         finish('locations', 'Now managing ' + target + '.' + (game.money === 0 && !game.bankrupt ? tip : ''));
         return;
     }
@@ -175,7 +179,7 @@ function locationAction(el) {
     const cost = country ? sim.strategyAPI.marketQuote(game, market).cost : sim.expansionCost(game);
     ask(country ? 'Enter ' + name + '?' : 'Open a branch in ' + name + '?',
         'Pay ' + cash(cost) + ' from ' + game.activeLocation + ' and leave ' + cash(game.money - cost) +
-        ' in its pot. ' + name + ' starts with £0 and no products or staff.',
+        ' in its pot. ' + name + ' receives £50,000 of restricted local operating funds and starts with no staff or stock.',
         country ? 'Enter market' : 'Open branch', () => {
             if ((country ? sim.strategyAPI.marketQuote(game, market).cost : sim.expansionCost(game)) !== cost) {
                 return finish('locations', 'The branch price has changed. Review the current offer.');
@@ -186,3 +190,4 @@ function locationAction(el) {
             byId('swapTarget').value = name;
         });
 }
+

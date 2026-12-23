@@ -20,7 +20,7 @@
     const search = new URLSearchParams(location.search);
     const hash = location.hash.slice(1);
     if (hash === "costs") { location.replace("features.html" + location.search + "#costs"); return; }
-    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','achievements','sign-in']);
+    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','stocks','achievements','sign-in']);
     const callback = ['code','error','error_code','error_description','access_token','refresh_token'].some(key => search.has(key) || new URLSearchParams(hash).has(key));
     if (search.has('practice') || callback || gameRoutes.has(hash) || hash.startsWith('multiplayer/')) {
         location.replace('./' + location.search + location.hash);

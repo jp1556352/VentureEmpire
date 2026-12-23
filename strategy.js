@@ -11,7 +11,7 @@ function strategyPage() {
         ${btn('invest',i,'Accept investment',s.listed || s.ownership-o.percent<50)}`));
     const rivalCards = game.competitors.map((r,i) => card(r.name, `<p class="muted">${esc(r.strategy)} strategy ·
         ${units(r.lines)} products · ${cash(r.revenue)} lifetime sales.</p>
-        ${btn('acquire',i,s.acquisitions.includes(r.id) ? 'Acquired' : 'Acquire · ' + cash(sim.strategyAPI.acquisitionPrice ? sim.strategyAPI.acquisitionPrice(game,i) : 0),s.acquisitions.includes(r.id)||game.money<api.acquisitionPrice(game,i))}`));
+        ${btn('acquire',i,s.acquisitions.includes(r.id) ? 'Acquired' : 'Acquire · ' + cash(sim.strategyAPI.acquisitionPrice ? sim.strategyAPI.acquisitionPrice(game,i) : 0),s.acquisitions.includes(r.id)||sim.transferableCash(game)<api.acquisitionPrice(game,i))}`));
     const supplierCards = api.suppliers.map((v,i) => card(v.name, `<p class="muted">Unit cost ${Math.round(v.factor*100)}% of base ·
         ${sim.deliveryWeeks(game,v)} week${sim.deliveryWeeks(game,v) === 1 ? '' : 's'} · ${Math.round(v.reliability*100)}% delivery reliability.</p>
         ${btn('supplier',i,s.supplier===i ? 'Selected' : 'Select supplier',s.supplier===i)}`));
@@ -22,12 +22,13 @@ function strategyPage() {
     const contracts = api.contractOffers.map(o => card(o.name, `<p class="muted">${o.quantity} units · ${o.weeks} weeks ·
         ${Math.round((o.multiplier-1)*100)}% above list price. Deliver from stock on the due week.</p>`));
     return header('GROWTH &amp; OWNERSHIP','Company strategy') + `
-        <section class="content-panel"><p class="eyebrow">OWNERSHIP</p><h2>Founder share · ${s.ownership.toFixed(2)}%</h2>
+        <section class="content-panel"><p class="eyebrow">OWNERSHIP</p><h2>${s.listed ? 'Public limited company (PLC)' : 'Private limited company (Ltd)'}</h2><p>Founder share · ${s.ownership.toFixed(2)}%</p>
         <p class="muted">Investments and new public shares dilute your ownership. All markets and shares here are simulated.</p>
         ${s.shareholders.map(x=>`<p class="muted">${esc(x.name)} · ${x.percent.toFixed(2)}%</p>`).join('')}
         <p class="muted">${s.listed ? 'Listed · '+units(s.shares)+' shares · '+cash(s.sharePrice)+' per share' : 'Listing requires a £100,000 valuation and at least 60% founder ownership.'}</p>
-        ${btn('list',0,s.listed ? 'Company listed' : 'List company',s.listed||s.ownership<60||sim.valueOfCompany(game)<100000)}
-        ${s.listed ? btn('issue',0,'Issue 100 shares',s.ownership<50||s.sharePrice<=0) : ''}
+        ${btn('list',0,s.listed ? 'Company listed' : 'Become a PLC',s.listed||s.ownership<60||sim.valueOfCompany(game)<100000)}
+        ${s.listed ? btn('issue',0,'Issue 100 shares',s.ownership*s.shares/(s.shares+100)<50||s.sharePrice<=0) : ''}
+        <p><a href="#stocks">Open the Stock Exchange</a></p>
         <p class="muted">Economic cycle · ${esc(s.cycle)} · inflation ${s.inflation}% · benchmark rate ${s.rates}% · price index ${s.index.toFixed(2)}</p></section>
         ${section('Private investment','Accept funding in exchange for a stake.',equity)}
         ${section('Takeovers','Acquire a rival and its product range. Each acquisition adds 10% to reach.',rivalCards)}
@@ -81,9 +82,10 @@ function strategyAction(el) {
         return apply('Accept '+o.name+'?',cash(o.amount)+' in exchange for '+o.percent+'% ownership.',()=>api.invest(game,id));
     }
     if (action==='issue') return apply('Issue 100 shares?',cash(100*game.strategy.sharePrice)+' raised at the current simulated price. Existing owners will be diluted.',()=>api.issueShares(game));
-    if (action==='list') return apply('List your company?','Issue 250 new simulated shares. Existing ownership is diluted by 20%.',()=>api.listCompany(game));
+    if (action==='list') return apply('Become a public limited company?','Issue 250 new simulated shares on the exchange. Existing ownership is diluted by 20%.',()=>api.listCompany(game));
     if (action==='acquire') return apply('Acquire '+game.competitors[id].name+'?',cash(api.acquisitionPrice(game,id))+' for the business and its product range.',()=>api.acquire(game,id));
     if (action==='supplier') return apply('Change supplier?','Existing orders keep their original terms.',()=>api.chooseSupplier(game,id));
     if (action==='interview') return apply('Arrange interview?','Pay £150 for a candidate.',()=>api.interview(game,Object.keys(sim.salaries)[id]));
     if (action==='candidate') return apply('Hire candidate?','Weekly wages begin on the next trading week.',()=>api.hireCandidate(game,id));
 }
+

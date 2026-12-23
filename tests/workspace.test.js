@@ -45,8 +45,8 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     const window = { localStorage, sessionStorage, supabase, addEventListener() {}, scrollTo() {} };
     const routeTo = (_, __, url) => { location.hash = new URL(url, 'https://example.test').hash; };
     const context = vm.createContext({
-        URL, Blob, URLSearchParams, location, window, setTimeout, clearTimeout, history: { pushState: routeTo, replaceState: routeTo },
-        document: { getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: name => create(name) }
+        URL, Blob, URLSearchParams, location, window, setTimeout, clearTimeout, queueMicrotask() {}, history: { pushState: routeTo, replaceState: routeTo },
+        document: { addEventListener() {}, getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: name => create(name) }
     });
     for (const [, file] of html.matchAll(/<script src="([^"?]+)(?:\?[^"]+)?"/g)) {
         vm.runInContext(source(file), context);
@@ -161,13 +161,14 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
     const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 13);
+    assert.equal(pages.length, 14);
+    assert.ok(pages.includes('stocks'));
     assert.ok(pages.includes('multiplayer'));
     assert.ok(pages.includes('market'));
     assert.ok(pages.includes('locations'));
     for (const page of pages) {
         ui.go(page);
-        assert.match(ui.screen.innerHTML, /<h1 /);
+        assert.match(ui.screen.innerHTML, /<h1(?: | >|>)/);
         assert.doesNotMatch(ui.screen.innerHTML, /NaN|undefined|<b>name<|<strong>speaker|\\n/);
     }
     ui.go('competition');
@@ -395,7 +396,8 @@ test('international expansion controls work at £1m',()=>{
     assert.doesNotMatch(ui.screen.innerHTML,/class="lock-label"|<option value="0">Ireland/);
     ui.click('swap-location');
     assert.equal(ui.game().activeLocation,'Ireland');
-    assert.equal(ui.game().money,0);
+    assert.equal(ui.game().money,50000);
+    assert.equal(ui.game().restrictedCash,50000);
     assert.equal(workspace({localStorage}).game().activeLocation,'Ireland');
     assert.deepEqual(ui.game().strategy.countries,['Ireland']);
 });
@@ -456,11 +458,11 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     assert.equal(ui.game().activeLocation,'Amesbury');
     ui.click('swap-location');
     assert.equal(ui.game().activeLocation,'Leeds');
-    assert.equal(ui.game().money,0);
+    assert.equal(ui.game().money,50000);
     ui.form('transfer',{transferAmount:10001, transferDirection:'withdraw'});
     assert.match(ui.get('transferError').textContent,/10,000.00/);
     ui.form('transfer',{transferAmount:7500.50, transferDirection:'withdraw'});
-    assert.equal(ui.game().money,7500.50);
+    assert.equal(ui.game().money,57500.50);
     assert.equal(ui.game().sharedMoney,2499.50);
     for (const route of ['dashboard','products','warehouse','employees','strategy','finances','business']) {
         ui.go(route);
@@ -628,4 +630,36 @@ test('public business directory never replaces or edits a local business',()=>{
     ui.go('public-businesses'); assert.match(ui.screen.innerHTML,/Public businesses/);
     assert.equal(localStorage.getItem(realKey),before);
     ui.go('dashboard'); assert.equal(localStorage.getItem(realKey),before);
+});
+
+
+test('branch opening funds, direct transfers, stock exchange and PLC controls work through the workspace',()=>{
+    const localStorage=storage();
+    localStorage.setItem(realKey, JSON.stringify({products:[],name:'Test Company',industry:'Technology',money:2000000,cities:['Amesbury']}));
+    const ui=workspace({localStorage});ui.go('locations');
+    ui.get('branchCity').value='Leeds';
+    ui.click('expand');ui.confirm();
+    assert.equal(ui.game().otherLocations.Leeds.money,50000);
+    assert.equal(ui.game().otherLocations.Leeds.restrictedCash,50000);
+    ui.form('transfer',{transferAmount:1000,transferDirection:'branch:Leeds'});
+    assert.equal(ui.game().otherLocations.Leeds.money,51000);
+    assert.equal(ui.game().activeLocation,'Amesbury');
+    ui.get('swapTarget').value='Leeds';ui.click('swap-location');
+    ui.form('transfer',{transferAmount:1001,transferDirection:'deposit'});
+    assert.match(ui.get('transferError').textContent,/Restricted opening money/);
+    ui.form('transfer',{transferAmount:1000,transferDirection:'branch:Amesbury'});
+    assert.equal(ui.game().money,50000);
+    ui.get('swapTarget').value='Amesbury';ui.click('swap-location');
+    ui.go('stocks');
+    assert.match(ui.screen.innerHTML,/Stock exchange/);
+    const id='rival-apex';
+    ui.get('stockBuy-'+id).value='2';ui.click('stock-buy',id);ui.confirm();
+    assert.equal(ui.game().strategy.portfolio[0].quantity,2);
+    ui.get('stockSell-'+id).value='1';ui.click('stock-sell',id);ui.confirm();
+    assert.equal(ui.game().strategy.portfolio[0].quantity,1);
+    ui.click('stock-list');ui.confirm();
+    assert.equal(ui.game().strategy.listed,true);
+    ui.go('stocks');
+    assert.match(ui.screen.innerHTML,/Test Company · PLC/);
+    assert.equal(workspace({localStorage}).game().strategy.portfolio[0].quantity,1);
 });

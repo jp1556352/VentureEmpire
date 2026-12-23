@@ -1036,7 +1036,7 @@ dialog.plan-week { width: min(540px, calc(100% - 24px)); }
 .swap-controls { grid-template-columns: minmax(0,1fr) auto; width: min(418px,100%); }
 #transfer { grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; }
 .swap-controls label, .swap-controls button, #transfer button { margin-top: 0; }
-.balances { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.balances { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; }
 .balances > div + div { border-left: 1px solid #354052; padding-left: 24px; }
 .balances .eyebrow { text-transform: uppercase; letter-spacing: 1px; }
 .balances strong { font-size: clamp(20px, 2vw, 26px); letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
@@ -1052,7 +1052,8 @@ dialog.plan-week { width: min(540px, calc(100% - 24px)); }
     .location-lock { font-size: 0; gap: 0; }
     .locations .item-grid { gap: 14px; }
     .locations .content-panel, .locations .item-grid { margin-top: 14px; }
-    .balances { gap: 10px; }
+    .balances { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 10px; }
+    .balances > div:last-child { grid-column: 1 / -1; border-left: 0; padding-left: 0; border-top: 1px solid #354052; padding-top: 10px; }
     .balances > div + div { padding-left: 12px; }
     .balances strong { font-size: clamp(14px, 4vw, 19px); }
     .swap-controls, #transfer { gap: 10px; }
@@ -1279,4 +1280,5 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .dashboard-redesign, .dashboard-redesign .company-welcome, .dashboard-redesign .stat-card, .dashboard-redesign .content-panel, #trends, .dashboard-redesign .plot, #trends .plot, .dashboard-redesign .welcome-graphic .graphic-card { background:#1b2720; border-color:#52683b; }
 
 .dashboard-redesign, .dashboard-redesign .company-welcome, .dashboard-redesign .stat-card, .dashboard-redesign .content-panel, #trends, .dashboard-redesign .plot, #trends .plot, .dashboard-redesign .welcome-graphic .graphic-card { background:#142019; border-color:#3c5133; }
+
 

@@ -238,7 +238,8 @@ test('UK expansion unlocks at £500k company value and stays unlocked after payi
     for (const city of ['Paris', 'Amesbury', undefined, '']) assert.equal(sim.expand(g, city), false);
     assert.ok(sim.expand(g, 'London'));
     assert.equal(g.money, 487800);
-    assert.ok(sim.valueOfCompany(g) < 500000);
+    assert.ok(sim.valueOfCompany(g) >= 500000);
+    assert.equal(g.otherLocations.London.restrictedCash,50000);
     const saved = reload(g);
     assert.ok(sim.ukUnlocked(saved));
     assert.equal(sim.expand(saved, 'London'), false);
@@ -327,3 +328,4 @@ test('tax year charges positive local net profit once per site and preserves rep
     assert.equal(r.money,49900);
     assert.equal(sim.taxYearReport(r).tax,550);
 });
+

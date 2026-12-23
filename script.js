@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'strategy-acquire', 'strategy-interview'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -23,7 +23,7 @@ const purchaseControls = [
 const purchaseMessage = 'New purchases are paused for tax year end and resume in week 18.';
 const screens = {
     dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
-    strategy: strategyPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
+    strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 
 function esc(value) {
@@ -356,7 +356,7 @@ function companyPage() {
         <section class="content-panel profile-panel">
             <p class="eyebrow">COMPANY DETAILS</p><h2>${esc(game.name)}</h2>
             <div class="detail-grid">
-                ${detail('Industry', esc(game.industry))}${detail('Trading week', sim.weekLabel(game.week))}
+                ${detail('Industry', esc(game.industry))}${detail('Company type', game.strategy.listed ? 'Public limited company (PLC)' : 'Private limited company (Ltd)')}${detail('Trading week', sim.weekLabel(game.week))}
                 ${detail('Products', units(game.products.length))}${detail('Employees', units(game.employees.length))}
                 ${detail('Headquarters', esc(game.cities[0] || 'Choose in Locations'))}
                 ${detail('Locations', units(game.expansions + 1 + game.strategy.countries.length))}
@@ -364,7 +364,7 @@ function companyPage() {
             </div>
             <div class="description-block"><span>Industry advantage</span><p>${sim.sector(game).perk}</p></div>
             <div class="description-block"><span>What your company does</span><p>${esc(game.description)}</p></div>
-            <details><summary>How is the company valued?</summary><p class="muted">We add the shared pot and every local pot, stock at cost, prepaid orders, acquisition values, half of product development spending,
+            <details><summary>How is the company valued?</summary><p class="muted">We add the shared pot and every local pot, stock at cost, prepaid orders, stock exchange holdings at their current quote, acquisition values, half of product development spending,
                 £6,000 per extra UK location, half of any positive lifetime profit and £200 per reputation point. Outstanding loans are subtracted. The minimum value is £0.</p></details>
         </section>
         <section class="content-panel danger-panel"><h2>Business controls</h2>
@@ -742,6 +742,7 @@ function action(event) {
     if (el.dataset.action.startsWith('market-')) return Market.action(el);
     if (el.dataset.action.startsWith('match-')) return Multiplayer.action(el);
     if (el.dataset.action.startsWith('strategy-')) return strategyAction(el);
+    if (el.dataset.action.startsWith('stock-')) return stockAction(el);
     if (el.dataset.action === 'metric') return Trends.choose(game, el);
     const p = game?.products.find(item => item.id === el.dataset.id);
     switch (el.dataset.action) {
@@ -982,3 +983,4 @@ document.addEventListener('focusout', event => {
     event.target.step = 'any';
     delete event.target.dataset.minimumPounds;
 });
+

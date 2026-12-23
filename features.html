@@ -19,7 +19,7 @@
 (() => {
     const search = new URLSearchParams(location.search);
     const hash = location.hash.slice(1);
-    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','achievements','sign-in']);
+    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','stocks','achievements','sign-in']);
     const callback = ['code','error','error_code','error_description','access_token','refresh_token'].some(key => search.has(key) || new URLSearchParams(hash).has(key));
     if (search.has('practice') || callback || gameRoutes.has(hash) || hash.startsWith('multiplayer/')) {
         location.replace('./' + location.search + location.hash);
@@ -53,11 +53,12 @@
 <article class="feature"><span class="feature-symbol" aria-hidden="true">↗</span><h3>Marketing &amp; competition</h3><p>Run campaigns and compete with AI rivals. Compare market share, prices and quality on the market map.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">◎</span><h3>Employees &amp; specialists</h3><p>Recruit, train and promote a team. Specialists can improve production, procurement, customer support and more.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">≋</span><h3>Finances &amp; tax</h3><p>Review accounts, loans, profits and annual tax. The chosen difficulty controls the loan rate and tax percentage at each location.</p></article>
-<article class="feature"><span class="feature-symbol" aria-hidden="true">⊕</span><h3>Expansion &amp; locations</h3><p>Unlock UK and overseas branches, swap locations, and manage separate local pots alongside the shared pot.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⊕</span><h3>Expansion &amp; locations</h3><p>Unlock UK and overseas branches, swap locations and transfer available cash directly between branches or via the shared pot. New branches receive £50,000 in restricted local funding.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">⇄</span><h3>Multiplayer</h3><p>Create a separate shared company, invite teammates with a private team code and manage it together.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">▤</span><h3>Warehousing &amp; supply</h3><p>Order batches, choose suppliers, expand storage and configure automatic restocking for individual products.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">◷</span><h3>Calendar &amp; weekly events</h3><p>Track your trading history, seasonal events, tax deadlines and changing local market conditions.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">◇</span><h3>Company strategy</h3><p>Bid for contracts, explore fictional equity investment and acquisitions as your simulated company grows.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">↗</span><h3>Stock exchange</h3><p>Buy and sell simulated shares of AI companies, track your portfolio and choose to list your own company as a PLC. All shares and money are fictional.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">⚙</span><h3>Difficulty levels</h3><p>Choose Expert, High, Standard or Easy at each location. Harder settings have stronger AI rivals and higher tax and loan interest.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">⌁</span><h3>Public businesses</h3><p>Publish a frozen snapshot of your company for others to view without changing your live save.</p></article>
 <article class="feature"><span class="feature-symbol" aria-hidden="true">✓</span><h3>Practice mode &amp; achievements</h3><p>Experiment in a separate practice company, and track milestones as your business develops.</p></article></div></div></section><section id="costs" class="section cost-reference" aria-labelledby="costs-title"><div class="shell">
@@ -79,6 +80,7 @@
 <tr><th scope="row">Loan rate adjustment</th><td><strong>±2 percentage points</strong> · Expansion reduces new loan rates by 2 points; recession raises them by 2.</td></tr>
 <tr><th scope="row">Tax year</th><td><strong>Week 17</strong> · Each location pays its selected difficulty rate on positive tax-year profit. New purchases pause in weeks 15–17 and resume in week 18.</td></tr>
 <tr><th scope="row">UK branch expansion</th><td><strong>£12,000 initially</strong> · Each previous UK expansion adds £8,000. Unlocks at £500,000 company value; eligible flash sales cost £20,000.</td></tr>
+<tr><th scope="row">New branch opening funds</th><td><strong>£50,000</strong> · Local operational grant; the unspent balance cannot be transferred or invested.</td></tr>
 <tr><th scope="row">Overseas expansion</th><td><strong>£1,000,000 company value</strong> to unlock; entry fees vary by country and exchange rate.</td></tr>
 </tbody>
 </table></div>
