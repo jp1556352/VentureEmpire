@@ -36,7 +36,7 @@ const Multiplayer = (() => {
         <label>Headquarters<select id="teamCity" required><option value="">Choose a UK city</option>${options(sim.ukCities)}</select></label>
         <label>Industry<select id="industry" required><option value="">Choose an industry</option>${options(industries)}</select></label>
         <p id="industryGuide" class="muted"></p>
-        <label>AI difficulty<select id="teamDifficulty">${Object.keys(sim.difficulties).map(d=>'<option'+(d==='Standard'?' selected':'')+'>'+esc(d)+'</option>').join('')}</select></label>
+        <label>Difficulty<select id="teamDifficulty">${Object.keys(sim.difficulties).map(d=>'<option value="'+esc(d)+'"'+(d==='Standard'?' selected':'')+'>'+esc(d)+' · '+sim.difficulties[d].tax+'% tax</option>').join('')}</select></label><p class="muted">Controls AI, loan rates and local tax.</p>
         <label>What will your company do?<textarea id="teamDescription" required maxlength="240"></textarea></label>
         <button class="small-button">Start team</button><p id="errorMessage" role="alert"></p>
         </form></details>
