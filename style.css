@@ -1317,3 +1317,8 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .dashboard-redesign .welcome-graphic .graphic-card {
     background: var(--card-surface);
 }
+
+/* Expand the workspace only on wide desktop viewports. */
+@media (min-width: 1921px) {
+    .main-content { max-width: none; }
+}
