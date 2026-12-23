@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071511">
+<title>Extra features | VentureEmpire</title>
+<meta name="description" content="VentureEmpire is a browser-based business simulation. Design products, manage your team, compete in markets and grow your company week by week.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Extra features | VentureEmpire">
+<meta property="og:description" content="Take charge of your own simulated company and explore the decisions behind running a business.">
+<meta property="og:url" content="https://jp1556352.github.io/VentureEmpire/features.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%23091612%22%2F%3E%3Cg%20fill%3D%22%23c2fb75%22%20transform%3D%22skewX(-12)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2238%22%20width%3D%228%22%20height%3D%2213%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2227%22%20width%3D%228%22%20height%3D%2224%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2244%22%20y%3D%2215%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<link rel="stylesheet" href="venturely.css?v=darkgreen6">
+<link rel="stylesheet" href="analytics-consent.css?v=1">
+<script src="analytics-consent.js?v=2" defer></script>
+<script>
+/* Preserve old game, practice, multiplayer, and authentication callback links. */
+(() => {
+    const search = new URLSearchParams(location.search);
+    const hash = location.hash.slice(1);
+    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','achievements','sign-in']);
+    const callback = ['code','error','error_code','error_description','access_token','refresh_token'].some(key => search.has(key) || new URLSearchParams(hash).has(key));
+    if (search.has('practice') || callback || gameRoutes.has(hash) || hash.startsWith('multiplayer/')) {
+        location.replace('./' + location.search + location.hash);
+    }
+})();
+</script>
+</head>
+<body data-analytics-page="hub">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="header">
+<div class="shell nav">
+<a class="brand" href="landing.html" aria-label="VentureEmpire home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>VentureEmpire<span class="brand-dot">.</span></a>
+<nav aria-label="Main navigation"><a href="landing.html">Info page</a><a href="features.html" aria-current="page" style="color:var(--accent)">Extra features</a><a href="landing.html#how">How it works</a><a href="landing.html#costs">Costs &amp; rates</a><a href="landing.html#faq">FAQ</a></nav>
+<a class="button top-play" href="./#dashboard">Play VentureEmpire <span aria-hidden="true">↗</span></a>
+</div>
+</header>
+<main id="main"><section id="simulation" class="section features"><div class="shell"><div class="section-heading"><div><h1 style="font-size:clamp(38px,5vw,62px);margin:0">Extra features</h1></div><p>Explore the departments and tools available in VentureEmpire.</p></div><div class="feature-grid"><article class="feature"><span class="feature-symbol" aria-hidden="true">▥</span><h3>Products &amp; research</h3><p>Design products with custom shapes, colours and specifications. Research automation, premium editions and distribution to improve production or demand.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">↗</span><h3>Marketing &amp; competition</h3><p>Run campaigns and compete with AI rivals. Compare market share, prices and quality on the market map.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">◎</span><h3>Employees &amp; specialists</h3><p>Recruit, train and promote a team. Specialists can improve production, procurement, customer support and more.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">≋</span><h3>Finances &amp; tax</h3><p>Review accounts, loans, profits and annual tax. The chosen difficulty controls the loan rate and tax percentage at each location.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⊕</span><h3>Expansion &amp; locations</h3><p>Unlock UK and overseas branches, swap locations, and manage separate local pots alongside the shared pot.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⇄</span><h3>Multiplayer</h3><p>Create a separate shared company, invite teammates with a private team code and manage it together.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">▤</span><h3>Warehousing &amp; supply</h3><p>Order batches, choose suppliers, expand storage and configure automatic restocking for individual products.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">◷</span><h3>Calendar &amp; weekly events</h3><p>Track your trading history, seasonal events, tax deadlines and changing local market conditions.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">◇</span><h3>Company strategy</h3><p>Bid for contracts, explore fictional equity investment and acquisitions as your simulated company grows.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⚙</span><h3>Difficulty levels</h3><p>Choose Expert, High, Standard or Easy at each location. Harder settings have stronger AI rivals and higher tax and loan interest.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">⌁</span><h3>Public businesses</h3><p>Publish a frozen snapshot of your company for others to view without changing your live save.</p></article>
+<article class="feature"><span class="feature-symbol" aria-hidden="true">✓</span><h3>Practice mode &amp; achievements</h3><p>Experiment in a separate practice company, and track milestones as your business develops.</p></article></div></div></section></main><footer><div class="shell foot"><a class="brand" href="landing.html" aria-label="VentureEmpire home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>VentureEmpire<span class="brand-dot">.</span></a><p>A business simulation. All game finances are virtual.</p><nav aria-label="Footer navigation"><a href="landing.html">Info page</a><a href="landing.html#faq">FAQ</a><a href="https://github.com/jp1556352/Venturely">Project source ↗</a></nav></div><div class="shell privacy-controls" data-cookie-settings><a href="privacy.html">Privacy and cookies</a></div></footer>
+</body></html>
