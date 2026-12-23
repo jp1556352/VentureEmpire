@@ -39,7 +39,7 @@ function activeLocationPanel() {
         <div>
             <p class="eyebrow">MANAGING NOW</p>
             <h2>${esc(name)}</h2>
-            <p class="muted">${locationType(name)} · ${sim.events[game.event].name}</p>
+            <p class="muted">${locationType(name)} · ${sim.events[game.event].name} · ${esc(game.difficulty)} difficulty · ${sim.taxRate(game)}% tax</p>
             ${country ? `<p class="muted">${localQuote(country)}</p>` : ''}
         </div>
         ${others.length ? `<div class="swap-controls">
