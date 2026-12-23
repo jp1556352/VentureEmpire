@@ -73,7 +73,7 @@ const MarketExport = (() => {
     const stringCell = (cell,content,style=0) => `<c r="${cell}" s="${style}" t="inlineStr"><is><t>${xml(content)}</t></is></c>`;
     const numCell = (cell,value,style=0) => value == null ? '' : `<c r="${cell}" s="${style}"><v>${value}</v></c>`;
     function sheet(rows,location,week) {
-        const headers = ['Rank','Company','AI / 5','Avg price','Reputation','Lines','Last week','Share','Total units','Revenue','Score','Quality / 100'];
+        const headers = ['Rank','Company','AI / 5','Avg price','Reputation','Lines','Last week','Share','Total units','Revenue','Market value','Quality / 100'];
         const widths = [9,36,10,16,15,10,14,13,16,20,20,16];
         const last = first + rows.length - 1;
         const data = rows.map((r,i) => {
@@ -84,7 +84,7 @@ const MarketExport = (() => {
                 ${numCell('C'+n,r.difficulty)}${numCell('D'+n,r.averagePrice,3)}${numCell('E'+n,r.reputation,6)}
                 ${numCell('F'+n,r.lines)}${numCell('G'+n,r.lastSold,5)}
                 <c r="H${n}" s="4"${r.share == null ? ' t="str"' : ''}><f>IF(${total}=0,"",G${n}/${total})</f><v>${r.share == null ? '' : r.share/100}</v></c>
-                ${numCell('I'+n,r.unitsSold,5)}${numCell('J'+n,r.revenue,3)}${numCell('K'+n,r.score,6)}${numCell('L'+n,r.quality,6)}</row>`;
+                ${numCell('I'+n,r.unitsSold,5)}${numCell('J'+n,r.revenue,3)}${numCell('K'+n,r.score,3)}${numCell('L'+n,r.quality,6)}</row>`;
         }).join('');
         return `<worksheet xmlns="${sheetNS}" xmlns:r="${office}">
             <sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>
