@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#071511">
+<title>Expansion Packs | VentureEmpire</title>
+<meta name="description" content="VentureEmpire is a browser-based business simulation. Design products, manage your team, compete in markets and grow your company week by week.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Expansion Packs | VentureEmpire">
+<meta property="og:description" content="Take charge of your own simulated company and explore the decisions behind running a business.">
+<meta property="og:url" content="https://jp1556352.github.io/VentureEmpire/expansions.html">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2213%22%20fill%3D%22%23091612%22%2F%3E%3Cg%20fill%3D%22%23c2fb75%22%20transform%3D%22skewX(-12)%22%3E%3Crect%20x%3D%2222%22%20y%3D%2238%22%20width%3D%228%22%20height%3D%2213%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2233%22%20y%3D%2227%22%20width%3D%228%22%20height%3D%2224%22%20rx%3D%222%22%2F%3E%3Crect%20x%3D%2244%22%20y%3D%2215%22%20width%3D%228%22%20height%3D%2236%22%20rx%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" type="image/svg+xml">
+<link rel="stylesheet" href="venturely.css?v=darkgreen6">
+<link rel="stylesheet" href="analytics-consent.css?v=1">
+<script src="analytics-consent.js?v=2" defer></script>
+<script>
+/* Preserve old game, practice, multiplayer, and authentication callback links. */
+(() => {
+    const search = new URLSearchParams(location.search);
+    const hash = location.hash.slice(1);
+    const gameRoutes = new Set(['dashboard','multiplayer','business','locations','products','warehouse','marketing','competition','market','employees','finances','strategy','stocks','achievements','sign-in']);
+    const callback = ['code','error','error_code','error_description','access_token','refresh_token'].some(key => search.has(key) || new URLSearchParams(hash).has(key));
+    if (search.has('practice') || callback || gameRoutes.has(hash) || hash.startsWith('multiplayer/')) {
+        location.replace('./' + location.search + location.hash);
+    }
+})();
+</script>
+<style>
+.cost-reference{padding:56px 0}
+.cost-reference .section-heading{margin-bottom:24px}
+.cost-reference .cost-table-wrap{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--panel)}
+.cost-reference table{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}
+.cost-reference th,.cost-reference td{padding:12px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.cost-reference thead th{background:var(--panel2);color:var(--muted);font-size:13px}
+.cost-reference tbody th{font-weight:650;width:37%}
+.cost-reference tbody td{color:var(--muted)}
+.cost-reference tbody strong{color:var(--accent);font-weight:700}
+.cost-reference tbody tr:last-child>*{border-bottom:0}
+@media(max-width:480px){.cost-reference th,.cost-reference td{padding:10px 12px}.cost-reference table{font-size:13px}.cost-reference tbody th{width:38%}}
+</style>
+</head>
+<body data-analytics-page="hub">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="header">
+<div class="shell nav">
+<a class="brand" href="landing.html" aria-label="VentureEmpire home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>VentureEmpire<span class="brand-dot">.</span></a>
+<nav aria-label="Main navigation"><a href="landing.html">Overview</a><a href="features.html">Extra features</a><a href="expansions.html" aria-current="page" style="color:var(--accent)">Expansion Packs</a><a href="landing.html#how">How it works</a><a href="features.html#costs">Costs &amp; rates</a><a href="landing.html#faq">FAQ</a></nav>
+<a class="button top-play" href="./#dashboard">Play VentureEmpire <span aria-hidden="true">↗</span></a>
+</div>
+</header>
+<main id="main"><section class="section features"><div class="shell"><div class="section-heading"><div><p class="eyebrow">Optional add-ons</p><h1 style="font-size:clamp(38px,5vw,62px);margin:0">Expansion Packs</h1></div><p>Explore planned additions to VentureEmpire. All packs are intended as one-time purchases. Existing game features remain free. Prices are proposed; purchases are not yet available.</p></div><h2>Continental expansions</h2><div class="feature-grid" style="margin:24px 0 48px"><article class="feature"><h3>Europe</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned cities</h4><p>Paris, Berlin, Madrid, Rome, Amsterdam, Brussels, Zurich, Vienna, Lisbon, Stockholm</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>EU trading</li><li>Cross-border regulations</li><li>Local currencies and taxes</li></ul></article>
+<article class="feature"><h3>Asia</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned cities</h4><p>Tokyo, Beijing, Shanghai, Mumbai, Delhi, Singapore, Seoul, Dubai, Hong Kong, Bangkok</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Manufacturing</li><li>Rapidly growing markets</li><li>Local competition</li></ul></article>
+<article class="feature"><h3>North America</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned cities</h4><p>New York, Los Angeles, Chicago, Miami, Toronto, Vancouver, Mexico City, Boston, Houston, San Francisco</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Technology markets</li><li>Investment</li><li>Intense competition</li></ul></article>
+<article class="feature"><h3>South America</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned cities</h4><p>São Paulo, Rio de Janeiro, Buenos Aires, Santiago, Lima, Bogotá</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Currency fluctuations</li><li>Emerging markets</li></ul></article>
+<article class="feature"><h3>Africa</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned cities</h4><p>Cairo, Johannesburg, Cape Town, Nairobi, Lagos, Casablanca</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Developing economies</li><li>Infrastructure investment</li></ul></article>
+<article class="feature"><h3>Oceania</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned cities</h4><p>Sydney, Melbourne, Perth, Brisbane, Auckland, Wellington</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Long-distance shipping</li><li>Resource exports</li></ul></article>
+<article class="feature"><h3>Antarctica</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Regulated fishing</li><li>Research contracts</li><li>Research station supplies</li><li>Polar tourism</li><li>Extreme weather</li><li>Logistics</li></ul></article></div><h2>Gameplay expansions</h2><div class="feature-grid" style="margin-top:24px">
+<article class="feature"><h3>Careers</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£5.00</p><p>Coming soon</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>200 additional business types</li><li>Unique products, costs, margins and demand</li><li>Technology, manufacturing, retail, hospitality, logistics, agriculture, finance, construction, entertainment and energy</li></ul></article>
+<article class="feature"><h3>Industrial Revolution</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">From £7.00</p><p>Coming soon</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Factories</li><li>Production chains</li><li>Automated production lines</li><li>Machinery</li><li>Raw materials</li><li>Factory upgrades</li><li>Energy management</li><li>Wholesale contracts</li><li>Industrial warehouses</li><li>Research and development</li><li>Maintenance</li></ul></article>
+<article class="feature"><h3>Corporate Empire</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">From £5.00</p><p>Coming soon</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Additional £100,000 in virtual funds</li><li>Corporate headquarters</li><li>Board of directors</li><li>Departments</li><li>Subsidiaries</li><li>Mergers and acquisitions</li><li>Executive management</li><li>Restructuring</li></ul></article>
+<article class="feature"><h3>Financial District</h3><p style="color:var(--accent);font-size:1.4rem;font-weight:700">£1.99</p><p>Coming soon</p><h4>Planned features</h4><ul style="padding-left:1.25rem;line-height:1.7"><li>Advanced banking</li><li>Investment portfolios</li><li>Corporate bonds</li><li>Dividends</li><li>Advanced stock exchanges</li><li>Financial forecasting</li></ul></article></div></div></section></main><footer><div class="shell foot"><a class="brand" href="landing.html" aria-label="VentureEmpire home"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>VentureEmpire<span class="brand-dot">.</span></a><p>A business simulation. All game finances are virtual.</p><nav aria-label="Footer navigation"><a href="landing.html">Overview</a><a href="landing.html#faq">FAQ</a><a href="https://github.com/jp1556352/Venturely">Project source ↗</a></nav></div><div class="shell privacy-controls" data-cookie-settings><a href="privacy.html">Privacy and cookies</a></div></footer>
+</body></html>
