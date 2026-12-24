@@ -20,7 +20,7 @@ values
     ('south-america', 'South America', 199, 'GBP', 'one_time', 'planned'),
     ('africa', 'Africa', 199, 'GBP', 'one_time', 'planned'),
     ('oceania', 'Oceania', 199, 'GBP', 'one_time', 'planned'),
-    ('antarctica', 'Antarctica', 199, 'GBP', 'one_time', 'planned'),
+    ('antarctica', 'Antarctica', 299, 'GBP', 'one_time', 'planned'),
     ('careers', 'Careers', 500, 'GBP', 'one_time', 'planned'),
     ('industrial-revolution', 'Industrial Revolution', 700, 'GBP', 'one_time', 'planned'),
     ('corporate-empire', 'Corporate Empire', 500, 'GBP', 'one_time', 'planned'),

@@ -12,7 +12,7 @@
         { id: 'south-america', name: 'South America', priceMinor: 199, currency: 'GBP', oneTime: true },
         { id: 'africa', name: 'Africa', priceMinor: 199, currency: 'GBP', oneTime: true },
         { id: 'oceania', name: 'Oceania', priceMinor: 199, currency: 'GBP', oneTime: true },
-        { id: 'antarctica', name: 'Antarctica', priceMinor: 199, currency: 'GBP', oneTime: true },
+        { id: 'antarctica', name: 'Antarctica', priceMinor: 299, currency: 'GBP', oneTime: true },
         { id: 'careers', name: 'Careers', priceMinor: 500, currency: 'GBP', oneTime: true },
         { id: 'industrial-revolution', name: 'Industrial Revolution', priceMinor: 700, currency: 'GBP', oneTime: true },
         { id: 'corporate-empire', name: 'Corporate Empire', priceMinor: 500, currency: 'GBP', oneTime: true },
@@ -81,6 +81,20 @@
         { id:'suva', locationId:'oceania:suva', name:'Suva', country:'Fiji', currency:'FJD', entryFee:78000, operatingCost:0.92,wages:0.86,demand:1.08,tax:1.02,growth:1.12,competitors:['Pacific Fiji','Suva Trade','Coral Works'] },
         { id:'port-moresby', locationId:'oceania:port-moresby', name:'Port Moresby', country:'Papua New Guinea', currency:'PGK', entryFee:105000, operatingCost:1.18,wages:1.08,demand:1.04,tax:1.08,growth:1.1,competitors:['Papua Commerce','Port Moresby Works','Highlands Trade'] }
     ];
+    const antarctica = [
+        {id:'mcmurdo',locationId:'antarctica:mcmurdo',name:'McMurdo',country:'Ross Sector support area',currency:'USD',entryFee:180000,operatingCost:1.8,wages:1.6,demand:0.8,tax:1,growth:1.05,competitors:['Polar Logistics','Southern Research Supply','Iceworks']},
+        {id:'amundsen-scott',locationId:'antarctica:amundsen-scott',name:'Amundsen-Scott South Pole',country:'South Pole support area',currency:'USD',entryFee:220000,operatingCost:2.2,wages:1.8,demand:0.7,tax:1,growth:1.04,competitors:['South Pole Systems','Polar Research Logistics','Extreme Works']},
+        {id:'rothera',locationId:'antarctica:rothera',name:'Rothera',country:'Antarctic Peninsula support area',currency:'GBP',entryFee:145000,operatingCost:1.65,wages:1.45,demand:0.85,tax:1,growth:1.06,competitors:['Peninsula Supply','Rothera Works','British Polar Partners']},
+        {id:'halley',locationId:'antarctica:halley',name:'Halley',country:'Brunt Ice Shelf support area',currency:'GBP',entryFee:155000,operatingCost:1.95,wages:1.55,demand:0.72,tax:1,growth:1.04,competitors:['Halley Engineering','Ice Shelf Logistics','Polar Comms']},
+        {id:'palmer',locationId:'antarctica:palmer',name:'Palmer',country:'Antarctic Peninsula support area',currency:'USD',entryFee:165000,operatingCost:1.7,wages:1.5,demand:0.82,tax:1,growth:1.05,competitors:['Palmer Marine','Southern Fieldworks','Arctic Ecology']},
+        {id:'davis',locationId:'antarctica:davis',name:'Davis',country:'Princess Elizabeth Land support area',currency:'AUD',entryFee:220000,operatingCost:1.75,wages:1.55,demand:0.78,tax:1,growth:1.06,competitors:['Davis Logistics','Southern Australia Supply','Polar Habitat']},
+        {id:'casey',locationId:'antarctica:casey',name:'Casey',country:'Wilkes Land support area',currency:'AUD',entryFee:210000,operatingCost:1.72,wages:1.52,demand:0.79,tax:1,growth:1.06,competitors:['Casey Works','Wilkes Logistics','Australian Polar Systems']},
+        {id:'mawson',locationId:'antarctica:mawson',name:'Mawson',country:'Mac. Robertson Land support area',currency:'AUD',entryFee:205000,operatingCost:1.68,wages:1.48,demand:0.8,tax:1,growth:1.07,competitors:['Mawson Supply','Southern Field Logistics','Polar Research Works']},
+        {id:'concordia',locationId:'antarctica:concordia',name:'Concordia',country:'Inland plateau support area',currency:'EUR',entryFee:165000,operatingCost:2.05,wages:1.7,demand:0.68,tax:1,growth:1.03,competitors:['Concordia Systems','European Polar Engineering','Plateau Logistics']},
+        {id:'neumayer',locationId:'antarctica:neumayer',name:'Neumayer III',country:'Ekström Ice Shelf support area',currency:'EUR',entryFee:160000,operatingCost:1.9,wages:1.65,demand:0.7,tax:1,growth:1.04,competitors:['Neumayer Supply','German Polar Works','Ice Shelf Systems']},
+        {id:'princess-elizabeth',locationId:'antarctica:princess-elizabeth',name:'Princess Elisabeth Antarctica',country:'Queen Maud Land support area',currency:'EUR',entryFee:175000,operatingCost:1.88,wages:1.62,demand:0.74,tax:1,growth:1.05,competitors:['Elisabeth Energy','Belgian Polar Supply','Renewable Polar']},
+        {id:'scott-base',locationId:'antarctica:scott-base',name:'Scott Base',country:'Ross Island support area',currency:'NZD',entryFee:310000,operatingCost:1.8,wages:1.58,demand:0.76,tax:1,growth:1.05,competitors:['Scott Base Logistics','Kiwi Polar Works','Southern Island Supply']}
+    ];
     const careerGroups = [
         ['Technology',['Smartphone manufacturer','Laptop manufacturer','Desktop computer manufacturer','Tablet manufacturer','Smartwatch manufacturer','Computer processor manufacturer','Graphics card manufacturer','Monitor manufacturer','Keyboard manufacturer','Computer mouse manufacturer']],
         ['Consumer electronics',['Television manufacturer','Speaker manufacturer','Headphone manufacturer','Camera manufacturer','Projector manufacturer','Radio manufacturer','Games console manufacturer','Controller manufacturer','Printer manufacturer','Smart home device manufacturer']],
@@ -107,5 +121,5 @@
         id:'career-'+String(careerGroups.findIndex(g=>g[0]===group)*10+index+1).padStart(3,'0'),
         name,group,operatingCost:1200+(index*180),margin:0.18+(index%5)*0.025,demand:0.8+(index%7)*0.05
     })));
-    return { packs, europe, southAmerica, africa, oceania, careerGroups, careers };
+    return { packs, europe, southAmerica, africa, oceania, antarctica, careerGroups, careers };
 });

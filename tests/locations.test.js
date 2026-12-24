@@ -214,6 +214,19 @@ test('a local deficit cannot drain other pots and bankruptcy uses combined cash'
     assert.deepEqual(reload(g),g);
 });
 
+test('Antarctica operations require the £1m unlock and verified pack access', () => {
+    const g=start(1000000);
+    assert.equal(sim.antarcticaCities.length,12);
+    assert.equal(sim.strategyAPI.enterAntarcticaCity(g,'mcmurdo',false),false);
+    assert.ok(sim.strategyAPI.enterAntarcticaCity(g,'mcmurdo',true));
+    assert.equal(g.strategy.antarcticaCities[0],'mcmurdo');
+    assert.ok(sim.strategyAPI.antarcticaContract(g,'Polar supply contract',25000,100,80,6));
+    assert.equal(g.strategy.antarctica.contracts[0].status,'Active');
+    assert.ok(sim.swapLocation(g,'McMurdo'));
+    assert.equal(g.activeLocation,'McMurdo');
+    assert.deepEqual(reload(g),g);
+});
+
 test('Oceania markets require the £1m unlock and verified pack access', () => {
     const g=start(1000000);
     assert.equal(sim.oceaniaCities.length,13);

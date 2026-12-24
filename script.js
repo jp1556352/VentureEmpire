@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'enter-antarctica-city', 'antarctica-contract', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -29,6 +29,7 @@ const activeEuropeLocation = () => Boolean(game && sim.europeCities.some(city =>
 const activeSouthAmericaLocation = () => Boolean(game && sim.southAmericaCities.some(city => city.name === game.activeLocation));
 const activeAfricaLocation = () => Boolean(game && sim.africaCities.some(city => city.name === game.activeLocation));
 const activeOceaniaLocation = () => Boolean(game && sim.oceaniaCities.some(city => city.name === game.activeLocation));
+const activeAntarcticaLocation=()=>Boolean(game&&sim.antarcticaCities.some(city=>city.name===game.activeLocation));
 
 async function requireEuropeAccess(force = false) {
     const result = await ExpansionAccess.check(force);
@@ -55,6 +56,13 @@ async function requireOceaniaAccess(force = false) {
     const result=await ExpansionAccess.check(force);
     if(ExpansionAccess.has('oceania')) return true;
     message('notice',result.error||'Sign in and verify Oceania Expansion access before using this location.','error');
+    return false;
+}
+
+async function requireAntarcticaAccess(force=false){
+    const result=await ExpansionAccess.check(force);
+    if(ExpansionAccess.has('antarctica')) return true;
+    message('notice',result.error||'Sign in and verify Antarctica Expansion access before using this operation.','error');
     return false;
 }
 
@@ -835,10 +843,11 @@ async function action(event) {
         !await requireAfricaAccess()) return;
     if (activeOceaniaLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
         !await requireOceaniaAccess()) return;
+    if(activeAntarcticaLocation()&&!['swap-location','metric','awards','more'].includes(el.dataset.action)&&!await requireAntarcticaAccess()) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary'].includes(el.dataset.action)) {
+    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'enter-antarctica-city', 'antarctica-contract', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }

@@ -237,6 +237,21 @@ function africaPanel() {
     </section>`;
 }
 
+function antarcticaPanel() {
+    const available=sim.antarcticaCities.filter(city=>!game.strategy.antarcticaCities.includes(city.id));
+    const opened=sim.antarcticaCities.filter(city=>game.strategy.antarcticaCities.includes(city.id));
+    const a=game.strategy.antarctica;
+    return `<section class="content-panel antarctica-panel">
+        <div class="item-card-heading"><div><p class="eyebrow">ANTARCTICA EXPANSION · £2.99 ONCE</p><h2>Polar operations</h2></div>
+            <span class="lock-label">${ExpansionAccess.has('antarctica')?'Unlocked':'Locked'}</span></div>
+        <p class="muted">${esc(a.season)} season · ${a.contracts.length} contracts · ${a.compliance}% compliance · ${a.infrastructure.length} infrastructure sites</p>
+        ${opened.length?`<h3>Operational areas</h3><div class="europe-city-grid">${opened.map(city=>`<span class="europe-city open">${esc(city.name)} · ${esc(city.currency)}</span>`).join('')}</div>`:''}
+        ${available.length?`<label for="antarcticaCity">New support operation</label><select id="antarcticaCity">${available.map(city=>`<option value="${city.id}">${esc(city.name)} · ${esc(city.currency)}</option>`).join('')}</select>
+        <button class="secondary-button" data-action="enter-antarctica-city" ${ExpansionAccess.has('antarctica')&&sim.overseasUnlocked(game)?'':'disabled'}>Enter polar operation</button>`:'<p class="muted">All Antarctica operational areas are open.</p>'}
+        <button class="secondary-button" data-action="antarctica-contract" ${ExpansionAccess.has('antarctica')?'':'disabled'}>Accept fictional research contract</button>
+    </section>`;
+}
+
 function gameplayExpansionPanels() {
     return `<section class="content-panel industrial-panel">
         <p class="eyebrow">INDUSTRIAL REVOLUTION · £7.00 MINIMUM</p><h2>Manufacturing operations</h2>
@@ -317,6 +332,7 @@ function locationsPage() {
             ${africaPanel()}
             ${oceaniaPanel()}
             ${careersPanel()}
+            ${antarcticaPanel()}
             ${gameplayExpansionPanels()}
         </div>`;
 }
@@ -365,12 +381,23 @@ async function locationAction(el) {
         if(ExpansionAccess.has('corporate-empire')&&sim.strategyAPI.createSubsidiary(game,'Regional subsidiary '+(game.strategy.corporate.subsidiaries.length+1),50000)) finish('locations','Regional subsidiary created.');
         return;
     }
+    if(action==='enter-antarctica-city'){
+        if(!await requireAntarcticaAccess(true)) return;
+        const id=value('antarcticaCity');
+        if(sim.strategyAPI.enterAntarcticaCity(game,id,ExpansionAccess.has('antarctica'))) finish('locations','Antarctica operation open. Press Swap location to manage it.');
+        return;
+    }
+    if(action==='antarctica-contract'){
+        if(ExpansionAccess.has('antarctica')&&sim.strategyAPI.antarcticaContract(game,'Polar research supply contract',25000,100,80,6)) finish('locations','Fictional research contract accepted.');
+        return;
+    }
     if (action === 'swap-location') {
         const target = value('swapTarget');
         if (sim.europeCities.some(city => city.name === target) && !await requireEuropeAccess(true)) return;
         if (sim.southAmericaCities.some(city => city.name === target) && !await requireSouthAmericaAccess(true)) return;
         if (sim.africaCities.some(city => city.name === target) && !await requireAfricaAccess(true)) return;
         if (sim.oceaniaCities.some(city => city.name === target) && !await requireOceaniaAccess(true)) return;
+        if (sim.antarcticaCities.some(city=>city.name===target)&&!await requireAntarcticaAccess(true)) return;
         if (!sim.swapLocation(game, target)) return;
         const tip = game.sharedMoney > 0 ? ' Move money from the shared pot to get started.' :
             ' To fund this location, send available cash directly from another location.';

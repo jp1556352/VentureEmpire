@@ -20,6 +20,9 @@ test('the shared catalog gives all planned packs stable IDs and Europe ten uniqu
     assert.equal(catalog.packs.length, 11);
     assert.equal(new Set(catalog.packs.map(pack => pack.id)).size, 11);
     assert.equal(catalog.packs.find(pack => pack.id === 'europe').priceMinor, 199);
+    assert.equal(catalog.packs.find(pack => pack.id === 'antarctica').priceMinor, 299);
+    assert.equal(catalog.antarctica.length, 12);
+    assert.equal(catalog.careers.length, 200);
     assert.deepEqual(catalog.europe.map(city => city.name), [
         'Paris', 'Berlin', 'Madrid', 'Rome', 'Amsterdam', 'Brussels', 'Zurich', 'Vienna', 'Lisbon', 'Stockholm'
     ]);
