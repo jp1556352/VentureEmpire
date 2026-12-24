@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-north-america-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -26,11 +26,19 @@ const screens = {
     strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 const activeEuropeLocation = () => Boolean(game && sim.europeCities.some(city => city.name === game.activeLocation));
+const activeNorthAmericaLocation = () => Boolean(game && sim.northAmericaCities.some(city => city.name === game.activeLocation));
 
 async function requireEuropeAccess(force = false) {
     const result = await ExpansionAccess.check(force);
     if (ExpansionAccess.has('europe')) return true;
     message('notice', result.error || 'Sign in and verify Europe Expansion access before using this location.', 'error');
+    return false;
+}
+
+async function requireNorthAmericaAccess(force = false) {
+    const result = await ExpansionAccess.check(force);
+    if (ExpansionAccess.has('north-america')) return true;
+    message('notice', result.error || 'Sign in and verify North America Expansion access before using this location.', 'error');
     return false;
 }
 
@@ -181,7 +189,12 @@ function show(route, notice = '') {
         Europe location data is preserved, but verified Europe access is required to operate this branch.
         <a href="#sign-in">Sign in / My Businesses</a>
         <a href="#locations">Switch location</a></div>` : '';
-    main.innerHTML = europeNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    const northAmericaLocked = activeNorthAmericaLocation() && !ExpansionAccess.has('north-america');
+    const northAmericaNotice = northAmericaLocked ? `<div class="notice error" role="status">
+        North America location data is preserved, but verified North America access is required to operate this branch.
+        <a href="#sign-in">Sign in / My Businesses</a>
+        <a href="#locations">Switch location</a></div>` : '';
+    main.innerHTML = europeNotice + northAmericaNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
     const accessState = ExpansionAccess.snapshot();
     if (activeEuropeLocation() && !accessState.checked && !accessState.loading) {
         const shownRoute = route;
@@ -189,7 +202,18 @@ function show(route, notice = '') {
             if (location.hash === '#' + shownRoute && activeEuropeLocation()) show(shownRoute);
         });
     }
+    if (activeNorthAmericaLocation() && !accessState.checked && !accessState.loading) {
+        const shownRoute = route;
+        void ExpansionAccess.check().then(() => {
+            if (location.hash === '#' + shownRoute && activeNorthAmericaLocation()) show(shownRoute);
+        });
+    }
     if (europeLocked) {
+        for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
+            control.disabled = true;
+        }
+    }
+    if (northAmericaLocked) {
         for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
             control.disabled = true;
         }
@@ -669,6 +693,7 @@ function competitionPage() {
 async function submit(event) {
     event.preventDefault();
     if (activeEuropeLocation() && !await requireEuropeAccess()) return;
+    if (activeNorthAmericaLocation() && !await requireNorthAmericaAccess()) return;
     const form = event.target.id;
     if (purchaseForms.includes(form) && sim.purchasesFrozen(game?.week)) return formError(purchaseMessage);
     if (form === 'loanApplication') return applyForLoan();
@@ -760,10 +785,12 @@ async function action(event) {
     }
     if (activeEuropeLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
         !await requireEuropeAccess()) return;
+    if (activeNorthAmericaLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
+        !await requireNorthAmericaAccess()) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city'].includes(el.dataset.action)) {
+    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-north-america-city'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
@@ -898,6 +925,7 @@ main.addEventListener('change', async e => {
     }
     if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
     if (e.target.id === 'europeCity') byId('europePreview').innerHTML = europePreview(e.target.value);
+    if (e.target.id === 'northAmericaCity') byId('northAmericaPreview').innerHTML = northAmericaPreview(e.target.value);
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
     if (e.target.id === 'batchItem') selectWarehouseProduct(Number(e.target.value));
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
@@ -905,6 +933,10 @@ main.addEventListener('change', async e => {
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
         if (activeEuropeLocation() && !await requireEuropeAccess()) {
+            e.target.value = game.difficulty;
+            return;
+        }
+        if (activeNorthAmericaLocation() && !await requireNorthAmericaAccess()) {
             e.target.value = game.difficulty;
             return;
         }

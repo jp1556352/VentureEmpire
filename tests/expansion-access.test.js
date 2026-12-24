@@ -28,6 +28,33 @@ test('the shared catalog gives all planned packs stable IDs and Europe ten uniqu
     assert.deepEqual([...new Set(catalog.europe.filter(city => city.currency === 'EUR').map(city => city.currency))], ['EUR']);
 });
 
+test('the North America catalog contains all eighteen specified markets and three currencies', () => {
+    assert.equal(catalog.northAmerica.length, 18);
+    assert.equal(new Set(catalog.northAmerica.map(city => city.id)).size, 18);
+    assert.equal(new Set(catalog.northAmerica.map(city => city.locationId)).size, 18);
+    assert.deepEqual([...new Set(catalog.northAmerica.map(city => city.currency))], ['USD', 'CAD', 'MXN']);
+    assert.deepEqual(catalog.northAmerica.slice(0, 10).map(city => city.name), [
+        'New York', 'Los Angeles', 'Chicago', 'Houston', 'Miami',
+        'Seattle', 'Boston', 'San Francisco', 'Dallas', 'Washington DC'
+    ]);
+    assert.deepEqual(catalog.northAmerica.slice(10).map(city => city.name), [
+        'Toronto', 'Vancouver', 'Montreal', 'Ottawa', 'Calgary',
+        'Mexico City', 'Guadalajara', 'Monterrey'
+    ]);
+});
+
+test('MXN and North America temporary test access stay configurable and isolated', async () => {
+    for (let i = 0; i <= 100; i++) {
+        const rates = sim.strategyAPI.rollExchangeRates(() => i / 101);
+        assert.ok(rates.MXN >= 0.035 && rates.MXN <= 0.055);
+    }
+    const local = accessFor('localhost', '?ve-test-expansion=north-america');
+    const result = await local.check();
+    assert.equal(local.has('north-america'), true);
+    assert.deepEqual(Array.from(result.test), ['north-america']);
+    assert.equal(local.has('europe'), false);
+});
+
 test('CHF and SEK exchange quotes stay in the configured fictional bounds', () => {
     for (let i = 0; i <= 100; i++) {
         const rates = sim.strategyAPI.rollExchangeRates(() => i / 101);

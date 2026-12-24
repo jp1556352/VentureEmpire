@@ -1360,3 +1360,40 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 @media (max-width: 380px) {
     .europe-city-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.north-america-panel { margin-top: 20px; }
+.north-america-panel h2 { margin: 0; }
+.north-america-panel .item-card-heading { align-items: start; gap: 16px; }
+.north-america-panel .eyebrow { margin-bottom: 6px; }
+.north-america-panel > label { display: block; margin-top: 18px; }
+.north-america-panel > select { width: min(460px, 100%); }
+.north-america-panel #northAmericaPreview { max-width: 700px; }
+.north-america-city-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 10px;
+    margin-top: 18px;
+}
+.north-america-city {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+}
+.north-america-city span { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.north-america-city.open { border-color: #537348; }
+.north-america-city.locked { opacity: .8; }
+@media (min-width: 1921px) {
+    .north-america-city-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+    .north-america-panel .item-card-heading { align-items: start; }
+    .north-america-panel .lock-label { flex-shrink: 0; }
+    .north-america-city-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (max-width: 380px) {
+    .north-america-city-grid { grid-template-columns: minmax(0, 1fr); }
+}

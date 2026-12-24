@@ -283,3 +283,39 @@ test('Europe locations preserve distinct city records, shared currency quotes an
     assert.deepEqual(reload(saved), saved);
 });
 
+test('North America locations preserve the £1m overseas gate, distinct records and local branch rules', () => {
+    const locked = start(999999.99);
+    assert.equal(api.enterNorthAmericaCity(locked, 'new-york', true), false);
+    assert.equal(sim.overseasUnlocked(locked), false);
+
+    const g = start(2000000);
+    g.strategy.exchangeRates = api.rollExchangeRates(() => 0);
+    assert.ok(api.enterNorthAmericaCity(g, 'new-york', true));
+    assert.ok(sim.swapLocation(g, 'New York'));
+    assert.equal(g.locationName, 'New York');
+    assert.equal(g.money, 50000);
+    assert.equal(g.restrictedCash, 50000);
+    assert.ok(sim.hire(g, 'New York hire', 'Sales', 500));
+
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
+    assert.ok(api.enterNorthAmericaCity(g, 'toronto', true));
+    assert.ok(sim.swapLocation(g, 'Toronto'));
+    assert.ok(sim.hire(g, 'Toronto hire', 'Sales', 500));
+
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
+    for (const city of sim.northAmericaCities) {
+        if (!g.strategy.northAmericaCities.includes(city.id)) {
+            assert.ok(api.enterNorthAmericaCity(g, city.id, true));
+        }
+        const branch = sim.locationStateFor(g, city.name);
+        assert.equal(branch.restrictedCash, 50000);
+        assert.equal(new Set(branch.competitors.map(rival => rival.name)).size, 3);
+    }
+    assert.equal(sim.locationNames(g).filter(name => sim.northAmericaCities.some(city => city.name === name)).length, 18);
+    const saved = reload(g);
+    assert.ok(saved.strategy.northAmericaCities.includes('new-york'));
+    assert.ok(saved.strategy.northAmericaCities.includes('monterrey'));
+    assert.ok(sim.locationNames(saved).includes('Mexico City'));
+    assert.deepEqual(reload(saved), saved);
+});
+
