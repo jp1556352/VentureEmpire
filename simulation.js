@@ -1,10 +1,12 @@
 'use strict';
 
 const expansionCatalog = typeof ExpansionCatalog !== 'undefined' ? ExpansionCatalog :
-    typeof require === 'function' ? require('./expansion-catalog.js') : { europe: [] };
+    typeof require === 'function' ? require('./expansion-catalog.js') : { europe: [], asia: [] };
 const europeById = new Map(expansionCatalog.europe.map(city => [city.id, city]));
 const europeByName = new Map(expansionCatalog.europe.map(city => [city.name, city]));
-const stableLocationKey = name => europeByName.get(name)?.locationId || name;
+const asiaById = new Map(expansionCatalog.asia.map(city => [city.id, city]));
+const asiaByName = new Map(expansionCatalog.asia.map(city => [city.name, city]));
+const stableLocationKey = name => europeByName.get(name)?.locationId || asiaByName.get(name)?.locationId || name;
 
 // The same rules run in the browser and in the dependency-free test suite.
 const Simulation = (() => {
@@ -17,7 +19,7 @@ const Simulation = (() => {
         'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
     ];
     const ukTarget = 500000;
-    const overseasTarget = 0;
+    const overseasTarget = 1000000;
     const formatTarget = target => target === 0 ? '£0' : target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
     const DETAIL_LIMIT = 104; // Keep financial summaries for the entire run.
@@ -52,8 +54,10 @@ const Simulation = (() => {
     };
     const normalizeDifficulty = level => level === 'Hard' ? 'High' : Object.hasOwn(difficulties, level) ? level : 'Standard';
     const difficultyOf = game => difficulties[normalizeDifficulty(game?.difficulty)];
+    const regionalMarket = game => europeByName.get(game.locationName || game.activeLocation) ||
+        asiaByName.get(game.locationName || game.activeLocation);
     const taxRate = game => Math.min(100, round(difficultyOf(game).tax *
-        (europeByName.get(game.locationName || game.activeLocation)?.tax || 1)));
+        (regionalMarket(game)?.tax || 1)));
     const rivalRating = (game, rival) => Math.max(1, difficultyOf(game).stars +
         (rival.entered || rival.id === 'rival-apex' ? 1 : rival.id === 'rival-brightline' ? -1 : 0));
     const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -187,7 +191,7 @@ const Simulation = (() => {
             ['rival-brightline', 'Brightline Industries', 27, 26],
             ['rival-apex', 'Apex Works', 41, 39]
         ];
-        const market = europeByName.get(locationName);
+        const market = europeByName.get(locationName) || asiaByName.get(locationName);
         if (market) for (const [i, rival] of firms.entries()) rival[1] = market.competitors[i];
         const byId = new Map(saved.map(r => [r.id, r]));
         if (saved.some(r => r.entered > 0)) {
@@ -323,7 +327,8 @@ const Simulation = (() => {
 
     const headquarters = game => game.cities[0] || 'Headquarters';
     const europeLocationNames = game => game.strategy.europeCities.map(id => europeById.get(id)?.name).filter(Boolean);
-    const locationNames = game => [headquarters(game), ...game.cities.slice(1), ...game.strategy.countries, ...europeLocationNames(game)];
+    const asiaLocationNames = game => game.strategy.asiaCities.map(id => asiaById.get(id)?.name).filter(Boolean);
+    const locationNames = game => [headquarters(game), ...game.cities.slice(1), ...game.strategy.countries, ...europeLocationNames(game), ...asiaLocationNames(game)];
     const locationStateFor = (game, name) => game.otherLocations[stableLocationKey(name)] || game.otherLocations[name];
     const sites = game => [game, ...Object.values(game.otherLocations)];
     const total = (game, read) => round(sites(game).reduce((n, site) => n + read(site), 0));
@@ -331,17 +336,8 @@ const Simulation = (() => {
 
     // Share product availability, but never copy local stock, sales or spending.
     function syncCatalogue(game) {
-        const locations = sites(game);
-        const catalogue = new Map(locations.flatMap(site => site.products).map(p => [p.id, p]));
-        for (const site of locations) {
-            const existing = new Set(site.products.map(p => p.id));
-            for (const p of catalogue.values()) {
-                if (existing.has(p.id)) continue;
-                site.products.push({ ...p, design: p.design ? JSON.parse(JSON.stringify(p.design)) : p.design,
-                    developmentCost: 0, research: 0, stock: 0, stockValue: 0, stockOnly: false,
-                    missed: 0, autoRestock: null, unitsSold: 0, lastSold: 0, revenue: 0 });
-            }
-        }
+        // Products and inventory remain local to the location where they are launched.
+        // Preserve saved catalogues without creating copies in other branches.
     }
 
     function restoreBranch(game, saved, event, name) {
@@ -391,7 +387,7 @@ const Simulation = (() => {
         const key = stableLocationKey(name);
         const activeKey = stableLocationKey(game.activeLocation);
         const next = locationStateFor(game, name);
-        if (!locationNames(game).includes(name) || !next) return false;
+        if (!locationNames(game).includes(name) || name === game.activeLocation || !next) return false;
         game.otherLocations[activeKey] = locationState(game);
         delete game.otherLocations[key];
         if (key !== name) delete game.otherLocations[name];
@@ -570,9 +566,10 @@ const Simulation = (() => {
 
     function productionFactor(game, p) {
         const ops = staffPower(game, 'Operations');
-        const localCost = europeByName.get(game.locationName || game.activeLocation)?.operatingCost || 1;
+        const localCost = regionalMarket(game)?.operatingCost || 1;
         return Math.max(0.75, 1 - ops * 0.05) * supplyFactor(game) * featureCost(p) * economyFactor(game) *
-            localCost * (p?.tier >= 1 ? 0.85 : 1) * (events[game.event].cost || 1);
+            localCost * (regionalMarket(game)?.inflation || 1) * (p?.tier >= 1 ? 0.85 : 1) *
+            (events[game.event].cost || 1);
     }
     const batchDiscount = game => game.industry === 'Food & Drink' ? 20 : 10;
     function batchCost(game, p, quantity, automatic = false) {
@@ -792,7 +789,7 @@ const Simulation = (() => {
     }
 
     const payroll = game => round(game.employees.reduce((total, e) => total + e.salary, 0) *
-        (europeByName.get(game.locationName || game.activeLocation)?.wages || 1));
+        (regionalMarket(game)?.wages || 1));
     const baseExpansionCost = game => 12000 + game.expansions * 8000;
     const branchSaleActive = game => game.branchSaleWeek === game.week && !game.branchSaleClaimed &&
         canPurchase(game) && baseExpansionCost(game) > BRANCH_SALE_PRICE;
@@ -1084,6 +1081,7 @@ const Simulation = (() => {
 
     function advance(game, random = Math.random, choice = 'standard') {
         if (game.bankrupt) return null;
+        if (choice === 'outreach' && !game.products.some(product => product.active)) return null;
         const plan = decisions(game).find(o => o.id === choice);
         if (!plan || (plan.cost && game.money < plan.cost)) return null;
         // A single company decision, paid once from the location where it was made.
@@ -1133,9 +1131,9 @@ const Simulation = (() => {
         const marketing = (1 + Math.min(1, staff('Marketing') * 0.2)) *
             (game.industry === 'Entertainment' ? 1.5 : 1);
         const campaignDemand = game.campaigns.reduce((sum, c) => sum + (c.weeksRemaining ? c.boost : 0), 0);
-        const market = europeByName.get(game.locationName || game.activeLocation);
+        const market = regionalMarket(game);
         const reach = strategyReach(game) * economyDemand(game) * (market?.demand || 1) * (market?.growth || 1) *
-            (1 + game.expansions * 0.12) * development;
+            (market?.purchasingPower || 1) * (1 + game.expansions * 0.12) * development;
 
         // Products share an audience. Additional choices attract some extra
         // customers, but a single campaign or salesperson is counted only once.
@@ -1227,7 +1225,17 @@ const Simulation = (() => {
         CAD: { min: 0.45, max: 0.96, digits: 2 },
         AUD: { min: 0.40, max: 0.85, digits: 2 },
         CHF: { min: 0.70, max: 1.40, digits: 2 },
-        SEK: { min: 0.05, max: 0.15, digits: 3 }
+        SEK: { min: 0.05, max: 0.15, digits: 3 },
+        KRW: { min: 0.00055, max: 0.00075, digits: 6 },
+        INR: { min: 0.0085, max: 0.0125, digits: 5 },
+        SGD: { min: 0.54, max: 0.68, digits: 3 },
+        MYR: { min: 0.16, max: 0.22, digits: 3 },
+        THB: { min: 0.020, max: 0.028, digits: 4 },
+        VND: { min: 0.000028, max: 0.000045, digits: 7 },
+        IDR: { min: 0.000045, max: 0.000070, digits: 7 },
+        PHP: { min: 0.012, max: 0.018, digits: 4 },
+        TWD: { min: 0.022, max: 0.030, digits: 4 },
+        HKD: { min: 0.095, max: 0.105, digits: 4 }
     };
     function rollExchangeRates(random = Math.random) {
         return Object.fromEntries(Object.entries(currencies).map(([code, {min, max, digits}]) => {
@@ -1257,7 +1265,8 @@ const Simulation = (() => {
     ];
     function marketQuote(game, country) {
         const rate = game.strategy.exchangeRates[country.currency];
-        return { rate, cost: round(country.localCost * rate) };
+        const logistics = country.shippingCost && country.customs ? country.shippingCost * country.customs : 1;
+        return { rate, cost: round(country.localCost * rate * logistics) };
     }
     const suppliers = [
         { name: 'Local Works', factor: 1, reliability: 1, weeks: 1 },
@@ -1290,6 +1299,8 @@ const Simulation = (() => {
             countries: Array.isArray(s.countries) ? countries.filter(c => s.countries.includes(c.name)).map(c => c.name) : [],
             europeCities: Array.isArray(s.europeCities) ?
                 [...new Set(s.europeCities.filter(id => europeById.has(id)))] : [],
+            asiaCities: Array.isArray(s.asiaCities) ?
+                [...new Set(s.asiaCities.filter(id => asiaById.has(id)))] : [],
             supplier: Math.min(suppliers.length - 1, count(s.supplier)),
             orders: list(s.orders).map(o => ({ product: text(o.product), quantity: count(o.quantity),
                 weeks: count(o.weeks), cost: round(number(o.cost)), reliability: number(o.reliability, 1), grantUsed: round(clamp(number(o.grantUsed), Math.max(0, number(o.cost)))) })),
@@ -1344,6 +1355,19 @@ const Simulation = (() => {
         game.strategy.europeCities.push(city.id);
         return true;
     }
+    function enterAsiaCity(game, id, verifiedAccess = false) {
+        const city = asiaById.get(id);
+        if (!verifiedAccess || !canPurchase(game) || !overseasUnlocked(game) || !city ||
+            game.strategy.asiaCities.includes(city.id)) return false;
+        const { cost } = marketQuote(game, { currency: city.currency, localCost: city.entryFee,
+            shippingCost: city.shippingCost, customs: city.customs });
+        if (!validAmount(cost, 0.01, transferableCash(game))) return false;
+        award(game);
+        transaction(game, 'Asia expansion: ' + city.name, -cost, false, false);
+        addBranch(game, city.name);
+        game.strategy.asiaCities.push(city.id);
+        return true;
+    }
     function strategyReach(game) {
         return 1 + game.strategy.countries.reduce((n, name) => {
             const c = countries.find(c => c.name === name);
@@ -1356,13 +1380,18 @@ const Simulation = (() => {
         return true;
     }
     function supplyFactor(game) {
-        return suppliers[game.strategy.supplier].factor * (1 - Math.min(0.20, 0.04 * staffPower(game,'Procurement')));
+        return suppliers[game.strategy.supplier].factor *
+            (1 - Math.min(0.20, 0.04 * staffPower(game,'Procurement')));
     }
     function deliveryWeeks(game, supplier) {
-        return Math.max(1, supplier.weeks - Math.floor(staffPower(game, 'Logistics')));
+        const regional = regionalMarket(game);
+        const regionalWeeks = regional?.deliveryWeeks || supplier.weeks;
+        return Math.max(1, regionalWeeks - Math.floor(staffPower(game, 'Logistics')));
     }
     function orderSupply(game, p, quantity) {
         const supplier = suppliers[game.strategy.supplier];
+        const reliability = round(Math.min(1, supplier.reliability *
+            (regionalMarket(game)?.supplierReliability || 1)));
         const reserved = game.strategy.orders.reduce((n,o) => n + o.quantity, 0);
         if (!canPurchase(game) || !game.products.includes(p) || !Number.isSafeInteger(quantity) ||
             quantity < 1 || stocked(game) + reserved + quantity > capacity(game)) return false;
@@ -1371,7 +1400,7 @@ const Simulation = (() => {
         const grantUsed = round(Math.min(game.restrictedCash || 0, cost));
         transaction(game, 'Supplier order: ' + p.name, -cost, true);
         game.strategy.orders.push({ product: p.id, quantity, weeks: deliveryWeeks(game, supplier), cost,
-            reliability: supplier.reliability, grantUsed });
+            reliability, grantUsed });
         return true;
     }
     function closeSupply(game, week, random) {
@@ -1606,7 +1635,7 @@ const Simulation = (() => {
         return true;
     }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
-        setFeature, enterCountry, enterEuropeCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
+        setFeature, enterCountry, enterEuropeCity, enterAsiaCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
         acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
@@ -1617,7 +1646,7 @@ const Simulation = (() => {
         STARTING_CAPITAL, BRANCH_GRANT, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, transferableCash, totalCash,
-        europeCities: expansionCatalog.europe, locationStateFor,
+        europeCities: expansionCatalog.europe, asiaCities: expansionCatalog.asia, locationStateFor,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
     };

@@ -28,11 +28,29 @@ test('the shared catalog gives all planned packs stable IDs and Europe ten uniqu
     assert.deepEqual([...new Set(catalog.europe.filter(city => city.currency === 'EUR').map(city => city.currency))], ['EUR']);
 });
 
+test('the Asia catalog includes every specified location and currency', () => {
+    assert.equal(catalog.asia.length, 20);
+    assert.equal(new Set(catalog.asia.map(city => city.id)).size, 20);
+    assert.equal(new Set(catalog.asia.map(city => city.locationId)).size, 20);
+    assert.deepEqual([...new Set(catalog.asia.map(city => city.currency))].sort(), [
+        'CNY', 'HKD', 'IDR', 'INR', 'JPY', 'KRW', 'MYR', 'PHP', 'SGD', 'THB', 'TWD', 'VND'
+    ]);
+});
+
 test('CHF and SEK exchange quotes stay in the configured fictional bounds', () => {
     for (let i = 0; i <= 100; i++) {
         const rates = sim.strategyAPI.rollExchangeRates(() => i / 101);
         assert.ok(rates.CHF >= 0.70 && rates.CHF <= 1.40);
         assert.ok(rates.SEK >= 0.05 && rates.SEK <= 0.15);
+    }
+});
+
+test('Asian currency quotes stay within configured bounds', () => {
+    for (const code of ['KRW', 'INR', 'SGD', 'MYR', 'THB', 'VND', 'IDR', 'PHP', 'TWD', 'HKD', 'JPY', 'CNY']) {
+        for (let i = 0; i <= 20; i++) {
+            const rates = sim.strategyAPI.rollExchangeRates(() => i / 20);
+            assert.ok(rates[code] > 0);
+        }
     }
 });
 
@@ -46,6 +64,19 @@ test('temporary Europe test access is restricted to localhost and never becomes 
     const remote = accessFor('jp1556352.github.io', '?ve-test-expansion=europe');
     const remoteResult = await remote.check();
     assert.equal(remote.has('europe'), false);
+    assert.deepEqual(Array.from(remoteResult.test), []);
+});
+
+test('temporary Asia test access uses the Asia pack and remains localhost-only', async () => {
+    const local = accessFor('localhost', '?ve-test-expansion=asia');
+    const result = await local.check();
+    assert.equal(local.has('asia'), true);
+    assert.deepEqual(Array.from(result.owned), []);
+    assert.deepEqual(Array.from(result.test), ['asia']);
+
+    const remote = accessFor('jp1556352.github.io', '?ve-test-expansion=asia');
+    const remoteResult = await remote.check();
+    assert.equal(remote.has('asia'), false);
     assert.deepEqual(Array.from(remoteResult.test), []);
 });
 

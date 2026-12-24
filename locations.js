@@ -35,7 +35,8 @@ function activeLocationPanel() {
     const name = game.activeLocation;
     const others = sim.locationNames(game).filter(n => n !== name);
     const country = sim.strategyAPI.countries.find(c => c.name === name) ||
-        sim.europeCities.find(c => c.name === name);
+        sim.europeCities.find(c => c.name === name) ||
+        sim.asiaCities.find(c => c.name === name);
     return `<section class="content-panel current-site">
         <div>
             <p class="eyebrow">MANAGING NOW</p>
@@ -158,6 +159,60 @@ function europePanel() {
     </section>`;
 }
 
+function asiaPreview(cityId) {
+    const city = sim.asiaCities.find(item => item.id === cityId);
+    if (!city) return '';
+    const quote = sim.strategyAPI.marketQuote(game, { currency: city.currency, localCost: city.entryFee,
+        shippingCost: city.shippingCost, customs: city.customs });
+    const local = new Intl.NumberFormat('en-GB', { style: 'currency', currency: city.currency });
+    return `<p class="muted">${local.format(city.entryFee)} entry · ${localQuote(city)}<br>
+        Operating costs ×${city.operatingCost.toFixed(2)} · Wages ×${city.wages.toFixed(2)} ·
+        Local tax ×${city.tax.toFixed(2)} · Market growth ×${city.growth.toFixed(2)} ·
+        Purchasing power ×${city.purchasingPower.toFixed(2)}.<br>
+        Shipping ×${city.shippingCost.toFixed(2)} · Customs ×${city.customs.toFixed(2)} ·
+        Delivery ${city.deliveryWeeks} week${city.deliveryWeeks === 1 ? '' : 's'} ·
+        Supplier reliability ${Math.round(city.supplierReliability * 100)}%.</p>
+        <button class="secondary-button" data-action="enter-asia-city" data-id="${city.id}"
+            ${!sim.overseasUnlocked(game) || !ExpansionAccess.has('asia') || quote.cost > sim.transferableCash(game) || game.bankrupt ? 'disabled' : ''}>
+            Enter market · ${cash(quote.cost)}</button>
+        ${quote.cost > sim.transferableCash(game) ? `<p class="muted">You need another ${cash(quote.cost - sim.transferableCash(game))} in unrestricted local funds.</p>` : ''}`;
+}
+
+function asiaPanel() {
+    const access = ExpansionAccess.snapshot();
+    if (!access.checked && !access.loading) {
+        void ExpansionAccess.check().then(() => {
+            if (location.hash === '#locations') navigate('locations');
+        });
+    }
+    const unlocked = sim.overseasUnlocked(game);
+    const available = sim.asiaCities.filter(city => !game.strategy.asiaCities.includes(city.id));
+    const opened = sim.asiaCities.filter(city => game.strategy.asiaCities.includes(city.id));
+    const status = access.test.includes('asia') ? 'Development test access · temporary' :
+        access.owned.includes('asia') ? 'Owned · permanent access' :
+        !access.checked && !access.error ? 'Checking account access…' :
+        access.error || (access.loading ? 'Checking account access…' : 'Sign in to verify Asia access.');
+    return `<section class="content-panel asia-panel">
+        <div class="item-card-heading"><div><p class="eyebrow">ASIA EXPANSION · £1.99 ONCE</p><h2>Asian markets</h2></div>
+            <span class="lock-label">${ExpansionAccess.has('asia') ? 'Unlocked' : 'Locked'}</span></div>
+        <p class="muted">${esc(status)} ${!ExpansionAccess.has('asia') ? 'Purchases are not available yet.' : ''}</p>
+        ${!unlocked ? `<p class="muted">Also requires ${sim.formatTarget(sim.overseasTarget)} company value. ${cash(Math.max(0, sim.overseasTarget - sim.valueOfCompany(game)))} to go.</p>` : ''}
+        ${opened.length ? `<h3>Open Asia locations</h3><div class="europe-city-grid">${opened.map(city =>
+            `<span class="europe-city open">${esc(city.name)} · ${esc(city.country)} · ${esc(city.currency)}</span>`).join('')}</div>` : ''}
+        ${available.length ? `<label for="asiaCity">New Asian market</label>
+            <select id="asiaCity"><option value="">Choose a city</option>${available.map(city =>
+                `<option value="${city.id}">${esc(city.name)} · ${esc(city.country)} · ${esc(city.currency)}</option>`).join('')}</select>
+            <div id="asiaPreview">${asiaPreview(available[0]?.id)}</div>` : '<p class="muted">You operate in every Asia market in this pack.</p>'}
+        <div class="europe-city-grid">${sim.asiaCities.map(city => {
+            const isOpen = game.strategy.asiaCities.includes(city.id);
+            return `<div class="europe-city ${isOpen ? 'open' : 'locked'}">
+                <strong>${esc(city.name)}</strong><span>${esc(city.country)} · ${esc(city.currency)}</span>
+                <span>${isOpen ? 'Open' : !ExpansionAccess.has('asia') ? 'Pack locked' : !unlocked ? 'Requires £1m' : 'Available'}</span>
+            </div>`;
+        }).join('')}</div>
+    </section>`;
+}
+
 function overseasPanel() {
     if (!sim.overseasUnlocked(game)) return expansionProgress('Overseas', sim.overseasTarget);
     const api = sim.strategyAPI;
@@ -182,6 +237,7 @@ function locationsPage() {
                 <section class="content-panel">${overseasPanel()}</section>
             </div>
             ${europePanel()}
+            ${asiaPanel()}
         </div>`;
 }
 
@@ -207,6 +263,7 @@ async function locationAction(el) {
     if (action === 'swap-location') {
         const target = value('swapTarget');
         if (sim.europeCities.some(city => city.name === target) && !await requireEuropeAccess(true)) return;
+        if (sim.asiaCities.some(city => city.name === target) && !await requireAsiaAccess(true)) return;
         if (!sim.swapLocation(game, target)) return;
         const tip = game.sharedMoney > 0 ? ' Move money from the shared pot to get started.' :
             ' To fund this location, send available cash directly from another location.';
@@ -215,13 +272,16 @@ async function locationAction(el) {
     }
     const country = action === 'enter-country';
     const europe = action === 'enter-europe-city';
+    const asia = action === 'enter-asia-city';
     const naming = action === 'name-location';
     const index = Number(el.dataset.id);
     const market = country && sim.strategyAPI.countries[index];
     const city = europe && sim.europeCities.find(item => item.id === el.dataset.id);
+    const asiaCity = asia && sim.asiaCities.find(item => item.id === el.dataset.id);
     if (europe && (!city || !await requireEuropeAccess(true))) return;
-    const name = country ? market.name : europe ? city.name : value('branchCity');
-    if (!country && !europe && (!sim.ukCities.includes(name) || game.cities.includes(name))) {
+    if (asia && (!asiaCity || !await requireAsiaAccess(true))) return;
+    const name = country ? market.name : europe ? city.name : asia ? asiaCity.name : value('branchCity');
+    if (!country && !europe && !asia && (!sim.ukCities.includes(name) || game.cities.includes(name))) {
         return formError('Choose an available UK city.');
     }
     if (naming) {
@@ -232,15 +292,21 @@ async function locationAction(el) {
         return;
     }
     const europeMarket = city && { currency: city.currency, localCost: city.entryFee };
+    const asiaMarket = asiaCity && { currency: asiaCity.currency, localCost: asiaCity.entryFee,
+        shippingCost: asiaCity.shippingCost, customs: asiaCity.customs };
     const cost = country ? sim.strategyAPI.marketQuote(game, market).cost : europe ?
-        sim.strategyAPI.marketQuote(game, europeMarket).cost : sim.expansionCost(game);
+        sim.strategyAPI.marketQuote(game, europeMarket).cost : asia ?
+        sim.strategyAPI.marketQuote(game, asiaMarket).cost : sim.expansionCost(game);
     const open = async () => {
         if (europe && !await requireEuropeAccess(true)) return;
+        if (asia && !await requireAsiaAccess(true)) return;
         const currentCost = country ? sim.strategyAPI.marketQuote(game, market).cost : europe ?
-            sim.strategyAPI.marketQuote(game, europeMarket).cost : sim.expansionCost(game);
+            sim.strategyAPI.marketQuote(game, europeMarket).cost : asia ?
+            sim.strategyAPI.marketQuote(game, asiaMarket).cost : sim.expansionCost(game);
         if (currentCost !== cost) return finish('locations', 'The branch price has changed. Review the current offer.');
         const opened = country ? sim.strategyAPI.enterCountry(game, index) :
-            europe ? sim.strategyAPI.enterEuropeCity(game, city.id, ExpansionAccess.has('europe')) : sim.expand(game, name);
+            europe ? sim.strategyAPI.enterEuropeCity(game, city.id, ExpansionAccess.has('europe')) :
+            asia ? sim.strategyAPI.enterAsiaCity(game, asiaCity.id, ExpansionAccess.has('asia')) : sim.expand(game, name);
         if (!opened) return message('notice', 'Check your company value, local pot and available locations.', 'error');
         finish('locations', name + ' is open. Press Swap location to manage it.');
         byId('swapTarget').value = name;

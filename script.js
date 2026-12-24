@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-asia-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -26,11 +26,19 @@ const screens = {
     strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
 const activeEuropeLocation = () => Boolean(game && sim.europeCities.some(city => city.name === game.activeLocation));
+const activeAsiaLocation = () => Boolean(game && sim.asiaCities.some(city => city.name === game.activeLocation));
 
 async function requireEuropeAccess(force = false) {
     const result = await ExpansionAccess.check(force);
     if (ExpansionAccess.has('europe')) return true;
     message('notice', result.error || 'Sign in and verify Europe Expansion access before using this location.', 'error');
+    return false;
+}
+
+async function requireAsiaAccess(force = false) {
+    const result = await ExpansionAccess.check(force);
+    if (ExpansionAccess.has('asia')) return true;
+    message('notice', result.error || 'Sign in and verify Asia Expansion access before using this location.', 'error');
     return false;
 }
 
@@ -181,12 +189,23 @@ function show(route, notice = '') {
         Europe location data is preserved, but verified Europe access is required to operate this branch.
         <a href="#sign-in">Sign in / My Businesses</a>
         <a href="#locations">Switch location</a></div>` : '';
-    main.innerHTML = europeNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    const asiaLocked = activeAsiaLocation() && !ExpansionAccess.has('asia');
+    const asiaNotice = asiaLocked ? `<div class="notice error" role="status">
+        Asia location data is preserved, but verified Asia access is required to operate this branch.
+        <a href="#sign-in">Sign in / My Businesses</a>
+        <a href="#locations">Switch location</a></div>` : '';
+    main.innerHTML = europeNotice + asiaNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
     const accessState = ExpansionAccess.snapshot();
     if (activeEuropeLocation() && !accessState.checked && !accessState.loading) {
         const shownRoute = route;
         void ExpansionAccess.check().then(() => {
             if (location.hash === '#' + shownRoute && activeEuropeLocation()) show(shownRoute);
+        });
+    }
+    if (activeAsiaLocation() && !accessState.checked && !accessState.loading) {
+        const shownRoute = route;
+        void ExpansionAccess.check().then(() => {
+            if (location.hash === '#' + shownRoute && activeAsiaLocation()) show(shownRoute);
         });
     }
     if (europeLocked) {
@@ -669,6 +688,7 @@ function competitionPage() {
 async function submit(event) {
     event.preventDefault();
     if (activeEuropeLocation() && !await requireEuropeAccess()) return;
+    if (activeAsiaLocation() && !await requireAsiaAccess()) return;
     const form = event.target.id;
     if (purchaseForms.includes(form) && sim.purchasesFrozen(game?.week)) return formError(purchaseMessage);
     if (form === 'loanApplication') return applyForLoan();
@@ -760,10 +780,12 @@ async function action(event) {
     }
     if (activeEuropeLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
         !await requireEuropeAccess()) return;
+    if (activeAsiaLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
+        !await requireAsiaAccess()) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city'].includes(el.dataset.action)) {
+    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-asia-city'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
@@ -898,6 +920,7 @@ main.addEventListener('change', async e => {
     }
     if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
     if (e.target.id === 'europeCity') byId('europePreview').innerHTML = europePreview(e.target.value);
+    if (e.target.id === 'asiaCity') byId('asiaPreview').innerHTML = asiaPreview(e.target.value);
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
     if (e.target.id === 'batchItem') selectWarehouseProduct(Number(e.target.value));
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
@@ -905,6 +928,10 @@ main.addEventListener('change', async e => {
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
         if (activeEuropeLocation() && !await requireEuropeAccess()) {
+            e.target.value = game.difficulty;
+            return;
+        }
+        if (activeAsiaLocation() && !await requireAsiaAccess()) {
             e.target.value = game.difficulty;
             return;
         }
