@@ -1362,7 +1362,22 @@ const Simulation = (() => {
                 skills: Array.isArray(s.career.skills) ? s.career.skills.filter(x=>typeof x==='string').slice(0,20) : [],
                 qualifications: Array.isArray(s.career.qualifications) ? s.career.qualifications.filter(x=>typeof x==='string').slice(0,20) : [],
                 achievements: Array.isArray(s.career.achievements) ? s.career.achievements.filter(x=>typeof x==='string').slice(0,20) : []
-            } : { level:0,experience:0,savings:0,salary:0,employer:'',role:'',skills:[],qualifications:[],achievements:[] }
+            } : { level:0,experience:0,savings:0,salary:0,employer:'',role:'',skills:[],qualifications:[],achievements:[] },
+            industrial: s.industrial && typeof s.industrial==='object' ? {
+                factories:list(s.industrial.factories).map(x=>({name:text(x.name),type:text(x.type,'Workshop'),capacity:count(x.capacity),efficiency:Math.min(100,number(x.efficiency,75)),condition:Math.min(100,number(x.condition,100)),energy:round(number(x.energy)),maintenance:round(number(x.maintenance))})),
+                materials:s.industrial.materials&&typeof s.industrial.materials==='object'?Object.fromEntries(Object.entries(s.industrial.materials).map(([k,v])=>[k,count(v)])):{},
+                research:Array.isArray(s.industrial.research)?s.industrial.research.filter(x=>typeof x==='string').map(x=>text(x)).filter(Boolean).slice(0,30):[]
+            } : { factories:[],materials:{},research:[] },
+            financial: s.financial && typeof s.financial==='object' ? {
+                cashReserves:round(number(s.financial.cashReserves)),bonds:list(s.financial.bonds).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks)})),
+                deposits:list(s.financial.deposits).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks)})),
+                forecast:text(s.financial.forecast,'')
+            } : {cashReserves:0,bonds:[],deposits:[],forecast:''},
+            corporate: s.corporate && typeof s.corporate==='object' ? {
+                grantClaimed:Boolean(s.corporate.grantClaimed),subsidiaries:list(s.corporate.subsidiaries).map(x=>({name:text(x.name),cash:round(number(x.cash)),profit:round(number(x.profit)),target:round(number(x.target))})),
+                executives:s.corporate.executives&&typeof s.corporate.executives==='object'?Object.fromEntries(Object.entries(s.corporate.executives).map(([role,value])=>[role,text(value)])):{},
+                departments:s.corporate.departments&&typeof s.corporate.departments==='object'?Object.fromEntries(Object.entries(s.corporate.departments).map(([name,value])=>[name,round(number(value))])):{}
+            } : {grantClaimed:false,subsidiaries:[],executives:{},departments:{}}
         };
     }
     function featureCost(p) { return featureOptions[restoreFeatures(p?.features)].cost; }
@@ -1733,9 +1748,73 @@ const Simulation = (() => {
         }
         return true;
     }
+    function buildFactory(game, name, type) {
+        if (!game || !text(name).trim()) return false;
+        const industrial=game.strategy.industrial;
+        const cost={Workshop:25000,Medium:75000,Large:150000,Automated:300000,Complex:600000}[type];
+        if (!cost || !validAmount(cost,0.01,transferableCash(game))) return false;
+        transaction(game,'Build '+type+' factory',-cost,false,false);
+        industrial.factories.push({name:text(name).trim().slice(0,60),type,capacity:count(cost/500),efficiency:75,condition:100,energy:round(cost/10000),maintenance:round(cost*0.01)});
+        return true;
+    }
+    function sourceIndustrialMaterial(game, material, quantity) {
+        if (!game || !['Metals','Plastics','Wood','Glass','Textiles','Electronics','Packaging'].includes(material)||count(quantity)<1) return false;
+        const cost=count(quantity)*25;
+        if (!validAmount(cost,0.01,transferableCash(game))) return false;
+        transaction(game,'Source '+material,-cost,false,false);
+        const industrial=game.strategy.industrial;
+        industrial.materials[material]=count((industrial.materials[material]||0)+quantity);
+        return true;
+    }
+    function researchIndustrial(game, technique) {
+        if (!game || !text(technique).trim()) return false;
+        const industrial=game.strategy.industrial;
+        if (industrial.research.includes(technique)) return false;
+        if (!validAmount(5000,0.01,transferableCash(game))) return false;
+        transaction(game,'Manufacturing R&D: '+technique,-5000,false,false);
+        industrial.research.push(text(technique).slice(0,60));
+        return true;
+    }
+    function depositFinancialCash(game, amount, weeks) {
+        const financial=game?.strategy?.financial;
+        if (!financial||!validAmount(amount,100,transferableCash(game))||count(weeks)<1) return false;
+        transaction(game,'Fixed-term deposit',-amount,false,false);
+        financial.cashReserves=round(financial.cashReserves+amount);
+        financial.deposits.push({name:'Fixed-term deposit',value:round(amount),rate:4,count:count(weeks),weeks:count(weeks)});
+        return true;
+    }
+    function buyCorporateBond(game, name, amount) {
+        const financial=game?.strategy?.financial;
+        if (!financial||!text(name).trim()||!validAmount(amount,100,transferableCash(game))) return false;
+        transaction(game,'Corporate bond: '+name,-amount,false,false);
+        financial.bonds.push({name:text(name).trim().slice(0,60),value:round(amount),rate:6,weeks:52});
+        return true;
+    }
+    function forecastFinancials(game) {
+        const financial=game?.strategy?.financial;
+        if(!financial) return false;
+        const revenue=number(game.finances.revenue), expenses=number(game.finances.expenses);
+        financial.forecast=`Estimated 52-week cash flow: £${round(revenue-expenses).toLocaleString('en-GB')}; forecast is fictional and uncertain.`;
+        return true;
+    }
+    function claimCorporateGrant(game, verifiedAccess=false) {
+        const corporate=game?.strategy?.corporate;
+        if(!verifiedAccess||!corporate||corporate.grantClaimed) return false;
+        corporate.grantClaimed=true;
+        transaction(game,'Corporate Empire £100,000 grant',100000,true,false);
+        return true;
+    }
+    function createSubsidiary(game,name,target) {
+        const corporate=game?.strategy?.corporate;
+        if(!corporate||!text(name).trim()||!validAmount(Number(target),100,100000000)) return false;
+        corporate.subsidiaries.push({name:text(name).trim().slice(0,60),cash:0,profit:0,target:round(Number(target))});
+        return true;
+    }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
         setFeature, enterCountry, enterEuropeCity, enterSouthAmericaCity, enterAfricaCity, enterOceaniaCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
         acquisitionPrice, interview, hireCandidate, startCareer, applyCareerJob, trainCareerSkill, careerReview, careerLevels,
+        buildFactory, sourceIndustrialMaterial, researchIndustrial, depositFinancialCash, buyCorporateBond, forecastFinancials,
+        claimCorporateGrant, createSubsidiary,
         strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,

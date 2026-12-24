@@ -237,6 +237,24 @@ function africaPanel() {
     </section>`;
 }
 
+function gameplayExpansionPanels() {
+    return `<section class="content-panel industrial-panel">
+        <p class="eyebrow">INDUSTRIAL REVOLUTION · £7.00 MINIMUM</p><h2>Manufacturing operations</h2>
+        <p class="muted">${game.strategy.industrial.factories.length ? `${game.strategy.industrial.factories.length} factories · ${game.strategy.industrial.research.length} manufacturing techniques` : 'No factories built. Add workshops, automated lines and raw material inventories.'}</p>
+        <button class="secondary-button" data-action="build-factory" ${ExpansionAccess.has('industrial-revolution')?'':'disabled'}>Build workshop · £25,000</button>
+    </section>
+    <section class="content-panel financial-panel">
+        <p class="eyebrow">FINANCIAL DISTRICT · £1.99 ONCE</p><h2>Fictional finance</h2>
+        <p class="muted">${cash(game.strategy.financial.cashReserves)} in reserves · ${game.strategy.financial.bonds.length} bonds · ${game.strategy.financial.deposits.length} deposits</p>
+        <button class="secondary-button" data-action="financial-bond" ${ExpansionAccess.has('financial-district')?'':'disabled'}>Buy fictional £1,000 corporate bond</button>
+    </section>
+    <section class="content-panel corporate-panel">
+        <p class="eyebrow">CORPORATE EMPIRE · £5.00 MINIMUM</p><h2>Corporate group</h2>
+        <p class="muted">${game.strategy.corporate.subsidiaries.length} subsidiaries · ${game.strategy.corporate.grantClaimed?'£100,000 grant claimed':'One-time grant available'}</p>
+        <button class="secondary-button" data-action="claim-corporate-grant" ${ExpansionAccess.has('corporate-empire')&&!game.strategy.corporate.grantClaimed?'':'disabled'}>Claim £100,000 grant</button>
+    </section>`;
+}
+
 function careersPanel() {
     const c=game.strategy.career;
     const groups=[...new Set(sim.careers.map(item=>item.group))];
@@ -297,6 +315,7 @@ function locationsPage() {
             ${africaPanel()}
             ${oceaniaPanel()}
             ${careersPanel()}
+            ${gameplayExpansionPanels()}
         </div>`;
 }
 
@@ -322,6 +341,18 @@ async function locationAction(el) {
     if(action==='start-career'){
         if(!ExpansionAccess.has('careers')) return;
         if(sim.strategyAPI.startCareer(game)) finish('locations','Career started. Weekly reviews can now build experience.');
+        return;
+    }
+    if(action==='build-factory'){
+        if(ExpansionAccess.has('industrial-revolution')&&sim.strategyAPI.buildFactory(game,'Factory '+(game.strategy.industrial.factories.length+1),'Workshop')) finish('locations','Workshop factory built.');
+        return;
+    }
+    if(action==='financial-bond'){
+        if(ExpansionAccess.has('financial-district')&&sim.strategyAPI.buyCorporateBond(game,'Fictional Growth Bond',1000)) finish('locations','Fictional corporate bond purchased.');
+        return;
+    }
+    if(action==='claim-corporate-grant'){
+        if(ExpansionAccess.has('corporate-empire')&&sim.strategyAPI.claimCorporateGrant(game,true)) finish('locations','Corporate Empire grant claimed once.');
         return;
     }
     if (action === 'swap-location') {

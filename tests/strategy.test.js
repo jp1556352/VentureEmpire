@@ -10,6 +10,26 @@ function start() {
     sim.launch(g,{name:'Speaker',category:'Electronics',description:'Audio',price:49,unitCost:20,developmentCost:5000});
     return g;
 }
+test('Industrial, financial and corporate expansions preserve separate expansion state',()=>{
+    const g=start();
+    g.money=1000000;
+    assert.ok(api.buildFactory(g,'Bristol Works','Workshop'));
+    assert.equal(g.strategy.industrial.factories.length,1);
+    assert.ok(api.sourceIndustrialMaterial(g,'Metals',100));
+    assert.equal(g.strategy.industrial.materials.Metals,100);
+    assert.ok(api.researchIndustrial(g,'Waste reduction'));
+    assert.ok(api.buyCorporateBond(g,'Fictional Bond',1000));
+    assert.equal(g.strategy.financial.bonds[0].value,1000);
+    assert.ok(api.forecastFinancials(g));
+    assert.match(g.strategy.financial.forecast,/uncertain/);
+    assert.ok(api.claimCorporateGrant(g,true));
+    assert.equal(g.strategy.corporate.grantClaimed,true);
+    assert.equal(api.claimCorporateGrant(g,true),false);
+    assert.ok(api.createSubsidiary(g,'Regional Subsidiary',50000));
+    assert.equal(g.strategy.corporate.subsidiaries[0].name,'Regional Subsidiary');
+    assert.deepEqual(reload(g),g);
+});
+
 test('Careers catalogue has exactly 200 unique types and supports career progression',()=>{
     const g=start();
     assert.equal(sim.careers.length,200);
