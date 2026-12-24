@@ -16,7 +16,8 @@ function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
         const current = pageLocation();
         const host = current?.hostname;
         const requested = new URLSearchParams(current?.search || '').get('ve-test-expansion');
-        return ['localhost', '127.0.0.1'].includes(host) && requested === 'europe' ? 'europe' : null;
+        const valid = ['europe', 'south-america', 'africa', 'oceania', 'antarctica', 'careers', 'industrial-revolution', 'financial-district', 'corporate-empire'];
+        return ['localhost', '127.0.0.1'].includes(host) && valid.includes(requested) ? requested : null;
     }
 
     function accessBackend() {

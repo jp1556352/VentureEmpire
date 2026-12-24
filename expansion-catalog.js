@@ -32,5 +32,20 @@
         { id: 'stockholm', locationId: 'europe:stockholm', name: 'Stockholm', country: 'Sweden', currency: 'SEK', entryFee: 270000, operatingCost: 1.25, wages: 1.27, demand: 1.07, tax: 1.02, growth: 1.1, competitors: ['Nordic Ventures', 'Vasa Commerce', 'Archipelago Brands'] }
     ];
 
-    return { packs, europe };
+    const southAmerica = [
+        { id: 'sao-paulo', locationId: 'south-america:sao-paulo', name: 'São Paulo', country: 'Brazil', currency: 'BRL', entryFee: 145000, operatingCost: 0.98, wages: 0.92, demand: 1.18, tax: 1.08, growth: 1.14, competitors: ['Atlântico Commerce', 'Brasil Works', 'Paulista Group'] },
+        { id: 'rio-de-janeiro', locationId: 'south-america:rio-de-janeiro', name: 'Rio de Janeiro', country: 'Brazil', currency: 'BRL', entryFee: 132000, operatingCost: 1.02, wages: 0.94, demand: 1.12, tax: 1.08, growth: 1.1, competitors: ['Carioca Brands', 'Copacabana Trade', 'Rio Ventures'] },
+        { id: 'brasilia', locationId: 'south-america:brasilia', name: 'Brasília', country: 'Brazil', currency: 'BRL', entryFee: 128000, operatingCost: 0.96, wages: 0.96, demand: 1.08, tax: 1.05, growth: 1.12, competitors: ['Planalto Holdings', 'Distrito Market', 'Federal Works'] },
+        { id: 'buenos-aires', locationId: 'south-america:buenos-aires', name: 'Buenos Aires', country: 'Argentina', currency: 'ARS', entryFee: 1400000, operatingCost: 1.03, wages: 0.9, demand: 1.1, tax: 1.12, growth: 1.13, competitors: ['Pampa Commerce', 'Río de la Plata Brands', 'Argentine Works'] },
+        { id: 'cordoba', locationId: 'south-america:cordoba', name: 'Córdoba', country: 'Argentina', currency: 'ARS', entryFee: 1180000, operatingCost: 0.94, wages: 0.86, demand: 1.02, tax: 1.1, growth: 1.1, competitors: ['Sierras Market', 'Central Argentina Group', 'Córdoba Industries'] },
+        { id: 'santiago', locationId: 'south-america:santiago', name: 'Santiago', country: 'Chile', currency: 'CLP', entryFee: 24000000, operatingCost: 1.08, wages: 1.02, demand: 1.12, tax: 1.04, growth: 1.11, competitors: ['Andes Commerce', 'Pacífico Works', 'Santiago Brands'] },
+        { id: 'bogota', locationId: 'south-america:bogota', name: 'Bogotá', country: 'Colombia', currency: 'COP', entryFee: 142000000, operatingCost: 0.92, wages: 0.84, demand: 1.14, tax: 1.06, growth: 1.15, competitors: ['Sabana Market', 'Andina Group', 'Bogotá Trading'] },
+        { id: 'medellin', locationId: 'south-america:medellin', name: 'Medellín', country: 'Colombia', currency: 'COP', entryFee: 118000000, operatingCost: 0.88, wages: 0.82, demand: 1.1, tax: 1.04, growth: 1.16, competitors: ['Valle Works', 'Antioquia Commerce', 'Medellín Brands'] },
+        { id: 'lima', locationId: 'south-america:lima', name: 'Lima', country: 'Peru', currency: 'PEN', entryFee: 122000, operatingCost: 0.9, wages: 0.86, demand: 1.12, tax: 1.03, growth: 1.14, competitors: ['Costa Market', 'Inca Works', 'Lima Brands'] },
+        { id: 'montevideo', locationId: 'south-america:montevideo', name: 'Montevideo', country: 'Uruguay', currency: 'UYU', entryFee: 1500000, operatingCost: 1.04, wages: 1.05, demand: 1.06, tax: 1.02, growth: 1.08, competitors: ['Río Plata Trade', 'Montevideo Group', 'Uruguay Works'] },
+        { id: 'quito', locationId: 'south-america:quito', name: 'Quito', country: 'Ecuador', currency: 'USD', entryFee: 32000, operatingCost: 0.88, wages: 0.82, demand: 1.08, tax: 1.03, growth: 1.12, competitors: ['Andean Market', 'Quito Commerce', 'Equator Works'] },
+        { id: 'asuncion', locationId: 'south-america:asuncion', name: 'Asunción', country: 'Paraguay', currency: 'PYG', entryFee: 235000000, operatingCost: 0.84, wages: 0.78, demand: 1.04, tax: 0.98, growth: 1.13, competitors: ['Chaco Trade', 'Paraguay Works', 'Asunción Brands'] }
+    ];
+
+    return { packs, europe, southAmerica };
 });

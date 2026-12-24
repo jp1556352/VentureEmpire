@@ -214,6 +214,24 @@ test('a local deficit cannot drain other pots and bankruptcy uses combined cash'
     assert.deepEqual(reload(g),g);
 });
 
+test('South America markets require the £1m unlock and verified pack access', () => {
+    const g = start(500000);
+    assert.equal(sim.overseasUnlocked(g), false);
+    assert.equal(sim.strategyAPI.enterSouthAmericaCity(g, 'sao-paulo', true), false);
+    g.money = 1000000;
+    assert.equal(sim.overseasUnlocked(g), true);
+    assert.equal(sim.strategyAPI.enterSouthAmericaCity(g, 'sao-paulo', false), false);
+    assert.equal(sim.southAmericaCities.length, 12);
+    assert.ok(sim.strategyAPI.enterSouthAmericaCity(g, 'sao-paulo', true));
+    assert.equal(g.strategy.southAmericaCities[0], 'sao-paulo');
+    assert.ok(g.otherLocations['south-america:sao-paulo']);
+    assert.ok(sim.swapLocation(g, 'São Paulo'));
+    assert.equal(g.activeLocation, 'São Paulo');
+    assert.equal(g.money, 50000);
+    assert.equal(sim.taxRate(g), 16.2);
+    assert.deepEqual(reload(g), g);
+});
+
 test('older saves keep assets at HQ and let players visit paid locations below the new unlocks', () => {
     const legacy = {products:[{name:'One',price:42,stock:15,stockValue:150}],money:8000,
         cities:['Amesbury','London'],expansions:1,strategy:{countries:['Australia']}};
