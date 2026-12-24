@@ -237,6 +237,19 @@ function africaPanel() {
     </section>`;
 }
 
+function careersPanel() {
+    const c=game.strategy.career;
+    const groups=[...new Set(sim.careers.map(item=>item.group))];
+    return `<section class="content-panel careers-panel">
+        <div class="item-card-heading"><div><p class="eyebrow">CAREERS EXPANSION · £5.00 ONCE</p><h2>Career Mode</h2></div>
+            <span class="lock-label">${ExpansionAccess.has('careers')?'Unlocked':'Locked'}</span></div>
+        <p class="muted">${esc(c.employer?c.employer:'Begin as an employee, build qualifications and eventually start a company.')}</p>
+        ${c.employer?`<div class="balances"><div><p class="eyebrow">Level</p><strong>${sim.strategyAPI.careerLevels[c.level]}</strong></div><div><p class="eyebrow">Savings</p><strong>${cash(c.savings)}</strong></div><div><p class="eyebrow">Salary</p><strong>${cash(c.salary)} / year</strong></div></div>`:
+        `<label for="careerType">Business type</label><select id="careerType">${groups.map(group=>`<option>${esc(group)}</option>`).join('')}</select>
+        <button class="secondary-button" data-action="start-career" ${!ExpansionAccess.has('careers')?'disabled':''}>Start career</button>`}
+    </section>`;
+}
+
 function oceaniaPanel() {
     const packId='oceania';
     const access=ExpansionAccess.snapshot();
@@ -283,6 +296,7 @@ function locationsPage() {
             ${southAmericaPanel()}
             ${africaPanel()}
             ${oceaniaPanel()}
+            ${careersPanel()}
         </div>`;
 }
 
@@ -305,6 +319,11 @@ function moveMoney() {
 
 async function locationAction(el) {
     const action = el.dataset.action;
+    if(action==='start-career'){
+        if(!ExpansionAccess.has('careers')) return;
+        if(sim.strategyAPI.startCareer(game)) finish('locations','Career started. Weekly reviews can now build experience.');
+        return;
+    }
     if (action === 'swap-location') {
         const target = value('swapTarget');
         if (sim.europeCities.some(city => city.name === target) && !await requireEuropeAccess(true)) return;

@@ -10,6 +10,22 @@ function start() {
     sim.launch(g,{name:'Speaker',category:'Electronics',description:'Audio',price:49,unitCost:20,developmentCost:5000});
     return g;
 }
+test('Careers catalogue has exactly 200 unique types and supports career progression',()=>{
+    const g=start();
+    assert.equal(sim.careers.length,200);
+    assert.equal(new Set(sim.careers.map(item=>item.name)).size,200);
+    assert.equal(new Set(sim.careers.map(item=>item.group)).size,20);
+    assert.ok(api.startCareer(g));
+    assert.ok(api.applyCareerJob(g,'Technology','42000','Atlas Software'));
+    assert.equal(g.strategy.career.salary,42000);
+    for(let i=0;i<3;i++) assert.ok(api.careerReview(g));
+    assert.equal(g.strategy.career.experience,75);
+    assert.ok(api.trainCareerSkill(g,'Leadership'));
+    assert.ok(g.strategy.career.savings>=0);
+    assert.ok(g.strategy.career.skills.includes('Leadership'));
+    assert.deepEqual(reload(g),g);
+});
+
 test('investors dilute ownership, listing raises cash and share price tracks valuation',()=>{
     const g=start();
     assert.equal(api.listCompany(g),false);

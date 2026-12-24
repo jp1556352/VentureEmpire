@@ -6,7 +6,8 @@ const expansionRegions = {
     europe: expansionCatalog.europe || [],
     southAmerica: expansionCatalog.southAmerica || [],
     africa: expansionCatalog.africa || [],
-    oceania: expansionCatalog.oceania || []
+    oceania: expansionCatalog.oceania || [],
+    careers: expansionCatalog.careers || []
 };
 const regionalCities = Object.values(expansionRegions).flat();
 const regionalById = new Map(regionalCities.map(city => [city.id, city]));
@@ -1350,7 +1351,18 @@ const Simulation = (() => {
             acquisitions: Array.isArray(s.acquisitions) ? s.acquisitions.filter(x => typeof x === 'string') : [],
             department: text(s.department, 'Operations'), interviews: list(s.interviews).map(x => ({
                 name: text(x.name), role: text(x.role), score: count(x.score), salary: number(x.salary)
-            }))
+            })),
+            career: s.career && typeof s.career === 'object' ? {
+                level: count(s.career.level),
+                experience: count(s.career.experience),
+                savings: round(number(s.career.savings)),
+                salary: round(number(s.career.salary)),
+                employer: text(s.career.employer, ''),
+                role: text(s.career.role, ''),
+                skills: Array.isArray(s.career.skills) ? s.career.skills.filter(x=>typeof x==='string').slice(0,20) : [],
+                qualifications: Array.isArray(s.career.qualifications) ? s.career.qualifications.filter(x=>typeof x==='string').slice(0,20) : [],
+                achievements: Array.isArray(s.career.achievements) ? s.career.achievements.filter(x=>typeof x==='string').slice(0,20) : []
+            } : { level:0,experience:0,savings:0,salary:0,employer:'',role:'',skills:[],qualifications:[],achievements:[] }
         };
     }
     function featureCost(p) { return featureOptions[restoreFeatures(p?.features)].cost; }
@@ -1684,9 +1696,47 @@ const Simulation = (() => {
         game.strategy.interviews.splice(index,1);
         return true;
     }
+    const careerLevels = ['Trainee','Junior employee','Employee','Senior employee','Supervisor','Assistant manager','Department manager','Regional manager','Director','Executive','CEO'];
+    function startCareer(game) {
+        if (!game || game.strategy.career.employer) return false;
+        game.strategy.career = { level:0, experience:0, savings:0, salary:0, employer:'', role:'', skills:[], qualifications:[], achievements:[] };
+        return true;
+    }
+    function applyCareerJob(game, role, salary, employer) {
+        const career=game?.strategy?.career;
+        if (!career || !text(role).trim() || !text(employer).trim() || !validAmount(Number(salary),100,100000)) return false;
+        career.employer=text(employer).trim().slice(0,60);
+        career.role=text(role).trim().slice(0,40);
+        career.salary=round(Number(salary));
+        career.level=Math.max(career.level,career.level===0?1:career.level);
+        return true;
+    }
+    function trainCareerSkill(game, skill) {
+        const career=game?.strategy?.career;
+        if (!career || !['Leadership','Communication','Finance','Marketing','Negotiation','Product development','Procurement','Strategy','Operations'].includes(skill)) return false;
+        if (career.savings<500||career.skills.includes(skill)) return false;
+        career.savings=round(career.savings-500);
+        career.skills.push(skill);
+        career.qualifications.push(skill+' qualification');
+        career.experience=count(career.experience+100);
+        return true;
+    }
+    function careerReview(game) {
+        const career=game?.strategy?.career;
+        if (!career?.employer) return false;
+        career.experience=count(career.experience+25);
+        career.savings=round(career.savings+career.salary/52);
+        if (career.experience>=career.level*250 && career.level<careerLevels.length-1) {
+            career.level=count(career.level+1);
+            career.salary=round(career.salary*1.08);
+            career.achievements.push(career.level===1?'First Job':career.level===2?'First Promotion':'Qualified Professional');
+        }
+        return true;
+    }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
         setFeature, enterCountry, enterEuropeCity, enterSouthAmericaCity, enterAfricaCity, enterOceaniaCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
-        acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
+        acquisitionPrice, interview, hireCandidate, startCareer, applyCareerJob, trainCareerSkill, careerReview, careerLevels,
+        strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
         calendarWeek, weekLabel, seasonalEvent, taxYearReport, taxRate, purchasesFrozen, branchSaleActive,
@@ -1696,7 +1746,7 @@ const Simulation = (() => {
         STARTING_CAPITAL, BRANCH_GRANT, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, transferableCash, totalCash,
-        europeCities: expansionRegions.europe, southAmericaCities: expansionRegions.southAmerica, africaCities: expansionRegions.africa, oceaniaCities: expansionRegions.oceania, locationStateFor,
+        europeCities: expansionRegions.europe, southAmericaCities: expansionRegions.southAmerica, africaCities: expansionRegions.africa, oceaniaCities: expansionRegions.oceania, careers: expansionRegions.careers, locationStateFor,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
     };
