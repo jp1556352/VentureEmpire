@@ -234,3 +234,52 @@ test('older saves keep assets at HQ and let players visit paid locations below t
     assert.equal(sim.totalCash(g),8000);
 });
 
+test('Europe locations preserve distinct city records, shared currency quotes and local branch rules', () => {
+    const locked = start(999999.99);
+    assert.equal(api.enterEuropeCity(locked, 'paris', true), false);
+    const unsigned = start(2000000);
+    assert.equal(api.enterEuropeCity(unsigned, 'paris'), false);
+
+    const g = start(2000000);
+    g.strategy.exchangeRates = api.rollExchangeRates(() => 0);
+    const franceIndex = api.countries.findIndex(country => country.name === 'France');
+    assert.ok(api.enterCountry(g, franceIndex));
+    assert.ok(api.enterEuropeCity(g, 'paris', true));
+    assert.ok(sim.swapLocation(g, 'Paris'));
+    assert.equal(g.locationName, 'Paris');
+    assert.equal(g.money, 50000);
+    assert.equal(g.restrictedCash, 50000);
+
+    const parisTax = sim.taxRate(g);
+    assert.ok(sim.hire(g, 'Paris hire', 'Sales', 500));
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
+    assert.ok(api.enterEuropeCity(g, 'madrid', true));
+    assert.ok(sim.swapLocation(g, 'Madrid'));
+    const madridTax = sim.taxRate(g);
+    assert.notEqual(parisTax, madridTax);
+    assert.ok(sim.hire(g, 'Madrid hire', 'Sales', 500));
+
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
+    for (const city of sim.europeCities) {
+        if (!g.strategy.europeCities.includes(city.id)) assert.ok(api.enterEuropeCity(g, city.id, true));
+        if (city.currency === 'EUR') {
+            assert.equal(api.marketQuote(g, { currency: city.currency, localCost: city.entryFee }).rate,
+                g.strategy.exchangeRates.EUR);
+        }
+        const branch = sim.locationStateFor(g, city.name);
+        assert.equal(branch.restrictedCash, 50000);
+        assert.equal(new Set(branch.competitors.map(rival => rival.name)).size, 3);
+    }
+    sim.advance(g, fixed);
+    assert.equal(sim.locationStateFor(g, 'Paris').lastWeek.wages, 625);
+    assert.equal(sim.locationStateFor(g, 'Madrid').lastWeek.wages, 440);
+
+    const saved = reload(g);
+    assert.ok(saved.strategy.europeCities.includes('paris'));
+    assert.ok(saved.strategy.europeCities.includes('stockholm'));
+    assert.ok(sim.locationNames(saved).includes('France'));
+    assert.ok(sim.locationNames(saved).includes('Paris'));
+    assert.equal(sim.locationStateFor(saved, 'Paris').locationName, 'Paris');
+    assert.deepEqual(reload(saved), saved);
+});
+

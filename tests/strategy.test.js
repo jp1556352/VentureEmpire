@@ -115,9 +115,9 @@ test('high contract bids may be rejected and can be retried',()=>{
     } finally { Math.random=random; }
 });
 
-test('six simulated GBP exchange rates stay within bounds and update only when weeks advance', () => {
-    const low = { EUR:0.73, USD:0.65, JPY:0.004, CNY:0.08, CAD:0.45, AUD:0.40 };
-    const high = { EUR:1.55, USD:1.38, JPY:0.0085, CNY:0.17, CAD:0.96, AUD:0.85 };
+test('eight simulated GBP exchange rates stay within bounds and update only when weeks advance', () => {
+    const low = { EUR:0.73, USD:0.65, JPY:0.004, CNY:0.08, CAD:0.45, AUD:0.40, CHF:0.70, SEK:0.05 };
+    const high = { EUR:1.55, USD:1.38, JPY:0.0085, CNY:0.17, CAD:0.96, AUD:0.85, CHF:1.40, SEK:0.15 };
     const g = start();
     sim.advance(g, () => 0);
     assert.deepEqual(g.strategy.exchangeRates,low);

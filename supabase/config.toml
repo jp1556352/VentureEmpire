@@ -1,0 +1,10 @@
+project_id = "ventureempire-local"
+
+[functions.ve-expansion-access]
+verify_jwt = false
+
+[functions.ve-expansion-checkout]
+verify_jwt = false
+
+[functions.ve-stripe-webhook]
+verify_jwt = false

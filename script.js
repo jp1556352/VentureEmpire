@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -25,6 +25,14 @@ const screens = {
     dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
+const activeEuropeLocation = () => Boolean(game && sim.europeCities.some(city => city.name === game.activeLocation));
+
+async function requireEuropeAccess(force = false) {
+    const result = await ExpansionAccess.check(force);
+    if (ExpansionAccess.has('europe')) return true;
+    message('notice', result.error || 'Sign in and verify Europe Expansion access before using this location.', 'error');
+    return false;
+}
 
 function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, c =>
@@ -144,6 +152,7 @@ function show(route, notice = '') {
     accountPage.hidden = !signingIn;
     const accountLink = byId('accountLink');
     if (signingIn) {
+        ExpansionAccess.clear();
         if (typeof CloudSaves !== 'undefined') CloudSaves.open();
         accountLink.setAttribute('aria-current', 'page');
         document.title = byId('accountTitle').textContent + ' | VentureEmpire';
@@ -167,7 +176,24 @@ function show(route, notice = '') {
     const alert = game && !multiplayer && !game.bankrupt ? marketAlert() : '';
     const frozen = game && !multiplayer && !game.bankrupt && sim.purchasesFrozen(game.week);
     const purchaseNotice = frozen ? `<div class="notice"><strong>Tax year purchase freeze</strong> &nbsp; ${purchaseMessage} Sales and regular bills continue.</div>` : '';
-    main.innerHTML = (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    const europeLocked = activeEuropeLocation() && !ExpansionAccess.has('europe');
+    const europeNotice = europeLocked ? `<div class="notice error" role="status">
+        Europe location data is preserved, but verified Europe access is required to operate this branch.
+        <a href="#sign-in">Sign in / My Businesses</a>
+        <a href="#locations">Switch location</a></div>` : '';
+    main.innerHTML = europeNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    const accessState = ExpansionAccess.snapshot();
+    if (activeEuropeLocation() && !accessState.checked && !accessState.loading) {
+        const shownRoute = route;
+        void ExpansionAccess.check().then(() => {
+            if (location.hash === '#' + shownRoute && activeEuropeLocation()) show(shownRoute);
+        });
+    }
+    if (europeLocked) {
+        for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
+            control.disabled = true;
+        }
+    }
     if (frozen) {
         for (const control of main.querySelectorAll(purchaseControls)) control.disabled = true;
     }
@@ -640,8 +666,9 @@ function competitionPage() {
         </section>`;
 }
 
-function submit(event) {
+async function submit(event) {
     event.preventDefault();
+    if (activeEuropeLocation() && !await requireEuropeAccess()) return;
     const form = event.target.id;
     if (purchaseForms.includes(form) && sim.purchasesFrozen(game?.week)) return formError(purchaseMessage);
     if (form === 'loanApplication') return applyForLoan();
@@ -717,7 +744,7 @@ function ask(title, copy, label, onConfirm, price = null) {
     dialog.showModal();
 }
 
-function action(event) {
+async function action(event) {
     const el = event.target.closest('button[data-action]');
     if (!el) return;
     if (el.dataset.action === 'browse-results') {
@@ -731,10 +758,12 @@ function action(event) {
         (target.disabled ? buttons[direction > 0 ? 0 : 1] : target).focus({preventScroll:true});
         return;
     }
+    if (activeEuropeLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
+        !await requireEuropeAccess()) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country'].includes(el.dataset.action)) {
+    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
@@ -861,19 +890,24 @@ main.addEventListener('input', e => {
     if (['loanAmount', 'loanWeeks'].includes(e.target.id)) byId('loanGuide').innerHTML = loanGuide(Number(value('loanAmount')), Number(value('loanWeeks')));
     if (['campaignBudget','celebrityName'].includes(e.target.id)) boostGuide();
 });
-main.addEventListener('change', e => {
+main.addEventListener('change', async e => {
     if (e.target.id === 'productCategory') {
         const design = Studio.read();
         byId('designEditor').hidden = !e.target.value;
         byId('designEditor').innerHTML = Studio.editor(e.target.value, {...design,specs:[]});
     }
     if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
+    if (e.target.id === 'europeCity') byId('europePreview').innerHTML = europePreview(e.target.value);
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
     if (e.target.id === 'batchItem') selectWarehouseProduct(Number(e.target.value));
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
     if (e.target.id === 'employeeRole') roleGuide();
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
+        if (activeEuropeLocation() && !await requireEuropeAccess()) {
+            e.target.value = game.difficulty;
+            return;
+        }
         game.difficulty = e.target.value;
         finish('competition','Difficulty at ' + game.activeLocation + ' changed to ' + game.difficulty + '.');
     }
