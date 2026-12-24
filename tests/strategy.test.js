@@ -159,9 +159,13 @@ test('high contract bids may be rejected and can be retried',()=>{
 
 test('simulated GBP exchange rates stay within bounds and update only when weeks advance', () => {
     const low = { EUR:0.73, USD:0.65, JPY:0.004, CNY:0.08, CAD:0.45, AUD:0.40, CHF:0.70, SEK:0.05,
-        BRL:0.13, ARS:0.0007, CLP:0.00085, COP:0.00016, PEN:0.21, UYU:0.018, PYG:0.0001 };
+        BRL:0.13, ARS:0.0007, CLP:0.00085, COP:0.00016, PEN:0.21, UYU:0.018, PYG:0.0001,
+        ZAR:0.038, EGP:0.015, NGN:0.0005, KES:0.0055, MAD:0.075, GHS:0.048, ETB:0.012, TZS:0.00028, RWF:0.00062, XOF:0.00115,
+        NZD:0.42, FJD:0.32, PGK:0.21, GBP:1 };
     const high = { EUR:1.55, USD:1.38, JPY:0.0085, CNY:0.17, CAD:0.96, AUD:0.85, CHF:1.40, SEK:0.15,
-        BRL:0.21, ARS:0.0018, CLP:0.00125, COP:0.00028, PEN:0.29, UYU:0.028, PYG:0.00016 };
+        BRL:0.21, ARS:0.0018, CLP:0.00125, COP:0.00028, PEN:0.29, UYU:0.028, PYG:0.00016,
+        ZAR:0.058, EGP:0.026, NGN:0.0009, KES:0.0085, MAD:0.105, GHS:0.078, ETB:0.022, TZS:0.00042, RWF:0.00082, XOF:0.00145,
+        NZD:0.58, FJD:0.42, PGK:0.31, GBP:1 };
     const g = start();
     sim.advance(g, () => 0);
     assert.deepEqual(g.strategy.exchangeRates,low);
