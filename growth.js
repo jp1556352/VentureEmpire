@@ -129,7 +129,8 @@ function cashWarning() {
 }
 
 function bankPanel() {
-    const borrower = Object.keys(game.otherLocations).find(name => game.otherLocations[name].loan);
+    const borrowerKey = Object.keys(game.otherLocations).find(name => game.otherLocations[name].loan);
+    const borrower = borrowerKey && (game.otherLocations[borrowerKey].locationName || borrowerKey);
     if (borrower) return `<section class="content-panel"><h2>Business loan</h2>
         <p class="muted">One loan per company. <a href="#locations">Swap location</a> to ${esc(borrower)} to manage it.</p></section>`;
     const loan = game.loan;

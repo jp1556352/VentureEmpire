@@ -50,6 +50,7 @@ Open **Locations** in the sidebar to see how close you are to each unlock. Both 
 
 - At **£500k** company value you can open UK branches. The first costs £12,000 and each subsequent one costs £8,000 more. Each adds 12% of base demand.
 - At **£1m** you can enter Ireland, Canada, Japan, France, the United States, China or Australia, even with just a UK headquarters. Choose a market to see the current entry fee.
+- Europe Expansion adds Paris, Berlin, Madrid, Rome, Amsterdam, Brussels, Zurich, Vienna, Lisbon and Stockholm. It is planned as a £1.99 one-time purchase with permanent access; purchasing is not active. Opening a European branch requires verified Europe access, the same £1m overseas threshold, and the city’s quoted entry fee.
 
 When the usual UK branch fee exceeds £20,000, a one-week offer can appear once per game year. It covers one branch at £20,000.
 
@@ -57,15 +58,15 @@ The local pot pays the opening fee. You stay at your current location until you 
 
 ### Funding a location
 
-Each new branch starts with £0, no products and no staff. To give it £5,000, open **Locations** at your headquarters, enter 5000, choose **Shared pot** and press **Move money**. Swap to the branch, enter 5000, choose its local pot and press **Move money** again. Transfers leave revenue, expenses and company value unchanged.
+Each newly opened branch starts with £50,000 in restricted local operating funds, no products and no staff. The grant can cover local costs and wages, but cannot be transferred or counted as available expansion cash. After that, move unrestricted cash directly between locations or through the shared pot. Transfers leave revenue, expenses and company value unchanged. Existing saves keep their recorded branch balances.
 
-Each location receives its own sales income and pays its own costs. The company shares one calendar, valuation, ownership structure, economy and set of exchange rates. **Advance week** applies your chosen plan at every location once, even when you are away. Each location gets a different random event. Any plan fee comes out of the active pot once.
+Each location receives its own sales income and pays its own costs. Europe markets also have city-specific operating-cost, wage, demand, tax and growth modifiers, and their own competitors and weekly events. The company shares one calendar, valuation, ownership structure, broad economic cycle and exchange quote per currency. **Advance week** applies your chosen plan at every location once, even when you are away. Any plan fee comes out of the active pot once.
 
 Older saves keep their cash, products, staff and history at headquarters. Previously opened locations remain available, along with their demand bonuses. You can name any unassigned UK locations for free in **Locations**.
 
 ### Exchange rates
 
-Each simulated week sets a new pound value for one unit of each currency. France and Ireland use the same euro rate. The entry fee in pounds equals the local fee multiplied by the rate. The local list price is the pound price divided by that rate. International sales still use the existing demand bonuses and pound ledger.
+Each simulated week sets a new pound value for one unit of each currency. France, Ireland and all Europe cities priced in euros share the same EUR rate. Zurich uses CHF and Stockholm uses SEK. The entry fee in pounds equals the local fee multiplied by the rate. The local list price is the pound price divided by that rate. International sales still use the existing demand bonuses and pound ledger.
 
 | Currency | Minimum | Maximum |
 | --- | ---: | ---: |
@@ -75,8 +76,10 @@ Each simulated week sets a new pound value for one unit of each currency. France
 | CNY | £0.08 | £0.17 |
 | CAD | £0.45 | £0.96 |
 | AUD | £0.40 | £0.85 |
+| CHF | £0.70 | £1.40 |
+| SEK | £0.050 | £0.150 |
 
-These are fictional ranges for gameplay. Reloading keeps the same quotes. Saves from before 0.6.2 start near the middle of each range until you advance a week.
+These are fictional ranges for gameplay. Reloading keeps the same quotes. Saves from before 0.6.2 start near the middle of each range until you advance a week. SEK rates are shown to three decimal places.
 
 ## Reading the numbers
 
@@ -92,7 +95,7 @@ Stock is paid for when manufactured and expensed as it sells. One location can h
 
 ## Saving
 
-Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices and products. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Multiplayer uses its own save under `venturelyMatch`, or `venturelyPracticeMatch` during practice. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
+Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices, products and locations. Europe branch data is preserved in saves; using Europe locations requires verified pack access. Expansion ownership is account-bound and is not copied into a save. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Multiplayer uses its own save under `venturelyMatch`, or `venturelyPracticeMatch` during practice. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
 
 ## Development
 
@@ -101,6 +104,7 @@ Serve this directory with a static server such as `python3 -m http.server 8000` 
 - `simulation.js` contains the trading rules, accounting and save migration.
 - `script.js` handles browser storage, navigation and controls.
 - `locations.js` handles locked progress, expansion, transfers and swapping.
+- `expansion-catalog.js` holds stable pack and Europe market IDs and simulation profiles; `expansion-access.js` checks account entitlements.
 - `trends.js` renders the interactive charts and accessible weekly tables.
 - `growth.js` contains warehouse, bank, achievement, research and weekly planning panels.
 - `studio.js` draws product previews and handles design edits.
@@ -115,6 +119,24 @@ node --test tests/*.test.js
 
 The suite covers trading, controls, save compatibility, and two simulated years in each of the eight industries. For a browser check, open practice mode in a fresh tab, sell products for a few weeks, switch chart metrics, reload, and check that the totals and stock match.
 
+For local Europe UI testing only, run the static server on localhost and add `?ve-test-expansion=europe` to the game URL. This temporary test access is not saved and does not create permanent ownership.
+
+## Stripe test checkout
+
+The local-only Europe checkout redirects to Stripe-hosted Checkout. It accepts only Stripe test keys and allowlisted Wix member IDs. A verified Stripe webhook creates a separate 24-hour test grant; it never creates permanent ownership. The checkout return page is not treated as proof of payment. Real payments remain disabled.
+
+Set `supabaseUrl` and `publishableKey` in [expansion-checkout-config.js](./expansion-checkout-config.js) to a local or non-production Supabase project. Leave the defaults blank until that project is ready; the test checkout refuses the production project. The publishable key is public, but never put secret values in source or send them in chat.
+
+Configure these only as local Supabase Edge Function secrets or in an ignored `supabase/functions/.env.local` file:
+
+- `STRIPE_SECRET_KEY` — a Stripe `sk_test_` key
+- `STRIPE_WEBHOOK_SECRET` — the signing secret for a Stripe test webhook
+- `VE_EXPANSION_TEST_MODE=true`
+- `VE_EXPANSION_TEST_MEMBER_IDS` — comma-separated Wix member UUIDs allowed to test
+- `SUPABASE_SERVICE_ROLE_KEY` — the server-only key for that local or staging project
+
+For local end-to-end testing, start a local Supabase stack, apply migrations, serve the Edge Functions with that ignored env file, and run Stripe CLI to forward `checkout.session.completed` and `checkout.session.async_payment_succeeded` to `http://127.0.0.1:54321/functions/v1/ve-stripe-webhook`. Put the Stripe CLI's test signing secret in the local env file. Serve the repository on port 8000, sign in with an allowlisted account, and open `http://localhost:8000/expansions.html?ve-test-checkout=europe`. The flow rejects the production Supabase project and live Stripe keys. No live database or payment processing is activated by these source changes.
+
 ## Company strategy
 
 Open **Company strategy** to manage private investors, public share issues, takeovers, suppliers, product designs, contract bids and hiring interviews. Higher contract bids have a chance of rejection. Accepted contracts reserve stock automatically and pay on delivery.
@@ -126,7 +148,7 @@ Public listing requires a £100,000 valuation and 60% founder ownership. Issuing
 
 ## Accounts and business saves
 
-Open **My Businesses** in the game to sign in or register with Wix. Save a local company as a new cloud business, open an existing business, or start a new one. Cloud autosave applies to the selected business; practice mode remains local to its tab. The Wix CMS restricts each record to its creating member. Previous local companies are backed up on the device when switching. Supabase is no longer used by the game; old Supabase accounts and cloud saves are not automatically migrated. GitHub Pages and Wix use the same public Wix client and private CMS collection.
+Open **My Businesses** in the game to sign in or register with Wix. Save a local company as a new cloud business, open an existing business, or start a new one. Cloud autosave applies to the selected business; practice mode remains local to its tab. The Wix CMS restricts each record to its creating member. Previous local companies are backed up on the device when switching. Cloud business saves remain in Wix; Supabase supports account-based multiplayer. Expansion ownership schema and server verification are included in source but are not deployed, and no payment processing is active. Old Supabase accounts and cloud saves are not automatically migrated. GitHub Pages and Wix use the same public Wix client and private CMS collection.
 
 ### Public business profiles
 
