@@ -100,7 +100,7 @@ const CloudSaves = (() => {
                 const current = active?.id === item._id;
                 const when = item.savedAt ? new Date(item.savedAt).toLocaleString('en-GB') : '';
                 const dateLabel = item.gameWeek == null ? 'Week unavailable' : Simulation.weekLabel(item.gameWeek);
-                const controls=card(list,item.title || 'Untitled company',dateLabel+(when?' · Saved '+when:'')+(current?' · Current':'')+(item.publicBusinessId?' · Public':' · Private'),
+                const controls=card(list,item.title || 'Untitled company',dateLabel+(when?' · Saved '+when:'')+(current?' · Current':'')+' · Private',
                     current?'Reload cloud save':'Open business',()=>void run(async()=> {
                         if (dirty && !blocked) await flush();
                         const latest = await data.get(item._id);
@@ -126,7 +126,36 @@ const CloudSaves = (() => {
                         showRows();
                         setStatus(item.publicBusinessId?'Business is private again.':'Snapshot published. Future saves stay private.');
                     });
-                    controls.append(visibility);
+                    if (!item.publicBusinessId) {
+    controls.append(visibility);
+} else {
+    let snapshots = document.getElementById('publishedSnapshots');
+
+    if (!snapshots) {
+        snapshots = document.createElement('section');
+        snapshots.id = 'publishedSnapshots';
+        list.appendChild(snapshots);
+
+        const heading = document.createElement('h2');
+        heading.textContent = 'Published Snapshots';
+        snapshots.appendChild(heading);
+    }
+
+    const snapshotControls = card(
+        snapshots,
+        item.title || 'Untitled company',
+        'Public · Frozen snapshot · Read only',
+        'View public profile',
+        () => window.open(
+            PublicBusinesses.urlFor(item.publicBusinessId),
+            '_blank',
+            'noopener,noreferrer'
+        )
+    );
+
+    visibility.textContent = 'Unpublish snapshot';
+    snapshotControls.appendChild(visibility);
+}
                     if(!item.publicBusinessId) {
                         const removePublic=document.createElement('button');
                         removePublic.type='button';removePublic.className='secondary-button';
@@ -143,11 +172,7 @@ const CloudSaves = (() => {
                         // is available after a failed publication attempt, not on every private row.
                         if(item.publicRecovery) controls.append(removePublic);
                     }
-                    if(item.publicBusinessId) {
-                        const view=document.createElement('a'); view.className='secondary-button export-link';
-                        view.href=PublicBusinesses.urlFor(item.publicBusinessId);view.textContent='View public profile';
-                        controls.append(view);
-                    }
+
                 }
             }
         }
