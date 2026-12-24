@@ -16,6 +16,9 @@ panel.innerHTML = `
             placeholder="Password" required>
         <button type="submit">Sign in</button>
     </form>
+    <a href="developer-reset.html" target="_blank" rel="noopener noreferrer">
+        Forgot password?
+    </a>
     <p id="dev-status"></p>
     <button id="dev-logout">Sign out</button>
     <button id="dev-close">Close</button>
