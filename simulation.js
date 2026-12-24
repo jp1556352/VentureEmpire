@@ -825,7 +825,10 @@ const Simulation = (() => {
         if (game.bankrupt || game.activeLocation !== headquarters(game) ||
             game.cities.length >= game.expansions + 1 || !availableCity(game, city)) return false;
         if (game.cities.length) addBranch(game, city, false);
-        else game.activeLocation = city;
+        else {
+            game.activeLocation = city;
+            game.locationName = city;
+        }
         game.cities.push(city);
         return true;
     }

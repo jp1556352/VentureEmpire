@@ -40,13 +40,13 @@ test('temporary Europe test access is restricted to localhost and never becomes 
     const local = accessFor('localhost', '?ve-test-expansion=europe');
     const result = await local.check();
     assert.equal(local.has('europe'), true);
-    assert.deepEqual(result.owned, []);
-    assert.deepEqual(result.test, ['europe']);
+    assert.deepEqual(Array.from(result.owned), []);
+    assert.deepEqual(Array.from(result.test), ['europe']);
 
     const remote = accessFor('jp1556352.github.io', '?ve-test-expansion=europe');
     const remoteResult = await remote.check();
     assert.equal(remote.has('europe'), false);
-    assert.deepEqual(remoteResult.test, []);
+    assert.deepEqual(Array.from(remoteResult.test), []);
 });
 
 test('permanent access is accepted only from the verified member endpoint response', async () => {

@@ -259,6 +259,7 @@ test('Europe locations preserve distinct city records, shared currency quotes an
     assert.notEqual(parisTax, madridTax);
     assert.ok(sim.hire(g, 'Madrid hire', 'Sales', 500));
 
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
     for (const city of sim.europeCities) {
         if (!g.strategy.europeCities.includes(city.id)) assert.ok(api.enterEuropeCity(g, city.id, true));
         if (city.currency === 'EUR') {
@@ -269,7 +270,6 @@ test('Europe locations preserve distinct city records, shared currency quotes an
         assert.equal(branch.restrictedCash, 50000);
         assert.equal(new Set(branch.competitors.map(rival => rival.name)).size, 3);
     }
-    assert.ok(sim.swapLocation(g, 'Amesbury'));
     sim.advance(g, fixed);
     assert.equal(sim.locationStateFor(g, 'Paris').lastWeek.wages, 625);
     assert.equal(sim.locationStateFor(g, 'Madrid').lastWeek.wages, 440);

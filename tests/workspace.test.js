@@ -45,7 +45,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     const window = { localStorage, sessionStorage, supabase, addEventListener() {}, scrollTo() {} };
     const routeTo = (_, __, url) => { location.hash = new URL(url, 'https://example.test').hash; };
     const context = vm.createContext({
-        URL, Blob, URLSearchParams, location, window, setTimeout, clearTimeout, queueMicrotask() {}, history: { pushState: routeTo, replaceState: routeTo },
+        URL, Blob, URLSearchParams, location, window, setTimeout, clearTimeout, setInterval() { return 1; }, clearInterval() {}, queueMicrotask() {}, history: { pushState: routeTo, replaceState: routeTo },
         document: { addEventListener() {}, getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: name => create(name) }
     });
     for (const [, file] of html.matchAll(/<script src="([^"?]+)(?:\?[^"]+)?"/g)) {
@@ -393,7 +393,8 @@ test('international expansion controls work at £1m',()=>{
     ui.click('enter-country','0');ui.confirm();
     assert.equal(ui.game().activeLocation,'Belfast');
     assert.equal(ui.get('swapTarget').value,'Ireland');
-    assert.doesNotMatch(ui.screen.innerHTML,/class="lock-label"|<option value="0">Ireland/);
+    assert.match(ui.screen.innerHTML, /<option value="Ireland">Ireland · Overseas branch<\/option>/);
+    assert.match(ui.screen.innerHTML, /EUROPE EXPANSION[\s\S]*?class="lock-label">Locked/);
     ui.click('swap-location');
     assert.equal(ui.game().activeLocation,'Ireland');
     assert.equal(ui.game().money,50000);
