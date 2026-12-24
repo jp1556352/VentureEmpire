@@ -214,6 +214,18 @@ test('a local deficit cannot drain other pots and bankruptcy uses combined cash'
     assert.deepEqual(reload(g),g);
 });
 
+test('Africa markets require the £1m unlock and verified pack access', () => {
+    const g = start(1000000);
+    assert.equal(sim.africaCities.length, 16);
+    assert.equal(sim.strategyAPI.enterAfricaCity(g, 'lagos', false), false);
+    assert.ok(sim.strategyAPI.enterAfricaCity(g, 'lagos', true));
+    assert.equal(g.strategy.africaCities[0], 'lagos');
+    assert.ok(sim.swapLocation(g, 'Lagos'));
+    assert.equal(g.activeLocation, 'Lagos');
+    assert.equal(g.money, 50000);
+    assert.deepEqual(reload(g), g);
+});
+
 test('South America markets require the £1m unlock and verified pack access', () => {
     const g = start(500000);
     assert.equal(sim.overseasUnlocked(g), false);

@@ -47,5 +47,24 @@
         { id: 'asuncion', locationId: 'south-america:asuncion', name: 'Asunción', country: 'Paraguay', currency: 'PYG', entryFee: 235000000, operatingCost: 0.84, wages: 0.78, demand: 1.04, tax: 0.98, growth: 1.13, competitors: ['Chaco Trade', 'Paraguay Works', 'Asunción Brands'] }
     ];
 
-    return { packs, europe, southAmerica };
+    const africa = [
+        { id: 'johannesburg', locationId: 'africa:johannesburg', name: 'Johannesburg', country: 'South Africa', currency: 'ZAR', entryFee: 420000, operatingCost: 1.02, wages: 0.92, demand: 1.12, tax: 1.06, growth: 1.1, competitors: ['Johannesburg Holdings', 'Highveld Trade', 'Rainbow Works'] },
+        { id: 'cape-town', locationId: 'africa:cape-town', name: 'Cape Town', country: 'South Africa', currency: 'ZAR', entryFee: 390000, operatingCost: 1.08, wages: 1.02, demand: 1.08, tax: 1.04, growth: 1.08, competitors: ['Cape Commerce', 'Table Bay Brands', 'Western Cape Group'] },
+        { id: 'durban', locationId: 'africa:durban', name: 'Durban', country: 'South Africa', currency: 'ZAR', entryFee: 350000, operatingCost: 0.94, wages: 0.88, demand: 1.1, tax: 1.04, growth: 1.09, competitors: ['Indian Ocean Trade', 'Durban Industries', 'KwaZulu Works'] },
+        { id: 'cairo', locationId: 'africa:cairo', name: 'Cairo', country: 'Egypt', currency: 'EGP', entryFee: 1450000, operatingCost: 0.9, wages: 0.76, demand: 1.16, tax: 1.08, growth: 1.14, competitors: ['Nile Commerce', 'Cairo Works', 'Pyramids Group'] },
+        { id: 'alexandria', locationId: 'africa:alexandria', name: 'Alexandria', country: 'Egypt', currency: 'EGP', entryFee: 1280000, operatingCost: 0.88, wages: 0.74, demand: 1.1, tax: 1.06, growth: 1.12, competitors: ['Mediterra Trade', 'Alexandria Brands', 'Delta Industries'] },
+        { id: 'lagos', locationId: 'africa:lagos', name: 'Lagos', country: 'Nigeria', currency: 'NGN', entryFee: 42000000, operatingCost: 0.86, wages: 0.72, demand: 1.18, tax: 1.1, growth: 1.16, competitors: ['Lagos Market', 'Atlantic Nigeria', 'West Coast Works'] },
+        { id: 'abuja', locationId: 'africa:abuja', name: 'Abuja', country: 'Nigeria', currency: 'NGN', entryFee: 38000000, operatingCost: 0.84, wages: 0.74, demand: 1.08, tax: 1.08, growth: 1.12, competitors: ['Federal Capital Group', 'Aso Works', 'Abuja Commerce'] },
+        { id: 'nairobi', locationId: 'africa:nairobi', name: 'Nairobi', country: 'Kenya', currency: 'KES', entryFee: 3800000, operatingCost: 0.88, wages: 0.78, demand: 1.14, tax: 1.05, growth: 1.15, competitors: ['Nairobi Ventures', 'Savanna Brands', 'Kenya Works'] },
+        { id: 'mombasa', locationId: 'africa:mombasa', name: 'Mombasa', country: 'Kenya', currency: 'KES', entryFee: 3200000, operatingCost: 0.86, wages: 0.76, demand: 1.1, tax: 1.04, growth: 1.12, competitors: ['Ocean Trade', 'Mombasa Market', 'Coast Industries'] },
+        { id: 'casablanca', locationId: 'africa:casablanca', name: 'Casablanca', country: 'Morocco', currency: 'MAD', entryFee: 280000, operatingCost: 0.92, wages: 0.82, demand: 1.12, tax: 1.04, growth: 1.11, competitors: ['Atlas Commerce', 'Casablanca Works', 'Maghreb Brands'] },
+        { id: 'rabat', locationId: 'africa:rabat', name: 'Rabat', country: 'Morocco', currency: 'MAD', entryFee: 260000, operatingCost: 0.9, wages: 0.84, demand: 1.06, tax: 1.03, growth: 1.09, competitors: ['Bouregreg Trade', 'Rabat Holdings', 'Royal District Group'] },
+        { id: 'accra', locationId: 'africa:accra', name: 'Accra', country: 'Ghana', currency: 'GHS', entryFee: 220000, operatingCost: 0.84, wages: 0.74, demand: 1.12, tax: 1.03, growth: 1.14, competitors: ['Gold Coast Works', 'Accra Brands', 'Tema Market'] },
+        { id: 'addis-ababa', locationId: 'africa:addis-ababa', name: 'Addis Ababa', country: 'Ethiopia', currency: 'ETB', entryFee: 5600000, operatingCost: 0.82, wages: 0.68, demand: 1.1, tax: 1.02, growth: 1.16, competitors: ['Highland Trade', 'Addis Works', 'Abyssinia Group'] },
+        { id: 'dar-es-salaam', locationId: 'africa:dar-es-salaam', name: 'Dar es Salaam', country: 'Tanzania', currency: 'TZS', entryFee: 68000000, operatingCost: 0.82, wages: 0.68, demand: 1.12, tax: 1.04, growth: 1.14, competitors: ['Zanzibar Trade', 'Dar Works', 'East Africa Brands'] },
+        { id: 'kigali', locationId: 'africa:kigali', name: 'Kigali', country: 'Rwanda', currency: 'RWF', entryFee: 9200000, operatingCost: 0.8, wages: 0.66, demand: 1.08, tax: 1.02, growth: 1.17, competitors: ['Kigali Innovations', 'Green Hills Works', 'Rwanda Market'] },
+        { id: 'dakar', locationId: 'africa:dakar', name: 'Dakar', country: 'Senegal', currency: 'XOF', entryFee: 9200000, operatingCost: 0.86, wages: 0.72, demand: 1.1, tax: 1.04, growth: 1.13, competitors: ['Atlantic Senegal', 'Dakar Works', 'Sahel Brands'] }
+    ];
+
+    return { packs, europe, southAmerica, africa };
 });
