@@ -1,0 +1,107 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VentureEmpire Password Reset</title>
+    <style>
+        body {
+            background: #151528;
+            color: white;
+            font-family: Arial, sans-serif;
+            padding: 40px;
+        }
+        input, button {
+            padding: 12px;
+            margin: 8px;
+            border-radius: 8px;
+        }
+        button {
+            background: #a3ff32;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>Developer Password Reset</h1>
+
+    <form id="request">
+        <input type="email" id="email"
+            placeholder="Your email" required>
+        <button>Send recovery email</button>
+    </form>
+
+    <form id="reset" hidden>
+        <input type="password" id="password"
+            placeholder="New password"
+            minlength="12" required>
+        <button>Save password</button>
+    </form>
+
+    <p id="status"></p>
+
+    <script type="module">
+        import { createClient } from
+        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+
+        const supabase = createClient(
+            'https://vclrpbebqwdogtkhhxzi.supabase.co',
+            'sb_publishable_JLjQw6JMK7l5H4HMzb7N3w_7tIJoPOL',
+            {
+                auth: {
+                    storageKey: 've-reset-auth',
+                    persistSession: false
+                }
+            }
+        );
+
+        const status = document.getElementById('status');
+        const reset = document.getElementById('reset');
+        const request = document.getElementById('request');
+
+        supabase.auth.onAuthStateChange((event) => {
+            if (event === 'PASSWORD_RECOVERY') {
+                reset.hidden = false;
+                request.hidden = true;
+                status.textContent = 'Choose a new password';
+            }
+        });
+
+        request.onsubmit = async (event) => {
+            event.preventDefault();
+
+            const { error } =
+                await supabase.auth.resetPasswordForEmail(
+                    document.getElementById('email').value,
+                    {
+                        redirectTo:
+                        'https://jp1556352.github.io/VentureEmpire/developer-reset.html'
+                    }
+                );
+
+            status.textContent = error
+                ? error.message
+                : 'Check your email for a recovery link.';
+        };
+
+        reset.onsubmit = async (event) => {
+            event.preventDefault();
+
+            const { error } = await supabase.auth.updateUser({
+                password: document.getElementById('password').value
+            });
+
+            if (error) {
+                status.textContent = error.message;
+                return;
+            }
+
+            reset.reset();
+            reset.hidden = true;
+            await supabase.auth.signOut();
+            status.textContent = 'Password successfully updated!';
+        };
+    </script>
+</body>
+</html>
