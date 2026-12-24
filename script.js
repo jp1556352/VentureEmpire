@@ -406,7 +406,7 @@ function productForm() {
             <p class="setup-description">You have ${cash(game.money)}. Pay for development once and production for each unit sold.</p>
             <label for="productName">Product name</label><input id="productName" maxlength="50" placeholder="e.g. Nova One" required>
             <label for="productCategory">Product category</label>
-            <select id="productCategory" required><option value="">Choose a category</option>${options(categories)}</select>
+            <select id="productCategory" required><option value="">Choose a category</option>${options(categories.filter(category => category !== 'Other'))}</select>
             <div id="designEditor" hidden>${Studio.editor('Other')}</div>
             <label for="productDescription">Product description</label>
             <textarea id="productDescription" maxlength="240" placeholder="What does your product do?" required></textarea>
