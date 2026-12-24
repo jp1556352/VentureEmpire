@@ -25,6 +25,19 @@ document.body.appendChild(panel);
 
 const button = document.createElement('button');
 button.textContent = 'Developer Tools';
+
+button.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 99999;
+    background: #a3ff32;
+    color: black;
+    padding: 12px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+`;
+
 document.body.appendChild(button);
 
 const status = panel.querySelector('#dev-status');
