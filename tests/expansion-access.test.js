@@ -26,6 +26,10 @@ test('the shared catalog gives all planned packs stable IDs and Europe ten uniqu
     assert.equal(new Set(catalog.europe.map(city => city.id)).size, 10);
     assert.equal(new Set(catalog.europe.map(city => city.locationId)).size, 10);
     assert.deepEqual([...new Set(catalog.europe.filter(city => city.currency === 'EUR').map(city => city.currency))], ['EUR']);
+    assert.equal(catalog.packs.find(pack => pack.id === 'south-america').priceMinor, 199);
+    assert.equal(catalog.southAmerica.length, 12);
+    assert.equal(new Set(catalog.southAmerica.map(city => city.id)).size, 12);
+    assert.equal(new Set(catalog.southAmerica.map(city => city.locationId)).size, 12);
 });
 
 test('CHF and SEK exchange quotes stay in the configured fictional bounds', () => {
@@ -46,6 +50,19 @@ test('temporary Europe test access is restricted to localhost and never becomes 
     const remote = accessFor('jp1556352.github.io', '?ve-test-expansion=europe');
     const remoteResult = await remote.check();
     assert.equal(remote.has('europe'), false);
+    assert.deepEqual(Array.from(remoteResult.test), []);
+});
+
+test('temporary South America test access is restricted to localhost and never becomes ownership', async () => {
+    const local = accessFor('localhost', '?ve-test-expansion=south-america');
+    const result = await local.check();
+    assert.equal(local.has('south-america'), true);
+    assert.deepEqual(Array.from(result.owned), []);
+    assert.deepEqual(Array.from(result.test), ['south-america']);
+
+    const remote = accessFor('jp1556352.github.io', '?ve-test-expansion=south-america');
+    const remoteResult = await remote.check();
+    assert.equal(remote.has('south-america'), false);
     assert.deepEqual(Array.from(remoteResult.test), []);
 });
 

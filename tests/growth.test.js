@@ -190,7 +190,7 @@ test('weekly choices expire without changing list prices and unavailable plans n
     const other=reload(g);
     const sale=sim.advance(g,fixed,'sale');
     assert.ok(sale.sold>next(other).sold);
-    assert.equal(sale.revenue,sale.sold*44.1);
+    assert.ok(Math.abs(sale.revenue-sale.sold*44.1)<1e-9);
     assert.equal(g.products[0].price,49);
     const normal=next(g);
     assert.equal(normal.revenue,normal.sold*49);

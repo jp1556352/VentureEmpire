@@ -1323,13 +1323,19 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
     .main-content { max-width: none; }
 }
 
-.europe-panel { margin-top: 20px; }
+.europe-panel, .south-america-panel { margin-top: 20px; }
 .europe-panel h2 { margin: 0; }
 .europe-panel .item-card-heading { align-items: start; gap: 16px; }
 .europe-panel .eyebrow { margin-bottom: 6px; }
 .europe-panel > label { display: block; margin-top: 18px; }
 .europe-panel > select { width: min(460px, 100%); }
 .europe-panel #europePreview { max-width: 700px; }
+.south-america-panel h2 { margin: 0; }
+.south-america-panel .item-card-heading { align-items: start; gap: 16px; }
+.south-america-panel .eyebrow { margin-bottom: 6px; }
+.south-america-panel > label { display: block; margin-top: 18px; }
+.south-america-panel > select { width: min(460px, 100%); }
+.south-america-panel #southAmericaPreview { max-width: 700px; }
 .europe-city-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));

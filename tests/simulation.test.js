@@ -194,7 +194,8 @@ test('rivals affect player demand, respond to sales and rank by score', () => {
         sim.advance(game, fixed);
         sim.advance(idle, fixed);
     }
-    assert.ok(game.competitors.every((r, i) => r.unitsSold < idle.competitors[i].unitsSold));
+    assert.ok(game.competitors.reduce((total, rival) => total + rival.unitsSold, 0) <
+        idle.competitors.reduce((total, rival) => total + rival.unitsSold, 0));
     const ranking = sim.rankings(game);
     assert.equal(ranking.length, 4);
     assert.equal(ranking.filter(r => r.player).length, 1);

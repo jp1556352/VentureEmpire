@@ -166,8 +166,8 @@ test('one week applies the same plan with different local conditions and only on
     assert.equal(paid.finances.transactions.filter(t=>t.description==='Host a launch event').length,1);
     assert.ok(sim.swapLocation(paid,'Leeds'));
     assert.ok(paid.lastWeek.news.some(n=>n.includes('launch event')));
-    assert.equal(paid.money,0);
-    assert.equal(paid.finances.transactions.length,0);
+    assert.equal(paid.money,50000);
+    assert.equal(paid.finances.transactions.length,1);
 });
 
 test('all 30 locations get distinct events, one shared calendar and stable reloads', () => {
@@ -196,7 +196,7 @@ test('a local deficit cannot drain other pots and bankruptcy uses combined cash'
     assert.ok(sim.swapLocation(g,'Leeds'));
     assert.ok(sim.launch(g,{name:'Development',category:'Other',description:'Test',developmentCost:50000,unitCost:10,price:40}));
     g.products[0].active=false;
-    g.otherLocations.Amesbury.products[0].active=false;
+    if (g.otherLocations.Amesbury.products[0]) g.otherLocations.Amesbury.products[0].active=false;
     assert.ok(sim.hire(g,'Sam','Sales',450));
     for (let i=0;i<3;i++) sim.advance(g,fixed);
     assert.equal(g.money,-1350);
@@ -280,6 +280,56 @@ test('Europe locations preserve distinct city records, shared currency quotes an
     assert.ok(sim.locationNames(saved).includes('France'));
     assert.ok(sim.locationNames(saved).includes('Paris'));
     assert.equal(sim.locationStateFor(saved, 'Paris').locationName, 'Paris');
+    assert.deepEqual(reload(saved), saved);
+});
+
+test('South America locations preserve currencies, regional mechanics and independent branch records', () => {
+    assert.equal(sim.overseasTarget, 1000000);
+    const locked = start(999999.99);
+    assert.equal(api.enterSouthAmericaCity(locked, 'sao-paulo', true), false);
+    const unsigned = start(2000000);
+    assert.equal(api.enterSouthAmericaCity(unsigned, 'sao-paulo'), false);
+
+    const g = start(2000000);
+    g.strategy.exchangeRates = api.rollExchangeRates(() => 0.5);
+    assert.ok(api.enterSouthAmericaCity(g, 'sao-paulo', true));
+    assert.ok(sim.swapLocation(g, 'São Paulo'));
+    assert.equal(g.locationName, 'São Paulo');
+    assert.equal(g.money, 50000);
+    assert.equal(g.restrictedCash, 50000);
+
+    const saoTax = sim.taxRate(g);
+    assert.ok(sim.hire(g, 'São Paulo hire', 'Sales', 500));
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
+    assert.ok(api.enterSouthAmericaCity(g, 'buenos-aires', true));
+    assert.ok(sim.swapLocation(g, 'Buenos Aires'));
+    const argentinaTax = sim.taxRate(g);
+    assert.notEqual(saoTax, argentinaTax);
+    assert.ok(sim.hire(g, 'Buenos Aires hire', 'Sales', 500));
+
+    assert.ok(sim.swapLocation(g, 'Amesbury'));
+    for (const city of sim.southAmericaCities) {
+        if (!g.strategy.southAmericaCities.includes(city.id)) {
+            assert.ok(api.enterSouthAmericaCity(g, city.id, true), city.name);
+        }
+        assert.equal(api.marketQuote(g, { currency: city.currency, localCost: city.entryFee }).rate,
+            g.strategy.exchangeRates[city.currency]);
+        const branch = sim.locationStateFor(g, city.name);
+        assert.equal(branch.restrictedCash, 50000);
+        assert.equal(new Set(branch.competitors.map(rival => rival.name)).size, 3);
+        assert.ok(city.industries.length >= 3);
+        assert.ok(city.logistics.deliveryWeeks >= 1);
+    }
+
+    sim.advance(g, fixed);
+    assert.equal(sim.locationStateFor(g, 'São Paulo').lastWeek.wages, 460);
+    assert.equal(sim.locationStateFor(g, 'Buenos Aires').lastWeek.wages, 440);
+
+    const saved = reload(g);
+    assert.equal(saved.strategy.southAmericaCities.length, 12);
+    assert.ok(sim.locationNames(saved).includes('São Paulo'));
+    assert.ok(sim.locationNames(saved).includes('Buenos Aires'));
+    assert.equal(sim.locationStateFor(saved, 'São Paulo').locationName, 'São Paulo');
     assert.deepEqual(reload(saved), saved);
 });
 

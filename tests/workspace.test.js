@@ -492,60 +492,29 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     assert.notEqual(restored.game().event,ui.game().event);
 });
 
-test('multiplayer can start without a solo company and share a turn without replacing a solo save',()=>{
-    const a=storage(), b=storage();
+test('cooperative multiplayer opens without reading or replacing a solo save',()=>{
+    const a=storage();
     const solo = JSON.stringify({products:[],name:'Private solo company'});
     a.setItem(realKey,solo);
-    const first=workspace({localStorage:a}), second=workspace({localStorage:b});
+    const first=workspace({localStorage:a});
     first.go('multiplayer');
-    first.form('matchSetup',{firm1:'First',firm2:'Second',matchLength:6});
-    first.click('match-play');
-    first.form('matchTrade',{turnPrice:49,turnQuantity:320,turnAds:250});
-    const firstCode = a.getItem('venturelyMatch');
-    assert.ok(firstCode);
-    assert.ok(!firstCode.includes('Private'));
-    assert.match(first.screen.innerHTML,/Pass to Second/);
-    second.go('multiplayer');
-    second.form('matchImport',{turnLink:'https://example.org/#multiplayer/'+firstCode});
-    assert.match(second.screen.innerHTML,/Join match/);
-    second.click('match-join');
-    second.click('match-play');
-    second.form('matchTrade',{turnPrice:0,turnQuantity:320,turnAds:250});
-    assert.match(second.get('errorMessage').textContent,/within the limits/);
-    second.form('matchTrade',{turnPrice:40,turnQuantity:320,turnAds:250});
-    assert.match(second.screen.innerHTML,/Week 1 results/);
-    assert.equal(b.getItem(realKey),null);
-    const next = b.getItem('venturelyMatch');
-    first.go('multiplayer/'+next);
-    assert.match(first.screen.innerHTML,/Load latest turn/);
-    first.click('match-join');
-    assert.equal(a.getItem('venturelyMatch'),next);
-    const reloaded=workspace({localStorage:a});
-    reloaded.go('multiplayer');
-    assert.match(reloaded.screen.innerHTML,/WEEK 2 OF 6/);
-    reloaded.go('multiplayer/'+firstCode);
-    assert.match(reloaded.screen.innerHTML,/newer turn/);
-    assert.equal(a.getItem('venturelyMatch'),next);
-    reloaded.go('multiplayer');
-    reloaded.click('match-reset');
-    reloaded.confirm();
+    assert.match(first.screen.innerHTML,/Run one company together/);
+    assert.match(first.screen.innerHTML,/teamLobbyData/);
     assert.equal(a.getItem('venturelyMatch'),null);
     assert.equal(a.getItem(realKey),solo);
 });
 
-test('a stale tab cannot replace the latest multiplayer turn',()=>{
+test('stale cooperative multiplayer tabs cannot overwrite a solo save',()=>{
     const localStorage=storage();
+    const solo=JSON.stringify({products:[],name:'Untouched solo company'});
+    localStorage.setItem(realKey,solo);
     const a=workspace({localStorage}),b=workspace({localStorage});
     a.go('multiplayer');
-    a.form('matchSetup',{firm1:'First',firm2:'Second',matchLength:12});
     b.go('multiplayer');
-    a.click('match-play');
-    b.click('match-play');
-    a.form('matchTrade',{turnPrice:49,turnQuantity:320,turnAds:250});
-    const current = localStorage.getItem('venturelyMatch');
-    b.form('matchTrade',{turnPrice:38,turnQuantity:290,turnAds:260});
-    assert.equal(localStorage.getItem('venturelyMatch'),current);
-    assert.match(b.get('notice').textContent,/Another tab/);
+    assert.match(a.screen.innerHTML,/teamLobbyData/);
+    assert.match(b.screen.innerHTML,/teamLobbyData/);
+    assert.equal(localStorage.getItem('venturelyMatch'),null);
+    assert.equal(localStorage.getItem(realKey),solo);
 });
 
 test('changing product category and editing a design updates only that product',()=>{

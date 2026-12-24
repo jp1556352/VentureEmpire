@@ -111,6 +111,9 @@ test('tax year summaries close in week 17 and include recorded history at every 
         start: 1, end: 17,
         revenue: game.finances.revenue,
         expenses: game.finances.expenses,
+        tax: game.history.reduce((sum, row) => sum + row.tax, 0),
+        beforeTax: sim.round(game.finances.revenue - game.finances.expenses +
+            game.history.reduce((sum, row) => sum + row.tax, 0)),
         profit: sim.round(game.finances.revenue - game.finances.expenses)
     });
     assert.ok(sim.swapLocation(game, 'Leeds'));

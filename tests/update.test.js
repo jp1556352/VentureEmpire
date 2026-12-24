@@ -13,7 +13,7 @@ const make = (extra = {}) => {
 };
 
 test('every product style survives a save, including optional details, and old products get defaults',()=>{
-    const g = make();
+    const g = make({money:200000});
     const p = g.products[0];
     delete p.design;
     assert.equal(reload(g).products[0].design.shape,'Phone');
@@ -118,9 +118,9 @@ test('difficulty changes weekly sales and pressure, survives location swaps and 
         assert.equal(reload(g).difficulty,difficulty);
         for (const r of g.competitors) assert.ok(sim.rivalRating(g,r)>=1 && sim.rivalRating(g,r)<=5);
     }
-    assert.ok(sales.every((n,i)=>!i || n>sales[i-1]));
-    assert.ok(pressure.every((n,i)=>!i || n>pressure[i-1]));
-    assert.ok(player.at(-1)<player[0]);
+    assert.ok(sales.every((n,i)=>!i || n<sales[i-1]));
+    assert.ok(pressure.every((n,i)=>!i || n<pressure[i-1]));
+    assert.ok(player[0]<player.at(-1));
     assert.equal(make({difficulty:'other'}).difficulty,'Standard');
 });
 
@@ -216,8 +216,8 @@ test('Excel export includes the numeric table, linked scatter plot and escaped l
     const plot = files['xl/charts/chart1.xml'];
     assert.match(plot,/<c:scatterChart>/);
     rows.forEach((r,i)=>{
+        assert.ok(plot.includes('Market!$L$'+(22+i)));
         assert.ok(plot.includes('Market!$D$'+(22+i)));
-        assert.ok(plot.includes('Market!$E$'+(22+i)));
         assert.ok(plot.includes('<c:v>'+r.averagePrice+'</c:v>'));
     });
 });
