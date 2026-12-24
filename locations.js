@@ -247,6 +247,7 @@ function gameplayExpansionPanels() {
         <p class="eyebrow">FINANCIAL DISTRICT · £1.99 ONCE</p><h2>Fictional finance</h2>
         <p class="muted">${cash(game.strategy.financial.cashReserves)} in reserves · ${game.strategy.financial.bonds.length} bonds · ${game.strategy.financial.deposits.length} deposits</p>
         <button class="secondary-button" data-action="financial-bond" ${ExpansionAccess.has('financial-district')?'':'disabled'}>Buy fictional £1,000 corporate bond</button>
+        <button class="secondary-button" data-action="financial-deposit" ${ExpansionAccess.has('financial-district')?'':'disabled'}>Create £500 fictional deposit</button>
     </section>
     <section class="content-panel corporate-panel">
         <p class="eyebrow">CORPORATE EMPIRE · £5.00 MINIMUM</p><h2>Corporate group</h2>
@@ -349,6 +350,10 @@ async function locationAction(el) {
     }
     if(action==='financial-bond'){
         if(ExpansionAccess.has('financial-district')&&sim.strategyAPI.buyCorporateBond(game,'Fictional Growth Bond',1000)) finish('locations','Fictional corporate bond purchased.');
+        return;
+    }
+    if(action==='financial-deposit'){
+        if(ExpansionAccess.has('financial-district')&&sim.strategyAPI.depositFinancialCash(game,500,52)) finish('locations','Fictional 52-week deposit created.');
         return;
     }
     if(action==='claim-corporate-grant'){

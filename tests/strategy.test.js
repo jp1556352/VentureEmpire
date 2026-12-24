@@ -20,6 +20,8 @@ test('Industrial, financial and corporate expansions preserve separate expansion
     assert.ok(api.researchIndustrial(g,'Waste reduction'));
     assert.ok(api.buyCorporateBond(g,'Fictional Bond',1000));
     assert.equal(g.strategy.financial.bonds[0].value,1000);
+    assert.ok(api.depositFinancialCash(g,500,52));
+    assert.equal(g.strategy.financial.deposits[0].value,500);
     assert.ok(api.forecastFinancials(g));
     assert.match(g.strategy.financial.forecast,/uncertain/);
     assert.ok(api.claimCorporateGrant(g,true));
