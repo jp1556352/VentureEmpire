@@ -1017,3 +1017,36 @@ document.addEventListener('focusout', event => {
     delete event.target.dataset.minimumPounds;
 });
 
+
+let developerTestBackup = null;
+
+async function developerFunds(amount) {
+    const { getDeveloperPermissions } =
+        await import('./developer-auth.js');
+
+    const permissions = await getDeveloperPermissions();
+
+    if (!permissions?.test_funds)
+        throw new Error('Developer access denied.');
+
+    if (!PRACTICE || Multiplayer.active || !game)
+        throw new Error('Open a practice company first.');
+
+    if (amount === 0) {
+        if (!developerTestBackup)
+            throw new Error('No test backup available.');
+
+        game = JSON.parse(developerTestBackup);
+        developerTestBackup = null;
+    } else {
+        if (![100000, 1000000, 10000000].includes(amount))
+            throw new Error('Invalid amount.');
+
+        if (!developerTestBackup)
+            developerTestBackup = JSON.stringify(game);
+
+        game.money = sim.round(game.money + amount);
+    }
+
+    navigate('dashboard', 'Developer test balance updated.');
+}
