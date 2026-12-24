@@ -39,7 +39,6 @@ button.style.cssText = `
     border-radius: 8px;
     cursor: pointer;
 `;
-`;
 
 const privacyButton = document.querySelector(
     'button[onclick="resetConsent()"]'
