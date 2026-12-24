@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -28,6 +28,7 @@ const screens = {
 const activeEuropeLocation = () => Boolean(game && sim.europeCities.some(city => city.name === game.activeLocation));
 const activeSouthAmericaLocation = () => Boolean(game && sim.southAmericaCities.some(city => city.name === game.activeLocation));
 const activeAfricaLocation = () => Boolean(game && sim.africaCities.some(city => city.name === game.activeLocation));
+const activeOceaniaLocation = () => Boolean(game && sim.oceaniaCities.some(city => city.name === game.activeLocation));
 
 async function requireEuropeAccess(force = false) {
     const result = await ExpansionAccess.check(force);
@@ -47,6 +48,13 @@ async function requireAfricaAccess(force = false) {
     const result = await ExpansionAccess.check(force);
     if (ExpansionAccess.has('africa')) return true;
     message('notice', result.error || 'Sign in and verify Africa Expansion access before using this location.', 'error');
+    return false;
+}
+
+async function requireOceaniaAccess(force = false) {
+    const result=await ExpansionAccess.check(force);
+    if(ExpansionAccess.has('oceania')) return true;
+    message('notice',result.error||'Sign in and verify Oceania Expansion access before using this location.','error');
     return false;
 }
 
@@ -207,7 +215,9 @@ function show(route, notice = '') {
         Africa location data is preserved, but verified Africa access is required to operate this branch.
         <a href="#sign-in">Sign in / My Businesses</a>
         <a href="#locations">Switch location</a></div>` : '';
-    main.innerHTML = europeNotice + southAmericaNotice + africaNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    const oceaniaLocked=activeOceaniaLocation()&&!ExpansionAccess.has('oceania');
+    const oceaniaNotice=oceaniaLocked?`<div class="notice error" role="status">Oceania location data is preserved, but verified Oceania access is required to operate this branch. <a href="#sign-in">Sign in / My Businesses</a> <a href="#locations">Switch location</a></div>`:'';
+    main.innerHTML = europeNotice + southAmericaNotice + africaNotice + oceaniaNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
     const accessState = ExpansionAccess.snapshot();
     if (activeEuropeLocation() && !accessState.checked && !accessState.loading) {
         const shownRoute = route;
@@ -227,6 +237,12 @@ function show(route, notice = '') {
             if (location.hash === '#' + shownRoute && activeAfricaLocation()) show(shownRoute);
         });
     }
+    if (activeOceaniaLocation() && !accessState.checked && !accessState.loading) {
+        const shownRoute=route;
+        void ExpansionAccess.check().then(()=>{
+            if(location.hash==='#'+shownRoute&&activeOceaniaLocation()) show(shownRoute);
+        });
+    }
     if (europeLocked) {
         for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
             control.disabled = true;
@@ -240,6 +256,11 @@ function show(route, notice = '') {
     if (africaLocked) {
         for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
             control.disabled = true;
+        }
+    }
+    if (oceaniaLocked) {
+        for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
+            control.disabled=true;
         }
     }
     if (frozen) {
@@ -812,10 +833,12 @@ async function action(event) {
         !await requireSouthAmericaAccess()) return;
     if (activeAfricaLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
         !await requireAfricaAccess()) return;
+    if (activeOceaniaLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
+        !await requireOceaniaAccess()) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city'].includes(el.dataset.action)) {
+    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
@@ -957,6 +980,14 @@ main.addEventListener('change', async e => {
             const quote = sim.strategyAPI.marketQuote(game, city);
             byId('africaPreview').innerHTML = `<p class="muted">${esc(city.country)} · ${esc(city.currency)} · Entry ${cash(quote.cost)}</p>
                 <button class="secondary-button" data-action="enter-africa-city" data-id="${city.id}" ${quote.cost > sim.transferableCash(game) ? 'disabled' : ''}>Enter market · ${cash(quote.cost)}</button>`;
+        }
+    }
+    if (e.target.id === 'oceaniaCity') {
+        const city=sim.oceaniaCities.find(item=>item.id===e.target.value);
+        if(city){
+            const quote=sim.strategyAPI.marketQuote(game,city);
+            byId('oceaniaPreview').innerHTML=`<p class="muted">${esc(city.country)} · ${esc(city.currency)} · Entry ${cash(quote.cost)}</p>
+                <button class="secondary-button" data-action="enter-oceania-city" data-id="${city.id}" ${quote.cost>sim.transferableCash(game)?'disabled':''}>Enter market · ${cash(quote.cost)}</button>`;
         }
     }
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';

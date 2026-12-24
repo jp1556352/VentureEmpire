@@ -66,5 +66,20 @@
         { id: 'dakar', locationId: 'africa:dakar', name: 'Dakar', country: 'Senegal', currency: 'XOF', entryFee: 9200000, operatingCost: 0.86, wages: 0.72, demand: 1.1, tax: 1.04, growth: 1.13, competitors: ['Atlantic Senegal', 'Dakar Works', 'Sahel Brands'] }
     ];
 
-    return { packs, europe, southAmerica, africa };
+    const oceania = [
+        { id:'sydney', locationId:'oceania:sydney', name:'Sydney', country:'Australia', currency:'AUD', entryFee:52000, operatingCost:1.18, wages:1.2, demand:1.16,tax:1.02,growth:1.1,competitors:['Harbour Holdings','Sydney Works','Pacific Brands'] },
+        { id:'melbourne', locationId:'oceania:melbourne', name:'Melbourne', country:'Australia', currency:'AUD', entryFee:48000, operatingCost:1.12,wages:1.16,demand:1.14,tax:1.02,growth:1.11,competitors:['Southern Commerce','Melbourne Industries','Yarra Group'] },
+        { id:'brisbane', locationId:'oceania:brisbane', name:'Brisbane', country:'Australia', currency:'AUD', entryFee:42000, operatingCost:1.02,wages:1.08,demand:1.12,tax:1,growth:1.13,competitors:['Sunshine Trade','Brisbane Works','Queensland Brands'] },
+        { id:'perth', locationId:'oceania:perth', name:'Perth', country:'Australia', currency:'AUD', entryFee:46000, operatingCost:1.08,wages:1.12,demand:1.1,tax:1,growth:1.12,competitors:['Swan Industries','Western Trade','Perth Holdings'] },
+        { id:'adelaide', locationId:'oceania:adelaide', name:'Adelaide', country:'Australia', currency:'AUD', entryFee:39000, operatingCost:0.98,wages:1,demand:1.06,tax:0.98,growth:1.09,competitors:['Festival Brands','Adelaide Works','South Coast Group'] },
+        { id:'canberra', locationId:'oceania:canberra', name:'Canberra', country:'Australia', currency:'AUD', entryFee:44000, operatingCost:1.06,wages:1.14,demand:1.04,tax:1,growth:1.06,competitors:['Capital Commerce','Canberra Industries','Parliament Works'] },
+        { id:'gold-coast', locationId:'oceania:gold-coast', name:'Gold Coast', country:'Australia', currency:'AUD', entryFee:41000, operatingCost:1.04,wages:1.08,demand:1.15,tax:1,growth:1.14,competitors:['Gold Coast Resorts','Coastal Brands','Surfers Trade'] },
+        { id:'auckland', locationId:'oceania:auckland', name:'Auckland', country:'New Zealand', currency:'NZD', entryFee:62000, operatingCost:1.14,wages:1.16,demand:1.14,tax:1.03,growth:1.11,competitors:['Auckland Works','Harbour Brands','Kiwi Holdings'] },
+        { id:'wellington', locationId:'oceania:wellington', name:'Wellington', country:'New Zealand', currency:'NZD', entryFee:58000, operatingCost:1.1,wages:1.14,demand:1.08,tax:1.03,growth:1.08,competitors:['Wellington Commerce','Rangatira Works','Capital Brands'] },
+        { id:'christchurch', locationId:'oceania:christchurch', name:'Christchurch', country:'New Zealand', currency:'NZD', entryFee:52000, operatingCost:1.02,wages:1.08,demand:1.1,tax:1.02,growth:1.1,competitors:['Canterbury Trade','Christchurch Industries','Southern Alps Group'] },
+        { id:'hamilton', locationId:'oceania:hamilton', name:'Hamilton', country:'New Zealand', currency:'NZD', entryFee:46000, operatingCost:0.96,wages:1.02,demand:1.06,tax:1,growth:1.09,competitors:['Waikato Works','Hamilton Brands','River Trade'] },
+        { id:'suva', locationId:'oceania:suva', name:'Suva', country:'Fiji', currency:'FJD', entryFee:78000, operatingCost:0.92,wages:0.86,demand:1.08,tax:1.02,growth:1.12,competitors:['Pacific Fiji','Suva Trade','Coral Works'] },
+        { id:'port-moresby', locationId:'oceania:port-moresby', name:'Port Moresby', country:'Papua New Guinea', currency:'PGK', entryFee:105000, operatingCost:1.18,wages:1.08,demand:1.04,tax:1.08,growth:1.1,competitors:['Papua Commerce','Port Moresby Works','Highlands Trade'] }
+    ];
+    return { packs, europe, southAmerica, africa, oceania };
 });

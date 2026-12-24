@@ -5,7 +5,8 @@ const expansionCatalog = typeof ExpansionCatalog !== 'undefined' ? ExpansionCata
 const expansionRegions = {
     europe: expansionCatalog.europe || [],
     southAmerica: expansionCatalog.southAmerica || [],
-    africa: expansionCatalog.africa || []
+    africa: expansionCatalog.africa || [],
+    oceania: expansionCatalog.oceania || []
 };
 const regionalCities = Object.values(expansionRegions).flat();
 const regionalById = new Map(regionalCities.map(city => [city.id, city]));
@@ -16,6 +17,7 @@ const europeByName = new Map(expansionRegions.europe.map(city => [city.name, cit
 const southAmericaById = new Map(expansionRegions.southAmerica.map(city => [city.id, city]));
 const southAmericaByName = new Map(expansionRegions.southAmerica.map(city => [city.name, city]));
 const africaById = new Map(expansionRegions.africa.map(city => [city.id, city]));
+const oceaniaById = new Map(expansionRegions.oceania.map(city => [city.id, city]));
 const stableLocationKey = name => regionalByName.get(name)?.locationId || name;
 
 // The same rules run in the browser and in the dependency-free test suite.
@@ -337,7 +339,8 @@ const Simulation = (() => {
     const europeLocationNames = game => game.strategy.europeCities.map(id => europeById.get(id)?.name).filter(Boolean);
     const southAmericaLocationNames = game => game.strategy.southAmericaCities.map(id => southAmericaById.get(id)?.name).filter(Boolean);
     const africaLocationNames = game => game.strategy.africaCities.map(id => africaById.get(id)?.name).filter(Boolean);
-    const locationNames = game => [headquarters(game), ...game.cities.slice(1), ...game.strategy.countries, ...europeLocationNames(game), ...southAmericaLocationNames(game), ...africaLocationNames(game)];
+    const oceaniaLocationNames = game => game.strategy.oceaniaCities.map(id => oceaniaById.get(id)?.name).filter(Boolean);
+    const locationNames = game => [headquarters(game), ...game.cities.slice(1), ...game.strategy.countries, ...europeLocationNames(game), ...southAmericaLocationNames(game), ...africaLocationNames(game), ...oceaniaLocationNames(game)];
     const locationStateFor = (game, name) => game.otherLocations[stableLocationKey(name)] || game.otherLocations[name];
     const sites = game => [game, ...Object.values(game.otherLocations)];
     const total = (game, read) => round(sites(game).reduce((n, site) => n + read(site), 0));
@@ -1258,7 +1261,10 @@ const Simulation = (() => {
         ETB: { min: 0.012, max: 0.022, digits: 3 },
         TZS: { min: 0.00028, max: 0.00042, digits: 6 },
         RWF: { min: 0.00062, max: 0.00082, digits: 6 },
-        XOF: { min: 0.00115, max: 0.00145, digits: 5 }
+        XOF: { min: 0.00115, max: 0.00145, digits: 5 },
+        NZD: { min: 0.42, max: 0.58, digits: 2 },
+        FJD: { min: 0.32, max: 0.42, digits: 2 },
+        PGK: { min: 0.21, max: 0.31, digits: 2 }
     };
     function rollExchangeRates(random = Math.random) {
         return Object.fromEntries(Object.entries(currencies).map(([code, {min, max, digits}]) => {
@@ -1325,6 +1331,8 @@ const Simulation = (() => {
                 [...new Set(s.southAmericaCities.filter(id => southAmericaById.has(id)))] : [],
             africaCities: Array.isArray(s.africaCities) ?
                 [...new Set(s.africaCities.filter(id => africaById.has(id)))] : [],
+            oceaniaCities: Array.isArray(s.oceaniaCities) ?
+                [...new Set(s.oceaniaCities.filter(id => oceaniaById.has(id)))] : [],
             supplier: Math.min(suppliers.length - 1, count(s.supplier)),
             orders: list(s.orders).map(o => ({ product: text(o.product), quantity: count(o.quantity),
                 weeks: count(o.weeks), cost: round(number(o.cost)), reliability: number(o.reliability, 1), grantUsed: round(clamp(number(o.grantUsed), Math.max(0, number(o.cost)))) })),
@@ -1401,6 +1409,18 @@ const Simulation = (() => {
         transaction(game, 'Africa expansion: ' + city.name, -cost, false, false);
         addBranch(game, city.name);
         game.strategy.africaCities.push(city.id);
+        return true;
+    }
+    function enterOceaniaCity(game, id, verifiedAccess = false) {
+        const city = oceaniaById.get(id);
+        if (!verifiedAccess || !canPurchase(game) || !overseasUnlocked(game) || !city ||
+            game.strategy.oceaniaCities.includes(city.id)) return false;
+        const { cost } = marketQuote(game, { currency: city.currency, localCost: city.entryFee });
+        if (!validAmount(cost, 0.01, transferableCash(game))) return false;
+        award(game);
+        transaction(game, 'Oceania expansion: ' + city.name, -cost, false, false);
+        addBranch(game, city.name);
+        game.strategy.oceaniaCities.push(city.id);
         return true;
     }
     function strategyReach(game) {
@@ -1665,7 +1685,7 @@ const Simulation = (() => {
         return true;
     }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
-        setFeature, enterCountry, enterEuropeCity, enterSouthAmericaCity, enterAfricaCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
+        setFeature, enterCountry, enterEuropeCity, enterSouthAmericaCity, enterAfricaCity, enterOceaniaCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
         acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
@@ -1676,7 +1696,7 @@ const Simulation = (() => {
         STARTING_CAPITAL, BRANCH_GRANT, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, transferableCash, totalCash,
-        europeCities: expansionRegions.europe, southAmericaCities: expansionRegions.southAmerica, africaCities: expansionRegions.africa, locationStateFor,
+        europeCities: expansionRegions.europe, southAmericaCities: expansionRegions.southAmerica, africaCities: expansionRegions.africa, oceaniaCities: expansionRegions.oceania, locationStateFor,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
     };
