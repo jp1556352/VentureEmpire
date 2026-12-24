@@ -1780,7 +1780,7 @@ const Simulation = (() => {
         if (!financial||!validAmount(amount,100,transferableCash(game))||count(weeks)<1) return false;
         transaction(game,'Fixed-term deposit',-amount,false,false);
         financial.cashReserves=round(financial.cashReserves+amount);
-        financial.deposits.push({name:'Fixed-term deposit',value:round(amount),rate:4,count:count(weeks),weeks:count(weeks)});
+        financial.deposits.push({name:'Fixed-term deposit',value:round(amount),rate:4,weeks:count(weeks)});
         return true;
     }
     function buyCorporateBond(game, name, amount) {
@@ -1810,11 +1810,23 @@ const Simulation = (() => {
         corporate.subsidiaries.push({name:text(name).trim().slice(0,60),cash:0,profit:0,target:round(Number(target))});
         return true;
     }
+    function assignExecutive(game, role, name) {
+        const corporate=game?.strategy?.corporate;
+        if(!corporate||!['CEO','CFO','COO','CMO','CTO','CHRO','Procurement chief'].includes(role)||!text(name).trim()) return false;
+        corporate.executives[role]=text(name).trim().slice(0,60);
+        return true;
+    }
+    function setDepartmentBudget(game, department, amount) {
+        const corporate=game?.strategy?.corporate;
+        if(!corporate||!['Finance','Marketing','HR','Procurement','R&D','Manufacturing','Logistics','Legal','Technology','Strategy'].includes(department)||!validAmount(amount,0.01,100000000)) return false;
+        corporate.departments[department]=round(amount);
+        return true;
+    }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
         setFeature, enterCountry, enterEuropeCity, enterSouthAmericaCity, enterAfricaCity, enterOceaniaCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
         acquisitionPrice, interview, hireCandidate, startCareer, applyCareerJob, trainCareerSkill, careerReview, careerLevels,
         buildFactory, sourceIndustrialMaterial, researchIndustrial, depositFinancialCash, buyCorporateBond, forecastFinancials,
-        claimCorporateGrant, createSubsidiary,
+        claimCorporateGrant, createSubsidiary, assignExecutive, setDepartmentBudget,
         strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,

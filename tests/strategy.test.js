@@ -29,6 +29,10 @@ test('Industrial, financial and corporate expansions preserve separate expansion
     assert.equal(api.claimCorporateGrant(g,true),false);
     assert.ok(api.createSubsidiary(g,'Regional Subsidiary',50000));
     assert.equal(g.strategy.corporate.subsidiaries[0].name,'Regional Subsidiary');
+    assert.ok(api.assignExecutive(g,'CEO','Alex Morgan'));
+    assert.equal(g.strategy.corporate.executives.CEO,'Alex Morgan');
+    assert.ok(api.setDepartmentBudget(g,'R&D',12000));
+    assert.equal(g.strategy.corporate.departments['R&D'],12000);
     assert.deepEqual(reload(g),g);
 });
 

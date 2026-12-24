@@ -253,6 +253,7 @@ function gameplayExpansionPanels() {
         <p class="eyebrow">CORPORATE EMPIRE · £5.00 MINIMUM</p><h2>Corporate group</h2>
         <p class="muted">${game.strategy.corporate.subsidiaries.length} subsidiaries · ${game.strategy.corporate.grantClaimed?'£100,000 grant claimed':'One-time grant available'}</p>
         <button class="secondary-button" data-action="claim-corporate-grant" ${ExpansionAccess.has('corporate-empire')&&!game.strategy.corporate.grantClaimed?'':'disabled'}>Claim £100,000 grant</button>
+        <button class="secondary-button" data-action="create-subsidiary" ${ExpansionAccess.has('corporate-empire')?'':'disabled'}>Create regional subsidiary</button>
     </section>`;
 }
 
@@ -358,6 +359,10 @@ async function locationAction(el) {
     }
     if(action==='claim-corporate-grant'){
         if(ExpansionAccess.has('corporate-empire')&&sim.strategyAPI.claimCorporateGrant(game,true)) finish('locations','Corporate Empire grant claimed once.');
+        return;
+    }
+    if(action==='create-subsidiary'){
+        if(ExpansionAccess.has('corporate-empire')&&sim.strategyAPI.createSubsidiary(game,'Regional subsidiary '+(game.strategy.corporate.subsidiaries.length+1),50000)) finish('locations','Regional subsidiary created.');
         return;
     }
     if (action === 'swap-location') {
