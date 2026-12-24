@@ -11,8 +11,8 @@ const Simulation = (() => {
         'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
     ];
     const ukTarget = 500000;
-    const overseasTarget = 1000000;
-    const formatTarget = target => target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
+    const overseasTarget = 0;
+    const formatTarget = target => target === 0 ? '£0' : target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
     const DETAIL_LIMIT = 104; // Keep financial summaries for the entire run.
     const WEEKS_PER_YEAR = 52;
