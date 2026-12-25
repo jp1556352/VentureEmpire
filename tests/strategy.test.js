@@ -209,3 +209,66 @@ test('legacy and malformed rates recover safely and a price rise can prevent ent
     assert.ok(api.enterCountry(g,0));
     assert.equal(g.money,757.60);
 });
+
+test('career income accrues once per week and machine swaps survive reloads',()=>{
+    const g=sim.migrate({name:'Arc',industry:'Technology',cities:['Amesbury'],products:[]});
+    g.money=1000000;
+    assert.ok(sim.expand(g,'Leeds'));
+    assert.ok(api.applyCareerJob(g,'Operations',26000,sim.careers[199].name));
+    assert.ok(api.buildFactory(g,'North','Workshop'));
+    g.strategy.industrial.factories[0].layout.reverse();
+    const saved=reload(g);
+    tick(saved);
+    assert.equal(saved.strategy.career.savings,500);
+    assert.equal(saved.strategy.career.experience,25);
+    assert.ok(api.trainCareerSkill(saved,'Finance'));
+    assert.equal(api.trainCareerSkill(saved,'Finance'),false);
+    assert.deepEqual(saved.strategy.industrial.factories[0].layout,['Packing','Assembly','Press']);
+});
+
+test('investment principal stays in market value and matures once with interest',()=>{
+    let g=start();
+    const value=sim.valueOfCompany(g);
+    assert.ok(api.depositFinancialCash(g,500,52));
+    assert.ok(api.buyCorporateBond(g,'Test bond',1000));
+    assert.equal(sim.valueOfCompany(g),value);
+    for(let i=0;i<51;i++) tick(g);
+    g=reload(g);
+    assert.equal(g.strategy.financial.deposits[0].weeks,1);
+    tick(g);
+    tick(g);
+    assert.equal(g.strategy.financial.cashReserves,0);
+    assert.equal(g.strategy.financial.bonds.length,0);
+    assert.deepEqual(g.finances.transactions.filter(t=>/^(Test bond|Fixed-term deposit) (principal|interest)$/.test(t.description)).map(t=>t.amount),[60,1000,20,500]);
+});
+
+test('expansion panels honour selections and reject locked actions',async()=>{
+    const game=start();
+    game.money=1000000;
+    let unlocked=true;
+    const fields={careerType:'career-200',execRole:'CEO',execName:'Alex',deptName:'HR',deptAmount:'2500'};
+    const ctx={
+        game,sim,ExpansionAccess:{has:()=>unlocked},esc:String,cash:String,
+        window:{matchMedia:()=>({matches:false})},finish:()=>{},byId:id=>({value:fields[id]})
+    };
+    require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../locations.js'),'utf8'),ctx);
+    const click=(action,data={})=>ctx.locationAction({dataset:{action,...data}});
+    assert.equal(ctx.careersPanel().match(/<option /g).length,200);
+    await click('start-career');
+    assert.equal(game.strategy.career.employer,sim.careers[199].name);
+    await click('build-factory');
+    assert.match(ctx.gameplayExpansionPanels(),/animateTransform/);
+    await click('move-machine',{factory:'0',slot:'0'});
+    assert.equal(game.strategy.industrial.factories[0].layout[0],'Assembly');
+    await click('appoint');
+    await click('budget');
+    assert.equal(game.strategy.corporate.executives.CEO,'Alex');
+    assert.equal(game.strategy.corporate.departments.HR,2500);
+    unlocked=false;
+    fields.execName='Blocked';
+    const before=JSON.stringify(game);
+    await click('appoint');
+    await click('build-factory');
+    await click('move-machine',{factory:'0',slot:'0'});
+    assert.equal(JSON.stringify(game),before);
+});
