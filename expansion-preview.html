@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VentureEmpire · Expansion preview</title>
+<style>
+*{box-sizing:border-box}body{background:#15152b;color:#f5fff9;margin:auto;max-width:1120px;font:16px/1.5 system-ui;padding:4vw}header,nav,.balances{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{position:sticky;top:0;background:#15152b;padding:12px 0;z-index:1}h1,h2,p{margin:0 0 12px}h1{letter-spacing:-1.5px}section{padding:clamp(16px,3vw,34px);background:#142f2b;border:1px solid #31534b;border-radius:18px;margin-bottom:18px;overflow-wrap:anywhere}button,input,select{font:inherit;border:1px solid #537869;background:#102422;color:white;padding:10px 14px;max-width:100%;border-radius:9px;margin:4px 3px 4px 0}button,summary{cursor:pointer}button:hover,nav button:first-of-type{background:#acf76c;color:#102422}button:disabled{opacity:.5;cursor:default}select{display:block;width:100%;margin:8px 0}summary,.eyebrow,small,#notice{color:#acf76c}.eyebrow,small{font-size:12px;letter-spacing:1.4px;font-weight:bold}.muted{color:#c1d6cd}#notice{width:100%;margin:0;font-size:14px}article{margin-top:18px}svg{display:block;margin:12px auto}summary{padding:10px 0}
+</style>
+<header><div><small>PRIVATE PLAYTEST · 1DCC500</small><h1>VentureEmpire</h1></div><button id="reset">Reset test company</button></header>
+<p class="muted">Four expansions unlocked. Try a career, advance a week and spend your first pay on training. Your progress stays in this browser.</p>
+<nav><strong id="stats"></strong><div><button id="next">Next week →</button><button id="year">+52 weeks</button></div><p id="notice" role="status"></p></nav><main></main>
+<script src="expansion-catalog.js"></script><script src="simulation.js"></script><script src="locations.js"></script>
+<script>
+const sim=Simulation, ExpansionAccess={has:()=>true}, byId=id=>document.getElementById(id), cash=n=>n.toLocaleString('en-GB',{style:'currency',currency:'GBP',maximumFractionDigits:2});
+function esc(value) {
+    return String(value ?? '').replace(/[&<>"']/g, c =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+const fresh=()=>sim.migrate({name:'Playtest',industry:'Technology',cities:['Amesbury'],money:1000000,products:[]});
+let game=fresh();
+try{if(localStorage.vePreview1)game=sim.migrate(JSON.parse(localStorage.vePreview1))||fresh()}catch{}
+function finish(route,msg){
+ byId('stats').textContent='Week '+game.week+' · '+cash(game.money);
+ byId('notice').textContent=msg;
+ document.querySelector('main').innerHTML=careersPanel()+gameplayExpansionPanels();
+ try{localStorage.vePreview1=JSON.stringify(game)}catch{byId('notice').textContent+=' · Storage unavailable'}
+}
+function advanceTest(n){for(let i=0;i<n;i++)if(!sim.advance(game))break;finish('',sim.purchasesFrozen(game.week)?'Tax week restrictions apply.':'Updated test company.')}
+byId('next').onclick=()=>advanceTest(1);
+byId('year').onclick=()=>advanceTest(52);
+byId('reset').onclick=()=>{if(confirm('Reset only this preview company?')){game=fresh();finish('','Test company reset.')}};
+document.querySelector('main').onclick=async e=>{
+ const el=e.target.closest('[data-action]');if(!el)return;
+ if(sim.purchasesFrozen(game.week)&&!['move-machine','appoint','budget'].includes(el.dataset.action)){byId('notice').textContent='Purchases paused for tax week. Advance a week.';return}
+ byId('notice').textContent='Action unavailable. Check your funds.';
+ await locationAction(el);
+};
+finish('','Preview funds only · No payments or cloud saves');
+</script></html>
