@@ -96,19 +96,19 @@ test('only the current location can modify its team, stock, products, supplier, 
     assert.equal(sim.payOff(g),false);
     assert.equal(g.warehouses,0);
     assert.equal(g.strategy.supplier,0);
-    for (const items of [g.products,g.employees,g.campaigns,g.strategy.orders,g.strategy.interviews,g.strategy.contracts]) {
+    for (const items of [g.employees,g.campaigns,g.strategy.orders,g.strategy.interviews,g.strategy.contracts]) {
         assert.deepEqual(items, []);
     }
     assert.equal(sim.train(g,e),false);
     assert.equal(sim.manufacture(g,p,100),false);
     assert.equal(api.orderSupply(g,p,50),false);
-    assert.equal(api.bid(g,0,p.id),false);
+    assert.equal(api.bid(g,0,'unknown-product'),false);
     assert.doesNotMatch(sim.exportCSV(g),/HQ only/);
+    assert.deepEqual(g.products.map(x=>[x.name,x.stock,x.developmentCost]),[["HQ only",0,0]]);
     launch(g,'Leeds only');
     assert.ok(sim.hire(g,'Local hire','Marketing',500));
     for (let i = 0; i < 3; i++) sim.advance(g, fixed);
-    assert.equal(g.products.length,1);
-    assert.equal(g.products[0].name,'Leeds only');
+    assert.deepEqual(g.products.map(x=>x.name),["HQ only","Leeds only"]);
     assert.equal(g.lastWeek.wages,500);
     assert.equal(g.lastWeek.principal,0);
     assert.equal(g.loan,null);
@@ -124,7 +124,8 @@ test('only the current location can modify its team, stock, products, supplier, 
     assert.equal(saved.strategy.supplier,1);
     assert.equal(saved.strategy.interviews.length,1);
     assert.equal(saved.warehouses,1);
-    assert.doesNotMatch(sim.exportCSV(saved),/Leeds only/);
+    assert.doesNotMatch(sim.exportCSV(saved),/Product development: Leeds only/);
+    assert.equal(saved.products.find(x=>x.name==="Leeds only").stock,0);
     assert.deepEqual(reload(saved),saved);
 });
 
@@ -158,6 +159,9 @@ test('one week applies the same plan with different local conditions and only on
     assert.ok(sim.expand(paid,'Leeds'));
     launch(paid,'Headphones');
     assert.ok(sim.swapLocation(paid,'Leeds'));
+    assert.equal(paid.restrictedCash,50000);
+    // Simulate an exhausted grant to test an unaffordable shared plan.
+    paid.money = paid.restrictedCash = 0;
     const before = reload(paid);
     assert.equal(sim.advance(paid,fixed,'outreach'),null);
     assert.deepEqual(paid,before);
@@ -166,8 +170,8 @@ test('one week applies the same plan with different local conditions and only on
     assert.equal(paid.finances.transactions.filter(t=>t.description==='Host a launch event').length,1);
     assert.ok(sim.swapLocation(paid,'Leeds'));
     assert.ok(paid.lastWeek.news.some(n=>n.includes('launch event')));
-    assert.equal(paid.money,0);
-    assert.equal(paid.finances.transactions.length,0);
+    assert.equal(paid.finances.transactions.filter(t=>t.description==='Host a launch event').length,0);
+    assert.equal(paid.money,paid.finances.transactions.reduce((sum,t)=>sum+t.amount,0)-50000);
 });
 
 test('all 30 locations get distinct events, one shared calendar and stable reloads', () => {
@@ -279,8 +283,8 @@ test('older saves keep assets at HQ and let players visit paid locations below t
     for(const name of ['London','Australia']) {
         assert.ok(sim.swapLocation(g,name));
         assert.equal(g.money,0);
-        assert.deepEqual(g.products,[]);
         assert.deepEqual(g.finances.transactions,[]);
+        assert.deepEqual(g.products.map(x=>[x.name,x.stock,x.stockValue]),[["One",0,0]]);
         assert.equal(sim.expand(g,'Glasgow'),false);
     }
     assert.ok(sim.swapLocation(g,'Amesbury'));
