@@ -729,12 +729,13 @@ const Simulation = (() => {
     }
 
     function valueOfCompany(game) {
+        const invested = game.strategy.financial.cashReserves + game.strategy.financial.bonds.reduce((sum, bond) => sum + bond.value, 0);
         const assets = total(game, site => inventory(site) - (site.loan?.balance || 0) +
             Object.values(site.strategy.acquisitionValues).reduce((a,b) => a+b, 0) +
             site.strategy.orders.reduce((a,o) => a+o.cost, 0) +
             site.products.reduce((n, p) => n + p.developmentCost * 0.5, 0) + site.reputation * 200);
         const profit = total(game, site => site.finances.revenue - site.finances.expenses);
-        return round(Math.max(0, totalCash(game) + assets + portfolioValue(game) + game.expansions * 6000 + Math.max(0, profit) * 0.5));
+        return round(Math.max(0, totalCash(game) + assets + portfolioValue(game) + invested + game.expansions * 6000 + Math.max(0, profit) * 0.5));
     }
 
     function launch(game, product) {
@@ -1109,6 +1110,8 @@ const Simulation = (() => {
         if (!plan || (plan.cost && game.money < plan.cost)) return null;
         // A single company decision, paid once from the location where it was made.
         if (plan.cost) transaction(game, plan.label, -plan.cost);
+        careerReview(game);
+        settleInvestments(game);
         const names = locationNames(game);
         const pool = [];
         const season = seasonalEvent(game);
@@ -1370,13 +1373,13 @@ const Simulation = (() => {
                 achievements: Array.isArray(s.career.achievements) ? s.career.achievements.filter(x=>typeof x==='string').slice(0,20) : []
             } : { level:0,experience:0,savings:0,salary:0,employer:'',role:'',skills:[],qualifications:[],achievements:[] },
             industrial: s.industrial && typeof s.industrial==='object' ? {
-                factories:list(s.industrial.factories).map(x=>({name:text(x.name),type:text(x.type,'Workshop'),capacity:count(x.capacity),efficiency:Math.min(100,number(x.efficiency,75)),condition:Math.min(100,number(x.condition,100)),energy:round(number(x.energy)),maintenance:round(number(x.maintenance))})),
+                factories:list(s.industrial.factories).map(x=>({name:text(x.name),type:text(x.type,'Workshop'),layout:factoryLayout(x.layout),capacity:count(x.capacity),efficiency:Math.min(100,number(x.efficiency,75)),condition:Math.min(100,number(x.condition,100)),energy:round(number(x.energy)),maintenance:round(number(x.maintenance))})),
                 materials:s.industrial.materials&&typeof s.industrial.materials==='object'?Object.fromEntries(Object.entries(s.industrial.materials).map(([k,v])=>[k,count(v)])):{},
                 research:Array.isArray(s.industrial.research)?s.industrial.research.filter(x=>typeof x==='string').map(x=>text(x)).filter(Boolean).slice(0,30):[]
             } : { factories:[],materials:{},research:[] },
             financial: s.financial && typeof s.financial==='object' ? {
-                cashReserves:round(number(s.financial.cashReserves)),bonds:list(s.financial.bonds).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks)})),
-                deposits:list(s.financial.deposits).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks)})),
+                cashReserves:round(number(s.financial.cashReserves)),bonds:list(s.financial.bonds).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks),interest:round(number(x.interest,number(x.value)*number(x.rate)/100))})),
+                deposits:list(s.financial.deposits).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks),interest:round(number(x.interest,number(x.value)*number(x.rate)/100))})),
                 forecast:text(s.financial.forecast,'')
             } : {cashReserves:0,bonds:[],deposits:[],forecast:''},
             corporate: s.corporate && typeof s.corporate==='object' ? {
@@ -1776,13 +1779,18 @@ const Simulation = (() => {
         }
         return true;
     }
+    function factoryLayout(saved) {
+        const stations = ['Press','Assembly','Packing'];
+        return Array.isArray(saved) && saved.length === 3 && stations.every(x => saved.includes(x))
+            ? saved.slice() : stations;
+    }
     function buildFactory(game, name, type) {
         if (!game || !text(name).trim()) return false;
         const industrial=game.strategy.industrial;
         const cost={Workshop:25000,Medium:75000,Large:150000,Automated:300000,Complex:600000}[type];
         if (!cost || !validAmount(cost,0.01,transferableCash(game))) return false;
         transaction(game,'Build '+type+' factory',-cost,false,false);
-        industrial.factories.push({name:text(name).trim().slice(0,60),type,capacity:count(cost/500),efficiency:75,condition:100,energy:round(cost/10000),maintenance:round(cost*0.01)});
+        industrial.factories.push({name:text(name).trim().slice(0,60),type,layout:factoryLayout(),capacity:count(cost/500),efficiency:75,condition:100,energy:round(cost/10000),maintenance:round(cost*0.01)});
         return true;
     }
     function sourceIndustrialMaterial(game, material, quantity) {
@@ -1803,19 +1811,32 @@ const Simulation = (() => {
         industrial.research.push(text(technique).slice(0,60));
         return true;
     }
+    function settleInvestments(game) {
+        const finance = game.strategy.financial;
+        for (const kind of ['deposits', 'bonds']) {
+            finance[kind] = finance[kind].filter(item => {
+                if (--item.weeks > 0) return true;
+                if (kind === 'deposits') finance.cashReserves = Math.max(0, round(finance.cashReserves - item.value));
+                transaction(game, item.name + ' principal', item.value, true, false);
+                transaction(game, item.name + ' interest', item.interest, false, false);
+                return false;
+            });
+        }
+    }
+
     function depositFinancialCash(game, amount, weeks) {
         const financial=game?.strategy?.financial;
         if (!financial||!validAmount(amount,100,transferableCash(game))||count(weeks)<1) return false;
-        transaction(game,'Fixed-term deposit',-amount,false,false);
+        transaction(game,'Fixed-term deposit',-amount,true,false);
         financial.cashReserves=round(financial.cashReserves+amount);
-        financial.deposits.push({name:'Fixed-term deposit',value:round(amount),rate:4,weeks:count(weeks)});
+        financial.deposits.push({name:'Fixed-term deposit',value:round(amount),rate:4,weeks:count(weeks),interest:round(amount*0.04*count(weeks)/52)});
         return true;
     }
     function buyCorporateBond(game, name, amount) {
         const financial=game?.strategy?.financial;
         if (!financial||!text(name).trim()||!validAmount(amount,100,transferableCash(game))) return false;
-        transaction(game,'Corporate bond: '+name,-amount,false,false);
-        financial.bonds.push({name:text(name).trim().slice(0,60),value:round(amount),rate:6,weeks:52});
+        transaction(game,'Corporate bond: '+name,-amount,true,false);
+        financial.bonds.push({name:text(name).trim().slice(0,60),value:round(amount),rate:6,weeks:52,interest:round(amount*0.06)});
         return true;
     }
     function forecastFinancials(game) {
