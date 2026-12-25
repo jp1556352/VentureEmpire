@@ -1021,32 +1021,41 @@ document.addEventListener('focusout', event => {
 let developerTestBackup = null;
 
 async function developerFunds(amount) {
+    const target = game;
     const { getDeveloperPermissions } =
-        await import('./developer-auth.js');
+        await import('./developer-auth.js?v=3');
 
     const permissions = await getDeveloperPermissions();
 
     if (!permissions?.test_funds)
         throw new Error('Developer access denied.');
 
-    if (!PRACTICE || Multiplayer.active || !game)
+    if (!PRACTICE || Multiplayer.active || !game || target !== game)
         throw new Error('Open a practice company first.');
 
+    if (developerTestBackup?.target !== game) developerTestBackup = null;
+    const previous = game.money;
     if (amount === 0) {
         if (!developerTestBackup)
             throw new Error('No test backup available.');
 
-        game = JSON.parse(developerTestBackup);
-        developerTestBackup = null;
+        game = JSON.parse(developerTestBackup.raw);
     } else {
-        if (![100000, 1000000, 10000000].includes(amount))
+        if (![100000, 1000000, 10000000, 100000000, 1000000000].includes(amount))
             throw new Error('Invalid amount.');
 
         if (!developerTestBackup)
-            developerTestBackup = JSON.stringify(game);
+            developerTestBackup = {target, raw: JSON.stringify(game)};
 
         game.money = sim.round(game.money + amount);
     }
 
+    if (!save()) {
+        game = target;
+        game.money = previous;
+        throw new Error('Practice save failed. Balance unchanged.');
+    }
+    if (!amount) developerTestBackup = null;
     navigate('dashboard', 'Developer test balance updated.');
+    return game.money;
 }
