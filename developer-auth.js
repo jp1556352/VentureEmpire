@@ -27,6 +27,11 @@ export async function getDeveloperPermissions() {
 
     if (permissionError) return null;
 
+    if (!data?.master_access || !user.email) return null;
+    const { getMemberState } = await import('./js/wix/member-store.js');
+    const state = getMemberState();
+    if (state.loading || !state.loggedIn ||
+        state.member?.loginEmail?.trim().toLowerCase() !== user.email.trim().toLowerCase()) return null;
     return data;
 }
 
@@ -43,7 +48,7 @@ export async function developerLogin(email, password) {
 
     if (!permissions) {
         await supabase.auth.signOut();
-        throw new Error('Developer access denied');
+        throw new Error('Sign in to the matching game account first, then check developer permissions.');
     }
 
     return permissions;
