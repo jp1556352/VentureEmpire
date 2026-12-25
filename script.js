@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'enter-antarctica-city', 'antarctica-contract', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'enter-antarctica-city', 'antarctica-contract', 'train-career', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -847,7 +847,7 @@ async function action(event) {
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'enter-antarctica-city', 'antarctica-contract', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary'].includes(el.dataset.action)) {
+    if (['move-machine', 'appoint', 'budget', 'swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-south-america-city', 'enter-africa-city', 'enter-oceania-city', 'enter-antarctica-city', 'antarctica-contract', 'train-career', 'start-career', 'build-factory', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
