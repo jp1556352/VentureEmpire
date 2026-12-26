@@ -1,14 +1,19 @@
 import { developerLogin, developerLogout } from './developer-auth.js?v=3';
 import { subscribeMember, getMemberState, refreshMember } from './js/wix/member-store.js';
 
-const tab = document.createElement('button');
+const nav = document.querySelector('.sidebar nav');
+const tab = document.createElement('a');
+tab.href = '#dev-tools';
 tab.textContent = 'Dev Tools';
-tab.style.cssText = 'position:fixed;right:0;top:45%;writing-mode:vertical-rl;background:#a3ff32;color:#111;padding:14px 8px;border-radius:12px 0 0 12px;z-index:1000';
+const packsTab = document.createElement('a');
+packsTab.href = '#dev-expansions';
+packsTab.textContent = 'Expansion Packs';
 const drawer = document.createElement('dialog');
 drawer.setAttribute('aria-label', 'Developer tools');
-drawer.style.cssText = 'position:fixed;inset:0 0 0 auto;margin:0;width:min(360px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;box-sizing:border-box;padding:24px;background:#142c26;color:white;overflow:auto';
+drawer.style.cssText = 'position:fixed;inset:0 0 0 auto;margin:0 auto 0 0;width:min(410px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;box-sizing:border-box;padding:24px;background:#142c26;color:white;overflow:auto';
 drawer.innerHTML = `
 <style>
+#dev-close {position:sticky;top:0;z-index:1}
 #ve-controls {display:grid;gap:16px}
 #ve-controls [hidden]{display:none!important}
 #ve-controls :is(input,select,button){width:100%;padding:12px;margin:5px 0;box-sizing:border-box}
@@ -26,14 +31,14 @@ drawer.innerHTML = `
 </form>
 <section id="dev-access" hidden>
 <h2>Developer tools</h2>
-<details><summary id="dev-count"></summary>
+<h3 id="dev-count"></h3>
 <ul id="dev-packs"></ul>
 <p>Free developer access applies to released content. Normal gameplay requirements still apply.</p>
-<button id="dev-locations">Open locations</button></details>
+<button id="dev-locations">Open European markets</button>
 <p id="dev-mode"></p>
 <a href="?practice=1" id="dev-practice">Open Practice mode</a>
 <fieldset id="dev-cash">
-<legend>Practice cash</legend>
+<legend>Test cash</legend>
 <label>Amount<select id="dev-amount">
 <option value="100000">£100,000</option>
 <option value="1000000">£1 million</option>
@@ -42,7 +47,7 @@ drawer.innerHTML = `
 <option value="1000000000">£1 billion</option>
 </select></label>
 <button id="dev-add">Add test cash</button>
-<button id="dev-restore">Restore practice company</button>
+<button id="dev-restore">Restore company</button>
 <small>Restore undoes all progress since the first grant. The backup expires on reload.</small>
 </fieldset>
 <button id="dev-out">Sign out of developer tools</button>
@@ -58,6 +63,7 @@ let promptLogin = new URLSearchParams(location.search).get('developer') === 'log
 function hideTools() {
     ExpansionAccess.revokeDeveloper();
     tab.remove();
+    packsTab.remove();
     el('access').hidden = true;
     drawer.close();
 }
@@ -77,26 +83,35 @@ async function refresh(open = false) {
     promptLogin = false;
     login.hidden = true;
     el('access').hidden = false;
-    if (!tab.isConnected) document.body.append(tab);
-    el('count').textContent = 'Free expansion access · ' + ExpansionCatalog.packs.length + ' packs';
+    if (!tab.isConnected) nav.append(tab, packsTab);
+    el('count').textContent = 'Expansion Packs · Free access to ' + ExpansionCatalog.packs.length + ' packs';
     el('packs').replaceChildren(...ExpansionCatalog.packs.map(pack => {
         const row = document.createElement('li');
-        row.textContent = pack.name;
+        row.textContent = pack.name + (pack.id === 'europe' ? ' · Unlocked' : ' · Awaiting release');
         return row;
     }));
     el('locations').disabled = !game;
-    const practice = PRACTICE && !Multiplayer.active;
-    el('practice').hidden = practice;
-    el('cash').disabled = !access.test_funds || !practice || !game;
+    el('practice').hidden = PRACTICE;
+    el('cash').disabled = !access.test_funds || Multiplayer.active || !game;
     el('mode').textContent = !access.test_funds ? 'Test funds disabled' :
-        !practice ? 'Test funds are limited to solo practice.' :
-        !game ? 'Create a practice company first.' : 'Practice balance · ' + moneyFormat.format(game.money);
+        Multiplayer.active ? 'Test cash is unavailable in multiplayer.' :
+        !game ? 'Open a solo company first.' :
+        (PRACTICE ? 'Practice' : 'Regular · Changes are saved') + ' · ' + moneyFormat.format(game.money);
     if (open && !drawer.open) drawer.showModal();
 }
-tab.onclick = () => { status.textContent = ''; void refresh(true); };
+function openSection(event, section) {
+    event.preventDefault();
+    status.textContent = '';
+    void refresh(true).then(() => {
+        if (drawer.open) drawer.scrollTop = section === 'count' ? 0 : el(section).offsetTop - 60;
+    });
+}
+tab.onclick = event => openSection(event, 'mode');
+packsTab.onclick = event => openSection(event, 'count');
 el('locations').onclick = () => {
     drawer.close();
     navigate('locations');
+    requestAnimationFrame(() => document.querySelector('.europe-panel')?.scrollIntoView({block:'center'}));
 };
 el('close').onclick = () => drawer.close();
 drawer.onclose = () => login.reset();
@@ -117,11 +132,12 @@ el('out').onclick = async () => {
     await developerLogout();
 };
 async function grant(amount) {
-    if (!amount && !confirm('Discard all practice progress since the first cash grant?')) return;
+    if (amount && !PRACTICE && !confirm('Add ' + moneyFormat.format(amount) + ' to this regular company? This changes your saved balance.')) return;
+    if (!amount && !confirm('Discard all company progress since the first cash grant?')) return;
     el('cash').disabled = true;
     try {
         await developerFunds(amount);
-        status.textContent = amount ? 'Added ' + moneyFormat.format(amount) : 'Practice company restored.';
+        status.textContent = amount ? 'Added ' + moneyFormat.format(amount) : 'Company restored.';
     } catch (error) { status.textContent = error.message; }
     finally { await refresh(); }
 }
