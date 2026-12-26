@@ -134,23 +134,25 @@ function show(route, notice = '') {
     if (developerBlocked) ExpansionAccess.revokeDeveloper();
     window.dispatchEvent?.(new CustomEvent('ve-multiplayer', {detail: developerBlocked}));
     if (route === 'dev-tools' && developerBlocked) route = 'dashboard';
+    const careerViewing = route === 'careers' && typeof CareerMode !== 'undefined';
+    if (typeof CareerMode !== 'undefined') CareerMode.close();
     const developerViewing = route === 'dev-tools';
     const publicViewing = route === 'public-businesses' || route.startsWith('public-businesses/');
     const signingIn = !PRACTICE && route === 'sign-in';
     if (!multiplayer) Multiplayer.leave();
-    if (!signingIn && !publicViewing && !developerViewing && !Object.hasOwn(screens, route)) route = 'dashboard';
+    if (!signingIn && !publicViewing && !careerViewing && !developerViewing && !Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
     if (csvURL) {
         URL.revokeObjectURL(csvURL);
         csvURL = null;
     }
-    if (!signingIn && !publicViewing && !developerViewing && !multiplayer && !game && route !== 'dashboard') {
+    if (!signingIn && !publicViewing && !careerViewing && !developerViewing && !multiplayer && !game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
     }
     const current = publicViewing ? 'public-businesses' : route === 'new-product' ? 'products' : route;
     for (const link of document.querySelectorAll('nav a')) {
-        const active = link.dataset.page === current;
+        const active = link.dataset.page === current || (careerViewing && link.hash === '#careers');
         link.classList.toggle('active', active);
         if (active) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
@@ -170,6 +172,7 @@ function show(route, notice = '') {
         return;
     }
     accountLink?.removeAttribute('aria-current');
+    if (careerViewing) return CareerMode.open(main);
     if (developerViewing) {
         document.title = 'Dev Tools | VentureEmpire';
         main.innerHTML = '<section class="content-panel"><h1 tabindex="-1">Dev Tools</h1><p role="status">Checking developer access…</p></section>';

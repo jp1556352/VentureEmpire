@@ -1350,6 +1350,7 @@ const Simulation = (() => {
             department: text(s.department, 'Operations'), interviews: list(s.interviews).map(x => ({
                 name: text(x.name), role: text(x.role), score: count(x.score), salary: number(x.salary)
             })),
+            ...(s.careerMode?.version === 1 ? {careerMode:s.careerMode} : {}),
             career: s.career && typeof s.career === 'object' ? {
                 level: Math.min(careerLevels.length-1, count(s.career.level)),
                 experience: count(s.career.experience),

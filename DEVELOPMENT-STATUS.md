@@ -30,3 +30,9 @@
 - Based on production commit 9e013772da2cf335ad3e2457a8070e097e1dfc75. Owner approved the calculated continental prices using £1.99 per ten city/polar locations (nearest penny): Europe £1.99, Asia £3.98, North America £3.58, South America £2.39, Africa £3.18, Oceania £2.59, Antarctica £2.39. Total £20.10.
 - The eleven expansion and nine V-Money Coming Soon controls remain disabled, all other prices unchanged. No checkout, payments, backend pricing, entitlements, saves or expansion branches changed.
 - Local Node suite: 151/151 passing, including checks for every proportional price and catalogue/store consistency.
+
+## Career Mode · 26 December 2026
+
+- Based on 13cf1566fd886b024d9d1fbed1c3de9b87fb5e75. See CAREERS.md for the comparison, retained catalogue and limitations. Store purchases remain disabled.
+- Node 24 passed 157/157 tests, including six new tests. The screen harness uses mocked membership and permissions for access expiry, reload and sign-out.
+- Outstanding checks include real browser layouts, live account and co-op sessions. Local Chromium lacked its executable. No backend migrations.

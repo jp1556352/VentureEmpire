@@ -245,7 +245,7 @@ function careersPanel() {
     const c=game.strategy.career;
     const groups=[...new Set(sim.careers.map(item=>item.group))];
     return `<section class="content-panel careers-panel">
-        <div class="item-card-heading"><div><p class="eyebrow">CAREERS EXPANSION</p><h2>Career Mode</h2></div>
+        <div class="item-card-heading"><div><p class="eyebrow">CAREERS EXPANSION</p><h2>Company side job</h2><a href="#careers">Open separate Career Mode</a></div>
             <span class="lock-label">${ExpansionAccess.has('careers')?'Unlocked':'Locked'}</span></div>
         <p class="muted">${esc(c.employer?c.employer:'Choose a business type, work as an employee and earn fictional salary, qualifications and promotions.')}</p>
         ${c.employer?`<div class="balances"><div><p class="eyebrow">Level</p><strong>${sim.strategyAPI.careerLevels[c.level]}</strong></div><div><p class="eyebrow">Savings</p><strong>${cash(c.savings)}</strong></div><div><p class="eyebrow">Salary</p><strong>${cash(c.salary)} / year</strong></div></div>
