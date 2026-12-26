@@ -130,11 +130,41 @@ test('authorised developers can toggle any pack without changing verified owners
     assert.equal(access.has('europe'), true);
 });
 
-test('public expansion catalogue is available through a native link and has no purchase or activation controls', () => {
+test('dedicated public store lists all catalogue packs and disables every purchase control', () => {
     const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const html = fs.readFileSync(path.join(__dirname, '..', 'expansions.html'), 'utf8');
-    assert.match(index, /href="expansions.html" id="expansionCatalogueNav"/);
-    assert.equal([...html.matchAll(/data-pack-id="/g)].length, 11);
-    assert.equal([...html.matchAll(/>Coming Soon<\/span>/g)].length, 11);
-    assert.doesNotMatch(html, /<button|expansion-checkout\.js|developer-tools\.js/);
+    const catalog = require('../expansion-catalog');
+    assert.match(index, /href="expansions.html" id="expansionCatalogueNav" target="_blank" rel="noopener"/);
+    assert.match(html, /<h1>Expansion Store<\/h1>/);
+    const cards = [...html.matchAll(/<article class="pack-card" data-pack-id="([^"]+)">([\s\S]*?)<\/article>/g)];
+    assert.equal(cards.length, catalog.packs.length);
+    assert.equal(new Set(cards.map(card=>card[1])).size, 11);
+    for (const pack of catalog.packs) {
+        const match = cards.find(card=>card[1]===pack.id);
+        assert.ok(match, 'Missing ' + pack.id);
+        assert.ok(match[2].includes('<h3>'+pack.name+'</h3>'));
+        assert.ok(match[2].includes('£'+(pack.priceMinor/100).toFixed(2)));
+        assert.match(match[2], /<button\b[^>]*\bdisabled\b[^>]*>Coming Soon<\/button>/);
+        const region = catalog.regions.find(region=>region.id===pack.id);
+        if(region) for(const city of region.cities) assert.ok(match[2].includes(city.name),'Missing '+city.name);
+    }
+    assert.equal([...html.matchAll(/<button\b/g)].length,11);
+    assert.doesNotMatch(html, /<form\b|onclick\s*=|expansion-checkout\.js|developer-tools\.js|<button\b(?![^>]*\bdisabled\b)/);
+});
+
+test('information guide covers every workspace page, and its anchors do not trigger game redirects', () => {
+    const index = fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+    const guide = fs.readFileSync(path.join(__dirname,'..','features.html'),'utf8');
+    const overview = fs.readFileSync(path.join(__dirname,'..','landing.html'),'utf8');
+    const routes = [...index.matchAll(/<a[^>]+data-page="([^"]+)"/g)].map(match=>match[1]);
+    for (const route of routes) assert.ok(guide.includes('data-guide-item="'+route+'"'), 'Missing guide for '+route);
+    for (const route of ['account','expansions']) assert.ok(guide.includes('data-guide-item="'+route+'"'));
+    for (const [,anchor] of overview.matchAll(/href="features\.html#(guide-[a-z-]+)"/g)) {
+        assert.ok(guide.includes('id="'+anchor+'"'));
+    }
+    assert.match(overview,/Regular mode \(solo\)/);
+    assert.match(overview,/Practice mode/);
+    assert.match(overview,/Multiplayer mode/);
+    assert.match(guide,/Production-linked machinery and conveyor routing are planned/);
+    assert.match(guide,/href="expansions.html"/);
 });

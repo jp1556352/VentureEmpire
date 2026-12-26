@@ -6,3 +6,8 @@
 - Live migration 20261226100528 restricted developer permission reads to the owner, excluded anonymous sessions, and preserved read-only client privileges. Verified with role-scoped tests.
 - Developer test cash validates the session and target before and after permission checks; failed saves roll back changes and backups. The separate dual-session server-side developer-access candidate is not in this release: staged verification and explicit account binding are still required before client cutover.
 - Private team/chat tables are inaccessible directly to client roles. Privileged team/chat RPCs are service-only. Supabase's leaked-password protection requires Pro or above; no plan change made. Full server-authoritative simulation integrity and authenticated browser end-to-end verification remain future work. Public purchases remain disabled.
+
+## Information and expansion store
+- Reviewed production commit 9966c5fc40ece6aa977ab46c76bf024e5e2d8052. Updated Overview and Extra features to cover the shipped sidebar features, all three modes, industry perks, rates and expansion scope. Distinguishes playable base features from developer previews and planned functionality.
+- Dedicated Expansion Store retains expansions.html and lists all eleven planned prices (from the existing catalogue), 101 continental locations, and disabled Coming Soon controls. The game sidebar opens it separately to preserve active play. No checkout, payment, entitlement, backend or expansion-branch configuration changed.
+- Local Node suite: 150/150 passing.
