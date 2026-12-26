@@ -10,6 +10,48 @@ function start() {
     sim.launch(g,{name:'Speaker',category:'Electronics',description:'Audio',price:49,unitCost:20,developmentCost:5000});
     return g;
 }
+test('Industrial, financial and corporate expansions preserve separate expansion state',()=>{
+    const g=start();
+    g.money=1000000;
+    assert.ok(api.buildFactory(g,'Bristol Works','Workshop'));
+    assert.equal(g.strategy.industrial.factories.length,1);
+    assert.ok(api.sourceIndustrialMaterial(g,'Metals',100));
+    assert.equal(g.strategy.industrial.materials.Metals,100);
+    assert.ok(api.researchIndustrial(g,'Waste reduction'));
+    assert.ok(api.buyCorporateBond(g,'Fictional Bond',1000));
+    assert.equal(g.strategy.financial.bonds[0].value,1000);
+    assert.ok(api.depositFinancialCash(g,500,52));
+    assert.equal(g.strategy.financial.deposits[0].value,500);
+    assert.ok(api.forecastFinancials(g));
+    assert.match(g.strategy.financial.forecast,/uncertain/);
+    assert.ok(api.claimCorporateGrant(g,true));
+    assert.equal(g.strategy.corporate.grantClaimed,true);
+    assert.equal(api.claimCorporateGrant(g,true),false);
+    assert.ok(api.createSubsidiary(g,'Regional Subsidiary',50000));
+    assert.equal(g.strategy.corporate.subsidiaries[0].name,'Regional Subsidiary');
+    assert.ok(api.assignExecutive(g,'CEO','Alex Morgan'));
+    assert.equal(g.strategy.corporate.executives.CEO,'Alex Morgan');
+    assert.ok(api.setDepartmentBudget(g,'R&D',12000));
+    assert.equal(g.strategy.corporate.departments['R&D'],12000);
+    assert.deepEqual(reload(g),g);
+});
+
+test('Careers catalogue has exactly 200 unique types and supports career progression',()=>{
+    const g=start();
+    assert.equal(sim.careers.length,200);
+    assert.equal(new Set(sim.careers.map(item=>item.name)).size,200);
+    assert.equal(new Set(sim.careers.map(item=>item.group)).size,20);
+    assert.ok(api.startCareer(g));
+    assert.ok(api.applyCareerJob(g,'Technology','42000','Atlas Software'));
+    assert.equal(g.strategy.career.salary,42000);
+    for(let i=0;i<3;i++) assert.ok(api.careerReview(g));
+    assert.equal(g.strategy.career.experience,75);
+    assert.ok(api.trainCareerSkill(g,'Leadership'));
+    assert.ok(g.strategy.career.savings>=0);
+    assert.ok(g.strategy.career.skills.includes('Leadership'));
+    assert.deepEqual(reload(g),g);
+});
+
 test('investors dilute ownership, listing raises cash and share price tracks valuation',()=>{
     const g=start();
     assert.equal(api.listCompany(g),false);
@@ -115,11 +157,15 @@ test('high contract bids may be rejected and can be retried',()=>{
     } finally { Math.random=random; }
 });
 
-test('all simulated GBP exchange rates stay within bounds and update only when weeks advance', () => {
-    const low = Object.fromEntries(Object.entries(api.currencies).map(([code, bounds]) => [code, bounds.min]));
-    assert.deepEqual(Object.fromEntries(Object.keys({EUR:0,USD:0,JPY:0,CNY:0,CAD:0,AUD:0,CHF:0,SEK:0}).map(code=>[code,low[code]])), { EUR:0.73, USD:0.65, JPY:0.004, CNY:0.08, CAD:0.45, AUD:0.40, CHF:0.70, SEK:0.05 });
-    const high = Object.fromEntries(Object.entries(api.currencies).map(([code,bounds]) => [code,bounds.max]));
-    assert.deepEqual(Object.fromEntries(Object.keys({EUR:0,USD:0,JPY:0,CNY:0,CAD:0,AUD:0,CHF:0,SEK:0}).map(code=>[code,high[code]])), { EUR:1.55, USD:1.38, JPY:0.0085, CNY:0.17, CAD:0.96, AUD:0.85, CHF:1.40, SEK:0.15 });
+test('simulated GBP exchange rates stay within bounds and update only when weeks advance', () => {
+    const low = { EUR:0.73, USD:0.65, JPY:0.004, CNY:0.08, CAD:0.45, AUD:0.40, CHF:0.70, SEK:0.05,
+        BRL:0.13, ARS:0.0007, CLP:0.00085, COP:0.00016, PEN:0.21, UYU:0.018, PYG:0.0001,
+        ZAR:0.038, EGP:0.015, NGN:0.0005, KES:0.0055, MAD:0.075, GHS:0.048, ETB:0.012, TZS:0.00028, RWF:0.00062, XOF:0.00115,
+        NZD:0.42, FJD:0.32, PGK:0.21, KRW:0.00055, INR:0.0085, SGD:0.54, MYR:0.16, THB:0.020, VND:0.000028, IDR:0.000045, PHP:0.012, TWD:0.022, HKD:0.095, MXN:0.035, GBP:1 };
+    const high = { EUR:1.55, USD:1.38, JPY:0.0085, CNY:0.17, CAD:0.96, AUD:0.85, CHF:1.40, SEK:0.15,
+        BRL:0.21, ARS:0.0018, CLP:0.00125, COP:0.00028, PEN:0.29, UYU:0.028, PYG:0.00016,
+        ZAR:0.058, EGP:0.026, NGN:0.0009, KES:0.0085, MAD:0.105, GHS:0.078, ETB:0.022, TZS:0.00042, RWF:0.00082, XOF:0.00145,
+        NZD:0.58, FJD:0.42, PGK:0.31, KRW:0.00075, INR:0.0125, SGD:0.68, MYR:0.22, THB:0.028, VND:0.000045, IDR:0.000070, PHP:0.018, TWD:0.030, HKD:0.105, MXN:0.055, GBP:1 };
     const g = start();
     sim.advance(g, () => 0);
     assert.deepEqual(g.strategy.exchangeRates,low);
@@ -164,3 +210,65 @@ test('legacy and malformed rates recover safely and a price rise can prevent ent
     assert.equal(g.money,757.60);
 });
 
+test('career income accrues once per week and machine swaps survive reloads',()=>{
+    const g=sim.migrate({name:'Arc',industry:'Technology',cities:['Amesbury'],products:[]});
+    g.money=1000000;
+    assert.ok(sim.expand(g,'Leeds'));
+    assert.ok(api.applyCareerJob(g,'Operations',26000,sim.careers[199].name));
+    assert.ok(api.buildFactory(g,'North','Workshop'));
+    g.strategy.industrial.factories[0].layout.reverse();
+    const saved=reload(g);
+    tick(saved);
+    assert.equal(saved.strategy.career.savings,500);
+    assert.equal(saved.strategy.career.experience,25);
+    assert.ok(api.trainCareerSkill(saved,'Finance'));
+    assert.equal(api.trainCareerSkill(saved,'Finance'),false);
+    assert.deepEqual(saved.strategy.industrial.factories[0].layout,['Packing','Assembly','Press']);
+});
+
+test('investment principal stays in market value and matures once with interest',()=>{
+    let g=start();
+    const value=sim.valueOfCompany(g);
+    assert.ok(api.depositFinancialCash(g,500,52));
+    assert.ok(api.buyCorporateBond(g,'Test bond',1000));
+    assert.equal(sim.valueOfCompany(g),value);
+    for(let i=0;i<51;i++) tick(g);
+    g=reload(g);
+    assert.equal(g.strategy.financial.deposits[0].weeks,1);
+    tick(g);
+    tick(g);
+    assert.equal(g.strategy.financial.cashReserves,0);
+    assert.equal(g.strategy.financial.bonds.length,0);
+    assert.deepEqual(g.finances.transactions.filter(t=>/^(Test bond|Fixed-term deposit) (principal|interest)$/.test(t.description)).map(t=>t.amount),[60,1000,20,500]);
+});
+
+test('expansion panels honour selections and reject locked actions',async()=>{
+    const game=start();
+    game.money=1000000;
+    let unlocked=true;
+    const fields={careerType:'career-200',execRole:'CEO',execName:'Alex',deptName:'HR',deptAmount:'2500'};
+    const ctx={
+        game,sim,ExpansionAccess:{has:()=>unlocked},esc:String,cash:String,
+        window:{matchMedia:()=>({matches:false})},finish:()=>{},byId:id=>({value:fields[id]})
+    };
+    require('node:vm').runInNewContext(require('node:fs').readFileSync(require.resolve('../locations.js'),'utf8'),ctx);
+    const click=(action,data={})=>ctx.locationAction({dataset:{action,...data}});
+    assert.equal(ctx.careersPanel().match(/<option /g).length,200);
+    await click('start-career');
+    assert.equal(game.strategy.career.employer,sim.careers[199].name);
+    await click('build-factory');
+    assert.match(ctx.gameplayExpansionPanels(),/animateTransform/);
+    await click('move-machine',{factory:'0',slot:'0'});
+    assert.equal(game.strategy.industrial.factories[0].layout[0],'Assembly');
+    await click('appoint');
+    await click('budget');
+    assert.equal(game.strategy.corporate.executives.CEO,'Alex');
+    assert.equal(game.strategy.corporate.departments.HR,2500);
+    unlocked=false;
+    fields.execName='Blocked';
+    const before=JSON.stringify(game);
+    await click('appoint');
+    await click('build-factory');
+    await click('move-machine',{factory:'0',slot:'0'});
+    assert.equal(JSON.stringify(game),before);
+});

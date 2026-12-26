@@ -58,7 +58,7 @@ const PublicBusinesses = (() => {
     function snapshot(company, simulation) {
         const g=simulation.migrate(company);
         if(!g) throw new Error('This business cannot be read.');
-        const locations=[{name:g.activeLocation,site:g},...Object.entries(g.otherLocations||{}).map(([name,site])=>({name,site}))];
+        const locations=[{name:g.activeLocation,site:g},...Object.entries(g.otherLocations||{}).map(([name,site])=>({name:site.locationName||name,site}))];
         const sum = read => locations.reduce((total,entry)=>total+num(read(entry.site)),0);
         const products=combineProducts(locations.flatMap(({name,site})=>rows(site.products).map(p=>({
             id:p.id, name:str(p.name,50), category:str(p.category,40), location:str(name,40),

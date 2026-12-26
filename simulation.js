@@ -19,7 +19,7 @@ const Simulation = (() => {
         'Nottingham', 'Oxford', 'Plymouth', 'Portsmouth', 'Sheffield', 'Southampton'
     ];
     const ukTarget = 500000;
-    const overseasTarget = 0;
+    const overseasTarget = 1000000;
     const formatTarget = target => target === 0 ? '£0' : target < 1000000 ? `£${target / 1000}k` : `£${target / 1000000}m`;
     const LEDGER_LIMIT = 1000;
     const DETAIL_LIMIT = 104; // Keep financial summaries for the entire run.
@@ -199,7 +199,7 @@ const Simulation = (() => {
         }
         for (const r of byId.values()) {
             if (Number.isSafeInteger(r.entered) && r.entered > 0 && (r.entered % 10 === 0 || r.entered % 15 === 0) && r.id === 'entrant-' + r.entered) {
-                firms.push([r.id, challengerName(r.entered), 45, 42, r.entered]);
+                firms.push([r.id, challengerName(r.entered) + (market ? ' · ' + locationName : ''), 45, 42, r.entered]);
             }
         }
         return firms.map(([id, name, rating, price, entered = 0], i) => {
@@ -572,7 +572,8 @@ const Simulation = (() => {
 
     function productionFactor(game, p) {
         const ops = staffPower(game, 'Operations');
-        const localCost = regionalByName.get(game.locationName || game.activeLocation)?.operatingCost || 1;
+        const market = regionalByName.get(game.locationName || game.activeLocation);
+        const localCost = (market?.operatingCost || 1) * (market?.inflation || 1);
         return Math.max(0.75, 1 - ops * 0.05) * supplyFactor(game) * featureCost(p) * economyFactor(game) *
             localCost * (p?.tier >= 1 ? 0.85 : 1) * (events[game.event].cost || 1);
     }
@@ -710,12 +711,13 @@ const Simulation = (() => {
     }
 
     function valueOfCompany(game) {
+        const invested = game.strategy.financial.cashReserves + game.strategy.financial.bonds.reduce((sum, bond) => sum + bond.value, 0);
         const assets = total(game, site => inventory(site) - (site.loan?.balance || 0) +
             Object.values(site.strategy.acquisitionValues).reduce((a,b) => a+b, 0) +
             site.strategy.orders.reduce((a,o) => a+o.cost, 0) +
             site.products.reduce((n, p) => n + p.developmentCost * 0.5, 0) + site.reputation * 200);
         const profit = total(game, site => site.finances.revenue - site.finances.expenses);
-        return round(Math.max(0, totalCash(game) + assets + portfolioValue(game) + game.expansions * 6000 + Math.max(0, profit) * 0.5));
+        return round(Math.max(0, totalCash(game) + assets + portfolioValue(game) + invested + game.expansions * 6000 + Math.max(0, profit) * 0.5));
     }
 
     function launch(game, product) {
@@ -1090,6 +1092,12 @@ const Simulation = (() => {
         if (!plan || (plan.cost && game.money < plan.cost)) return null;
         // A single company decision, paid once from the location where it was made.
         if (plan.cost) transaction(game, plan.label, -plan.cost);
+        careerReview(game);
+        settleInvestments(game);
+        for (const contract of game.strategy.antarctica.contracts) {
+            if (contract.status==='Active' && contract.due<=game.week) contract.status='Missed';
+        }
+        if (game.strategy.antarcticaCities.length) game.strategy.antarctica.season = calendarWeek(game.week+1).week <= 13 || calendarWeek(game.week+1).week >= 40 ? 'Summer' : 'Winter';
         const names = locationNames(game);
         const pool = [];
         const season = seasonalEvent(game);
@@ -1136,7 +1144,7 @@ const Simulation = (() => {
             (game.industry === 'Entertainment' ? 1.5 : 1);
         const campaignDemand = game.campaigns.reduce((sum, c) => sum + (c.weeksRemaining ? c.boost : 0), 0);
         const market = regionalByName.get(game.locationName || game.activeLocation);
-        const reach = strategyReach(game) * economyDemand(game) * (market?.demand || 1) * (market?.growth || 1) *
+        const reach = strategyReach(game) * economyDemand(game) * (market?.demand || 1) * (market?.growth || 1) * (market?.purchasingPower || 1) *
             (1 + game.expansions * 0.12) * development;
 
         // Products share an audience. Additional choices attract some extra
@@ -1341,7 +1349,39 @@ const Simulation = (() => {
             acquisitions: Array.isArray(s.acquisitions) ? s.acquisitions.filter(x => typeof x === 'string') : [],
             department: text(s.department, 'Operations'), interviews: list(s.interviews).map(x => ({
                 name: text(x.name), role: text(x.role), score: count(x.score), salary: number(x.salary)
-            }))
+            })),
+            career: s.career && typeof s.career === 'object' ? {
+                level: Math.min(careerLevels.length-1, count(s.career.level)),
+                experience: count(s.career.experience),
+                savings: round(number(s.career.savings)),
+                salary: round(number(s.career.salary)),
+                employer: text(s.career.employer, ''),
+                role: text(s.career.role, ''),
+                skills: Array.isArray(s.career.skills) ? s.career.skills.filter(x=>typeof x==='string').slice(0,20) : [],
+                qualifications: Array.isArray(s.career.qualifications) ? s.career.qualifications.filter(x=>typeof x==='string').slice(0,20) : [],
+                achievements: Array.isArray(s.career.achievements) ? s.career.achievements.filter(x=>typeof x==='string').slice(0,20) : []
+            } : { level:0,experience:0,savings:0,salary:0,employer:'',role:'',skills:[],qualifications:[],achievements:[] },
+            industrial: s.industrial && typeof s.industrial==='object' ? {
+                factories:list(s.industrial.factories).map(x=>({name:text(x.name),type:text(x.type,'Workshop'),layout:factoryLayout(x.layout),capacity:count(x.capacity),efficiency:Math.min(100,number(x.efficiency,75)),condition:Math.min(100,number(x.condition,100)),energy:round(number(x.energy)),maintenance:round(number(x.maintenance))})),
+                materials:s.industrial.materials&&typeof s.industrial.materials==='object'?Object.fromEntries(Object.entries(s.industrial.materials).map(([k,v])=>[k,count(v)])):{},
+                research:Array.isArray(s.industrial.research)?s.industrial.research.filter(x=>typeof x==='string').map(x=>text(x)).filter(Boolean).slice(0,30):[]
+            } : { factories:[],materials:{},research:[] },
+            financial: s.financial && typeof s.financial==='object' ? {
+                cashReserves:round(number(s.financial.cashReserves)),bonds:list(s.financial.bonds).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks),interest:round(number(x.interest,number(x.value)*number(x.rate)/100))})),
+                deposits:list(s.financial.deposits).map(x=>({name:text(x.name),value:round(number(x.value)),rate:number(x.rate),weeks:count(x.weeks),interest:round(number(x.interest,number(x.value)*number(x.rate)/100))})),
+                forecast:text(s.financial.forecast,'')
+            } : {cashReserves:0,bonds:[],deposits:[],forecast:''},
+            corporate: s.corporate && typeof s.corporate==='object' ? {
+                grantClaimed:Boolean(s.corporate.grantClaimed),subsidiaries:list(s.corporate.subsidiaries).map(x=>({name:text(x.name),cash:round(number(x.cash)),profit:round(number(x.profit)),target:round(number(x.target))})),
+                executives:s.corporate.executives&&typeof s.corporate.executives==='object'?Object.fromEntries(Object.entries(s.corporate.executives).map(([role,value])=>[role,text(value)])):{},
+                departments:s.corporate.departments&&typeof s.corporate.departments==='object'?Object.fromEntries(Object.entries(s.corporate.departments).map(([name,value])=>[name,round(number(value))])):{}
+            } : {grantClaimed:false,subsidiaries:[],executives:{},departments:{}},
+            antarctica:s.antarctica&&typeof s.antarctica==='object'?{
+                season:text(s.antarctica.season,'Summer'),contracts:list(s.antarctica.contracts).map(x=>({name:text(x.name),value:round(number(x.value)),quantity:count(x.quantity),quality:count(x.quality),due:count(x.due),status:text(x.status,'Active'),location:text(x.location,'')})),
+                infrastructure:list(s.antarctica.infrastructure).map(x=>({name:text(x.name),condition:Math.min(100,number(x.condition,100)),cost:round(number(x.cost)),maintenance:round(number(x.maintenance))})),
+                compliance:Math.min(100,number(s.antarctica.compliance,50)),reputation:Math.min(100,number(s.antarctica.reputation,0)),
+                deliveries:list(s.antarctica.deliveries).map(x=>({name:text(x.name),quantity:count(x.quantity),due:count(x.due)}))
+            }:{season:'Summer',contracts:[],infrastructure:[],compliance:50,reputation:0,deliveries:[]}
         };
     }
     function featureCost(p) { return featureOptions[restoreFeatures(p?.features)].cost; }
@@ -1366,21 +1406,61 @@ const Simulation = (() => {
         game.strategy.countries = countries.filter(item => game.strategy.countries.includes(item.name)).map(item => item.name);
         return true;
     }
-    function enterExpansionCity(game, packId, id, verifiedAccess = false) {
-        const region = expansionRegion(packId);
-        const city = region?.cities.find(item => item.id === id);
-        if (!verifiedAccess || !canPurchase(game) || !overseasUnlocked(game) || !city ||
-            game.strategy[region.saveKey].includes(city.id) || locationNames(game).includes(city.name)) return false;
+    const expansionRegionConfig = Object.fromEntries(expansionRegions.map(region=>[region.id, {key:region.saveKey,label:region.name,cities:region.cities}]));
+    function expansionPackForLocation(name) {
+        return regionalByName.get(name)?.locationId?.split(':')[0] || null;
+    }
+    function enterExpansionCity(game, pack, id, verifiedAccess = false) {
+        const region = Object.hasOwn(expansionRegionConfig, pack) && expansionRegionConfig[pack];
+        const city = region && region.cities.find(item => item.id === id);
+        if (!verifiedAccess || !game || !canPurchase(game) || !overseasUnlocked(game) ||
+            !city || game.strategy[region.key].includes(id) || locationNames(game).includes(city.name)) return false;
         const { cost } = marketQuote(game, { currency: city.currency, localCost: city.entryFee });
         if (!validAmount(cost, 0.01, transferableCash(game))) return false;
         award(game);
-        transaction(game, region.name + ' expansion: ' + city.name, -cost, false, false);
+        transaction(game, region.label + ' expansion: ' + city.name, -cost, false, false);
         addBranch(game, city.name);
-        game.strategy[region.saveKey].push(city.id);
+        game.strategy[region.key].push(id);
         return true;
     }
-    function enterEuropeCity(game, id, verifiedAccess = false) {
-        return enterExpansionCity(game, 'europe', id, verifiedAccess);
+    const enterEuropeCity = (g,id,v) => enterExpansionCity(g,'europe',id,v);
+    const enterAsiaCity = (g,id,v) => enterExpansionCity(g,'asia',id,v);
+    const enterNorthAmericaCity = (g,id,v) => enterExpansionCity(g,'north-america',id,v);
+    const enterSouthAmericaCity = (g,id,v) => enterExpansionCity(g,'south-america',id,v);
+    const enterAfricaCity = (g,id,v) => enterExpansionCity(g,'africa',id,v);
+    const enterOceaniaCity = (g,id,v) => enterExpansionCity(g,'oceania',id,v);
+    const enterAntarcticaCity = (g,id,v) => enterExpansionCity(g,'antarctica',id,v);
+    function antarcticaContract(game,name,value,quantity,quality,weeks){
+        if (!game || !canPurchase(game) || expansionPackForLocation(game.activeLocation) !== 'antarctica' ||
+            !text(name).trim() || !validAmount(Number(value),100,10000000) ||
+            !Number.isSafeInteger(quantity) || quantity < 1 || !Number.isSafeInteger(quality) || quality < 1 || quality > 100 ||
+            !Number.isSafeInteger(weeks) || weeks < 1 || game.strategy.antarctica.contracts.some(c=>c.status==='Active')) return false;
+        game.strategy.antarctica.contracts.push({name:text(name).trim().slice(0,60),value:round(Number(value)),quantity,quality,
+            due:game.week+weeks,status:'Active',location:game.activeLocation});
+        return true;
+    }
+    function deliverPolarContract(game) {
+        if (!game || game.bankrupt || expansionPackForLocation(game.activeLocation) !== 'antarctica') return false;
+        const c = game.strategy.antarctica.contracts.find(c=>c.status==='Active' && c.location===game.activeLocation && c.due>=game.week);
+        if (!c) return false;
+        const stock = game.products.filter(p=>Math.min(100,50+[0,20,12,0][restoreFeatures(p.features)]+(p.tier>=2?30:0))>=c.quality);
+        if (stock.reduce((n,p)=>n+p.stock-reservedStock(game,p),0)<c.quantity) return false;
+        let remaining=c.quantity;
+        for (const p of stock) {
+            const quantity=Math.min(remaining,p.stock-reservedStock(game,p));
+            if (!quantity) continue;
+            const cost=round(p.stockValue*quantity/p.stock);
+            p.stock-=quantity;
+            p.stockValue=round(p.stockValue-cost);
+            recordCost(game,cost);
+            p.unitsSold+=quantity;
+            remaining-=quantity;
+            if (!remaining) break;
+        }
+        transaction(game,'Polar research contract: '+c.name,c.value);
+        c.status='Completed';
+        game.strategy.antarctica.reputation=Math.min(100,game.strategy.antarctica.reputation+5);
+        return true;
     }
     function strategyReach(game) {
         return 1 + game.strategy.countries.reduce((n, name) => {
@@ -1394,10 +1474,12 @@ const Simulation = (() => {
         return true;
     }
     function supplyFactor(game) {
-        return suppliers[game.strategy.supplier].factor * (1 - Math.min(0.20, 0.04 * staffPower(game,'Procurement')));
+        const market = regionalByName.get(game.locationName || game.activeLocation);
+        return suppliers[game.strategy.supplier].factor * (1 - Math.min(0.20, 0.04 * staffPower(game,'Procurement'))) *
+            (market?.shippingCost || 1) * (market?.customs || 1);
     }
     function deliveryWeeks(game, supplier) {
-        return Math.max(1, supplier.weeks - Math.floor(staffPower(game, 'Logistics')));
+        return Math.max(1, supplier.weeks + ((regionalByName.get(game.locationName || game.activeLocation)?.deliveryWeeks || 1)-1) - Math.floor(staffPower(game, 'Logistics')));
     }
     function orderSupply(game, p, quantity) {
         const supplier = suppliers[game.strategy.supplier];
@@ -1643,9 +1725,141 @@ const Simulation = (() => {
         game.strategy.interviews.splice(index,1);
         return true;
     }
+    const careerLevels = ['Trainee','Junior employee','Employee','Senior employee','Supervisor','Assistant manager','Department manager','Regional manager','Director','Executive','CEO'];
+    function startCareer(game) {
+        if (!game || game.strategy.career.employer) return false;
+        game.strategy.career = { level:0, experience:0, savings:0, salary:0, employer:'', role:'', skills:[], qualifications:[], achievements:[] };
+        return true;
+    }
+    function applyCareerJob(game, role, salary, employer) {
+        const career=game?.strategy?.career;
+        if (!career || !text(role).trim() || !text(employer).trim() || !validAmount(Number(salary),100,100000)) return false;
+        career.employer=text(employer).trim().slice(0,60);
+        career.role=text(role).trim().slice(0,40);
+        career.salary=round(Number(salary));
+        career.level=Math.max(career.level,career.level===0?1:career.level);
+        return true;
+    }
+    function trainCareerSkill(game, skill) {
+        const career=game?.strategy?.career;
+        if (!career || !['Leadership','Communication','Finance','Marketing','Negotiation','Product development','Procurement','Strategy','Operations'].includes(skill)) return false;
+        if (career.savings<500||career.skills.includes(skill)) return false;
+        career.savings=round(career.savings-500);
+        career.skills.push(skill);
+        career.qualifications.push(skill+' qualification');
+        career.experience=count(career.experience+100);
+        return true;
+    }
+    function careerReview(game) {
+        const career=game?.strategy?.career;
+        if (!career?.employer) return false;
+        career.experience=count(career.experience+25);
+        career.savings=round(career.savings+career.salary/52);
+        if (career.experience>=career.level*250 && career.level<careerLevels.length-1) {
+            career.level=count(career.level+1);
+            career.salary=round(career.salary*1.08);
+            career.achievements.push(career.level===1?'First Job':career.level===2?'First Promotion':'Qualified Professional');
+        }
+        return true;
+    }
+    function factoryLayout(saved) {
+        const stations = ['Press','Assembly','Packing'];
+        return Array.isArray(saved) && saved.length === 3 && stations.every(x => saved.includes(x))
+            ? saved.slice() : stations;
+    }
+    function buildFactory(game, name, type) {
+        if (!game || !canPurchase(game) || !text(name).trim()) return false;
+        const industrial=game.strategy.industrial;
+        const cost={Workshop:25000,Medium:75000,Large:150000,Automated:300000,Complex:600000}[type];
+        if (!cost || !validAmount(cost,0.01,transferableCash(game))) return false;
+        transaction(game,'Build '+type+' factory',-cost,false,false);
+        industrial.factories.push({name:text(name).trim().slice(0,60),type,layout:factoryLayout(),capacity:count(cost/500),efficiency:75,condition:100,energy:round(cost/10000),maintenance:round(cost*0.01)});
+        return true;
+    }
+    function sourceIndustrialMaterial(game, material, quantity) {
+        if (!game || !canPurchase(game) || !Number.isSafeInteger(quantity) || !['Metals','Plastics','Wood','Glass','Textiles','Electronics','Packaging'].includes(material)||count(quantity)<1) return false;
+        const cost=count(quantity)*25;
+        if (!validAmount(cost,0.01,transferableCash(game))) return false;
+        transaction(game,'Source '+material,-cost,false,false);
+        const industrial=game.strategy.industrial;
+        industrial.materials[material]=count((industrial.materials[material]||0)+quantity);
+        return true;
+    }
+    function researchIndustrial(game, technique) {
+        if (!game || !text(technique).trim()) return false;
+        const industrial=game.strategy.industrial;
+        if (industrial.research.includes(technique)) return false;
+        if (!validAmount(5000,0.01,transferableCash(game))) return false;
+        transaction(game,'Manufacturing R&D: '+technique,-5000,false,false);
+        industrial.research.push(text(technique).slice(0,60));
+        return true;
+    }
+    function settleInvestments(game) {
+        const finance = game.strategy.financial;
+        for (const kind of ['deposits', 'bonds']) {
+            finance[kind] = finance[kind].filter(item => {
+                if (--item.weeks > 0) return true;
+                if (kind === 'deposits') finance.cashReserves = Math.max(0, round(finance.cashReserves - item.value));
+                transaction(game, item.name + ' principal', item.value, true, false);
+                transaction(game, item.name + ' interest', item.interest, false, false);
+                return false;
+            });
+        }
+    }
+
+    function depositFinancialCash(game, amount, weeks) {
+        const financial=game?.strategy?.financial;
+        if (!financial||!canPurchase(game)||!validAmount(amount,100,transferableCash(game))||count(weeks)<1) return false;
+        transaction(game,'Fixed-term deposit',-amount,true,false);
+        financial.cashReserves=round(financial.cashReserves+amount);
+        financial.deposits.push({name:'Fixed-term deposit',value:round(amount),rate:4,weeks:count(weeks),interest:round(amount*0.04*count(weeks)/52)});
+        return true;
+    }
+    function buyCorporateBond(game, name, amount) {
+        const financial=game?.strategy?.financial;
+        if (!financial||!canPurchase(game)||!text(name).trim()||!validAmount(amount,100,transferableCash(game))) return false;
+        transaction(game,'Corporate bond: '+name,-amount,true,false);
+        financial.bonds.push({name:text(name).trim().slice(0,60),value:round(amount),rate:6,weeks:52,interest:round(amount*0.06)});
+        return true;
+    }
+    function forecastFinancials(game) {
+        const financial=game?.strategy?.financial;
+        if(!financial) return false;
+        const revenue=number(game.finances.revenue), expenses=number(game.finances.expenses);
+        financial.forecast=`Estimated 52-week cash flow: £${round(revenue-expenses).toLocaleString('en-GB')}; forecast is fictional and uncertain.`;
+        return true;
+    }
+    function claimCorporateGrant(game, verifiedAccess=false) {
+        const corporate=game?.strategy?.corporate;
+        if(!verifiedAccess||!corporate||corporate.grantClaimed) return false;
+        corporate.grantClaimed=true;
+        transaction(game,'Corporate Empire £100,000 grant',100000,true,false);
+        return true;
+    }
+    function createSubsidiary(game,name,target) {
+        const corporate=game?.strategy?.corporate;
+        if(!corporate||!text(name).trim()||!validAmount(Number(target),100,100000000)) return false;
+        corporate.subsidiaries.push({name:text(name).trim().slice(0,60),cash:0,profit:0,target:round(Number(target))});
+        return true;
+    }
+    function assignExecutive(game, role, name) {
+        const corporate=game?.strategy?.corporate;
+        if(!corporate||!['CEO','CFO','COO','CMO','CTO','CHRO','Procurement chief'].includes(role)||!text(name).trim()) return false;
+        corporate.executives[role]=text(name).trim().slice(0,60);
+        return true;
+    }
+    function setDepartmentBudget(game, department, amount) {
+        const corporate=game?.strategy?.corporate;
+        if(!corporate||!['Finance','Marketing','HR','Procurement','R&D','Manufacturing','Logistics','Legal','Technology','Strategy'].includes(department)||!validAmount(amount,0.01,100000000)) return false;
+        corporate.departments[department]=round(amount);
+        return true;
+    }
     const strategyAPI = { currencies, rollExchangeRates, marketQuote, countries, suppliers, featureOptions, investors, contractOffers, restoreFeatures,
-        setFeature, enterCountry, enterEuropeCity, enterExpansionCity, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
-        acquisitionPrice, interview, hireCandidate, strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
+        setFeature, enterCountry, enterExpansionCity, enterEuropeCity, enterAsiaCity, enterNorthAmericaCity, enterSouthAmericaCity, enterAfricaCity, enterOceaniaCity, enterAntarcticaCity, antarcticaContract, deliverPolarContract, chooseSupplier, orderSupply, bid, invest, listCompany, issueShares, acquire,
+        acquisitionPrice, interview, hireCandidate, startCareer, applyCareerJob, trainCareerSkill, careerReview, careerLevels,
+        buildFactory, sourceIndustrialMaterial, researchIndustrial, depositFinancialCash, buyCorporateBond, forecastFinancials,
+        claimCorporateGrant, createSubsidiary, assignExecutive, setDepartmentBudget,
+        strategyReach, economyDemand, stockMarket, portfolioRows, portfolioValue, tradeStock };
     return {
         strategyAPI, loanRate, loanQuote, settlement, reservedStock, decisions, upgrades, researchOffer, research, sectors, sector, rivalPressure, events, award, milestones, payment, borrow, payOff,
         calendarWeek, weekLabel, seasonalEvent, taxYearReport, taxRate, purchasesFrozen, branchSaleActive,
@@ -1655,12 +1869,11 @@ const Simulation = (() => {
         STARTING_CAPITAL, BRANCH_GRANT, LEDGER_LIMIT, salaries, channels, round, validAmount, migrate, valueOfCompany,
         ukCities, ukTarget, overseasTarget, formatTarget, ukUnlocked, overseasUnlocked, nameLocation,
         headquarters, locationNames, locationsUnlocked, swapLocation, transfer, transferableCash, totalCash,
-        europeCities: expansionCatalog.europe, expansionRegions, regionalCities, expansionRegion, locationStateFor,
+        expansionRegions, regionalCities, expansionRegion, expansionRegionConfig, expansionPackForLocation, europeCities: expansionCatalog.europe, asiaCities: expansionCatalog.asia, northAmericaCities: expansionCatalog.northAmerica, southAmericaCities: expansionCatalog.southAmerica, africaCities: expansionCatalog.africa, oceaniaCities: expansionCatalog.oceania, antarcticaCities: expansionCatalog.antarctica, careers: expansionCatalog.careers || [], locationStateFor,
         launch, campaign, campaignBoost, hire, payroll, expand, expansionCost, referencePrice, advance,
         rankings, marketRows, marketCSV, exportCSV
     };
 })();
 
 if (typeof module !== 'undefined') module.exports = Simulation;
-
 

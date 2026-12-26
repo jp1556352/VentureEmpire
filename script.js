@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-expansion-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-expansion-city', 'antarctica-contract', 'train-career', 'start-career', 'build-factory', 'source-industrial', 'research-industrial', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -25,13 +25,17 @@ const screens = {
     dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
-const activeExpansionPack = () => game ? sim.regionalCities.find(city => city.name === game.activeLocation)?.packId : null;
-async function requireExpansionAccess(packId, force = false) {
-    await ExpansionAccess.check(force);
-    if (ExpansionAccess.has(packId)) return true;
-    const name = sim.expansionRegion(packId)?.name || 'Expansion';
-    message('notice', 'Verified ' + name + ' expansion access is required.', 'error');
+const activeExpansionPack = () => game ? sim.expansionPackForLocation(game.activeLocation) : null;
+async function requireExpansionAccess(pack, force = false) {
+    const result = await ExpansionAccess.check(force);
+    if (ExpansionAccess.has(pack)) return true;
+    const name = ExpansionCatalog.packs.find(item => item.id === pack)?.name || 'Expansion';
+    message('notice', result.error || 'Verify ' + name + ' access before using this feature.', 'error');
     return false;
+}
+async function requireActiveExpansionAccess() {
+    const pack = activeExpansionPack();
+    return !pack || await requireExpansionAccess(pack);
 }
 
 function esc(value) {
@@ -190,16 +194,15 @@ function show(route, notice = '') {
     const purchaseNotice = frozen ? `<div class="notice"><strong>Tax year purchase freeze</strong> &nbsp; ${purchaseMessage} Sales and regular bills continue.</div>` : '';
     const activePack = activeExpansionPack();
     const expansionLocked = activePack && !ExpansionAccess.has(activePack);
+    const expansionName = ExpansionCatalog.packs.find(pack=>pack.id===activePack)?.name || 'Expansion';
     const expansionNotice = expansionLocked ? `<div class="notice error" role="status">
-        ${esc(sim.expansionRegion(activePack).name)} location data is preserved, but verified expansion access is required to operate this branch.
-        <a href="#sign-in">Sign in / My Businesses</a>
-        <a href="#locations">Switch location</a></div>` : '';
+        ${esc(expansionName)} location data is preserved, but verified access is required to operate this branch.
+        <a href="#sign-in">My Businesses</a> · <a href="#locations">Switch location</a></div>` : '';
     main.innerHTML = expansionNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
     const accessState = ExpansionAccess.snapshot();
     if (activePack && !accessState.checked && !accessState.loading) {
-        const shownRoute = route;
         void ExpansionAccess.check().then(() => {
-            if (location.hash === '#' + shownRoute && activeExpansionPack()) show(shownRoute);
+            if (location.hash === '#' + route && activeExpansionPack()) show(route);
         });
     }
     if (expansionLocked) {
@@ -679,7 +682,7 @@ function competitionPage() {
 
 async function submit(event) {
     event.preventDefault();
-    if (activeExpansionPack() && !await requireExpansionAccess(activeExpansionPack())) return;
+    if (activeExpansionPack() && !await requireActiveExpansionAccess()) return;
     const form = event.target.id;
     if (purchaseForms.includes(form) && sim.purchasesFrozen(game?.week)) return formError(purchaseMessage);
     if (form === 'loanApplication') return applyForLoan();
@@ -770,11 +773,11 @@ async function action(event) {
         return;
     }
     if (activeExpansionPack() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
-        !await requireExpansionAccess(activeExpansionPack())) return;
+        !await requireActiveExpansionAccess()) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-expansion-city'].includes(el.dataset.action)) {
+    if (['move-machine', 'appoint', 'budget', 'financial-forecast', 'deliver-polar-contract', 'swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-expansion-city', 'antarctica-contract', 'train-career', 'start-career', 'build-factory', 'source-industrial', 'research-industrial', 'financial-bond', 'financial-deposit', 'claim-corporate-grant', 'create-subsidiary'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
@@ -924,7 +927,7 @@ main.addEventListener('change', async e => {
     if (e.target.id === 'employeeRole') roleGuide();
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
-        if (activeExpansionPack() && !await requireExpansionAccess(activeExpansionPack())) {
+        if (activeExpansionPack() && !await requireActiveExpansionAccess()) {
             e.target.value = game.difficulty;
             return;
         }

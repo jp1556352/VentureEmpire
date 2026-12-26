@@ -43,7 +43,8 @@ function createExpansionAccess({ loadClient, fetcher, getLocation, loadDeveloper
     const catalogLoader = getCatalog || (() => globalThis.ExpansionCatalog.packs);
     const multiplayer = isMultiplayer || (() => {
         const current = pageLocation();
-        return new URLSearchParams(current?.search || '').get('coop') === '1' ||
+        return (typeof Multiplayer !== 'undefined' && Multiplayer.active) ||
+            new URLSearchParams(current?.search || '').get('coop') === '1' ||
             /^#multiplayer(?:\/|$)/.test(current?.hash || '');
     });
     function revokeDeveloper() {
@@ -99,14 +100,14 @@ function createExpansionAccess({ loadClient, fetcher, getLocation, loadDeveloper
                 const api = await clientLoader();
                 if (generation !== requestGeneration) return snapshot();
                 if (api.loadTokens()?.role !== 'member') {
-                    status = { verified: false, owned: [], test: [], error: 'Sign in to verify Europe access.' };
+                    status = { verified: false, owned: [], test: [], error: 'Sign in to verify expansion access.' };
                     checkedAt = Date.now();
                     return snapshot();
                 }
                 const token = await api.accessToken();
                 if (generation !== requestGeneration) return snapshot();
                 if (api.loadTokens()?.role !== 'member') {
-                    status = { verified: false, owned: [], test: [], error: 'Sign in to verify Europe access.' };
+                    status = { verified: false, owned: [], test: [], error: 'Sign in to verify expansion access.' };
                     checkedAt = Date.now();
                     return snapshot();
                 }
