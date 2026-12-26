@@ -16,3 +16,8 @@
 - Based on production commit a9902480e2381d3f2288a06ad20740b90d46483f. Corporate Empire's planned public price is now £10.00, with its existing £100,000 grant unchanged. A separate Coming Soon card lists £100,000 in V-Money for £10.00.
 - All twelve store controls remain disabled. No checkout, payments, backend pricing, balances, entitlements, saves or expansion branches changed.
 - Local Node suite: 151/151 passing; HTML validation confirmed unique IDs and twelve disabled buttons.
+
+## V-Money bundle range
+- Based on production commit f0262c1fe25e90289d1d1483f3b54892b9bcbdbd. Expanded the store preview to nine V-Money amounts from £15,000 to £5 million. The approved £15,000 (£3.00) and £100,000 (£10.00) prices are displayed; seven other prices are marked Price TBC.
+- All twenty store purchase controls are disabled. No checkout, payment, backend or balance logic changed. Corporate Empire's £10.00 planned price remains unchanged.
+- Local Node suite: 151/151 passing; HTML validation confirmed unique IDs and all twenty disabled purchase controls.
