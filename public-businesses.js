@@ -151,7 +151,7 @@ const PublicBusinesses = (() => {
         const locations=rows(s.locations).slice(0,40);
         const products=rows(s.productList).slice(0,200);
         return title(str(item.title,40)||'Public business')+
-            '<div class="public-profile-bar"><a class="inline-link" href="#public-businesses">← All public businesses</a><span class="status status-live">Frozen snapshot</span></div>'+
+            '<div class="public-profile-bar"><a class="inline-link" href="#public-businesses">← All public businesses</a><span class="status status-live">Frozen snapshot · Read only</span></div>'+
             '<section class="content-panel"><h2>'+escape(str(s.industry)||'Company overview')+'</h2><p class="muted">'+weekLabel(s.week)+' · '+(s.bankrupt?'Trading ended':'Trading')+' · Snapshot taken '+escape(date(item.publishedAt))+'</p><p class="muted">All figures are simulated. Visitors cannot make decisions or change this business.</p></section>'+
             '<section class="stats public-stats">'+stat('COMPANY VALUE',cash(s.value))+stat('CASH',cash(s.cash))+stat('LIFETIME REVENUE',cash(s.revenue))+stat('NET PROFIT',cash(num(s.revenue)-num(s.expenses)))+'</section>'+
             '<section class="content-panel"><h2>Company overview</h2><div class="detail-grid">'+detail('Employees',count(s.employees))+detail('Products',count(s.products))+detail('Units sold',count(s.unitsSold))+detail('Locations',count(locations.length))+'</div></section>'+

@@ -182,19 +182,22 @@ test('expansion charges the displayed amount, increases demand, persists and rej
     checkBalance(game);
 });
 
-test('rivals affect player demand, respond to sales and rank by score', () => {
+test('rivals influence market share, respond to sales and rank by market value', () => {
     const strong = trading();
     const weak = trading();
     strong.competitors.forEach(r => r.reputation = 100);
     weak.competitors.forEach(r => r.reputation = 0);
-    assert.ok(sim.advance(weak, fixed).sold > sim.advance(strong, fixed).sold);
+    assert.equal(sim.advance(weak, fixed).sold, sim.advance(strong, fixed).sold);
+    assert.ok(strong.competitors.every((r,i)=>r.lastSold > weak.competitors[i].lastSold));
+    assert.ok(strong.history[0].share < weak.history[0].share);
     const game = trading();
     const idle = start();
     for (let i = 0; i < 8; i++) {
         sim.advance(game, fixed);
         sim.advance(idle, fixed);
     }
-    assert.ok(game.competitors.every((r, i) => r.unitsSold < idle.competitors[i].unitsSold));
+    assert.ok(game.competitors.reduce((sum,r)=>sum+r.unitsSold,0) < idle.competitors.reduce((sum,r)=>sum+r.unitsSold,0));
+    assert.ok(game.competitors.some(r=>r.learning>0));
     const ranking = sim.rankings(game);
     assert.equal(ranking.length, 4);
     assert.equal(ranking.filter(r => r.player).length, 1);

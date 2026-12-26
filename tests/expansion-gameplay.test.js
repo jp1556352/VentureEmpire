@@ -64,7 +64,7 @@ test('polar contracts deliver eligible existing stock and pay only once',()=>{
     const cash=g.money;
     assert.ok(api.deliverPolarContract(g));
     assert.equal(p.stock,0);
-    assert.equal(g.money,cash+25000);
+    assert.equal(g.money,sim.round(cash+25000));
     assert.equal(g.strategy.antarctica.contracts[0].status,'Completed');
     assert.equal(api.deliverPolarContract(g),false);
     assert.deepEqual(reload(g),g);

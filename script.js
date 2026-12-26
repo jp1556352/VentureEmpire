@@ -1046,41 +1046,41 @@ let developerTestBackup = null;
 
 async function developerFunds(amount) {
     const target = game;
-    const { getDeveloperPermissions } =
-        await import('./developer-auth.js?v=3');
+    const isSolo = () => !Multiplayer.active &&
+        new URLSearchParams(location.search).get('coop') !== '1' &&
+        !/^#multiplayer(?:\/|$)/.test(location.hash) && game && target === game;
+    if (!isSolo()) throw new Error('Open a solo company first.');
+    if (![0, 100000, 1000000, 10000000, 100000000, 1000000000].includes(amount))
+        throw new Error('Invalid amount.');
+    if (!amount && developerTestBackup?.target !== target)
+        throw new Error('No test backup available.');
 
+    const { getDeveloperPermissions } = await import('./developer-auth.js?v=3');
     const permissions = await getDeveloperPermissions();
-
     if (!permissions?.master_access || !permissions.test_funds)
         throw new Error('Developer access denied.');
-
-    if (Multiplayer.active || /^#multiplayer(?:\/|$)/.test(location.hash) || !game || target !== game)
-        throw new Error('Open a solo company first.');
+    if (!isSolo()) throw new Error('Open a solo company first.');
 
     if (developerTestBackup?.target !== game) developerTestBackup = null;
+    const priorBackup = developerTestBackup;
     const previous = game.money;
     if (amount === 0) {
-        if (!developerTestBackup)
-            throw new Error('No test backup available.');
-
-        game = JSON.parse(developerTestBackup.raw);
+        if (!developerTestBackup) throw new Error('No test backup available.');
+        game = sim.migrate(JSON.parse(developerTestBackup.raw));
+        if (!game) { game = target; throw new Error('Invalid backup.'); }
     } else {
-        if (![100000, 1000000, 10000000, 100000000, 1000000000].includes(amount))
-            throw new Error('Invalid amount.');
-
         if (!developerTestBackup)
             developerTestBackup = {target, raw: JSON.stringify(game)};
-
         game.money = sim.round(game.money + amount);
     }
 
     if (!save()) {
         game = target;
         game.money = previous;
+        developerTestBackup = priorBackup;
         throw new Error('Company save failed. Balance unchanged.');
     }
     if (!amount) developerTestBackup = null;
     navigate('dashboard', 'Developer test balance updated.');
     return game.money;
 }
-

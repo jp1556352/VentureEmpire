@@ -13,7 +13,7 @@ const make = (extra = {}) => {
 };
 
 test('every product style survives a save, including optional details, and old products get defaults',()=>{
-    const g = make();
+    const g = make({money:1000000});
     const p = g.products[0];
     delete p.design;
     assert.equal(reload(g).products[0].design.shape,'Phone');
@@ -104,27 +104,26 @@ test('early settlement charges only the remaining principal and interest once',(
     assert.deepEqual(reload(g),g);
 });
 
-test('difficulty changes weekly sales and pressure, survives location swaps and applies to every branch',()=>{
-    const sales=[],player=[],pressure=[];
-    for (const difficulty of Object.keys(sim.difficulties)) {
+test('difficulty affects local rivals and tax; new branches start Standard and retain independent difficulty',()=>{
+    const sales=[];
+    for (const difficulty of ['Easy','Standard','High','Expert']) {
         const g=make({difficulty,money:1000000});
+        const tax=sim.taxRate(g);
+        assert.equal(tax, {Easy:5,Standard:15,High:30,Expert:45}[difficulty]);
         assert.ok(sim.expand(g,'London'));
-        const before=sim.rivalPressure(g);
-        const w=tick(g);
-        player.push(w.sold);
-        pressure.push(before);
-        sales.push(g.otherLocations.London.competitors.reduce((n,r)=>n+r.lastSold,0));
+        tick(g);
+        sales.push(g.competitors.reduce((n,r)=>n+r.lastSold,0));
         assert.ok(sim.swapLocation(g,'London'));
-        assert.equal(reload(g).difficulty,difficulty);
+        assert.equal(reload(g).difficulty,'Standard');
         for (const r of g.competitors) assert.ok(sim.rivalRating(g,r)>=1 && sim.rivalRating(g,r)<=5);
+        assert.ok(sim.swapLocation(g,'Amesbury'));
+        assert.equal(reload(g).difficulty,difficulty);
     }
     assert.ok(sales.every((n,i)=>!i || n>sales[i-1]));
-    assert.ok(pressure.every((n,i)=>!i || n>pressure[i-1]));
-    assert.ok(player.at(-1)<player[0]);
     assert.equal(make({difficulty:'other'}).difficulty,'Standard');
 });
 
-test('every tenth week adds a stronger local challenger once, including when the player is far ahead',()=>{
+test('every fifteenth week adds a stronger local challenger once, including when the player is far ahead',()=>{
     let game=make({money:2000000});
     assert.ok(sim.expand(game,'London'));
     game.products[0].unitsSold=500000;
@@ -132,11 +131,11 @@ test('every tenth week adds a stronger local challenger once, including when the
     for(let week=1;week<=40;week++) {
         tick(game);
         for(const site of [game,game.otherLocations.London]) {
-            assert.equal(site.competitors.length,3+Math.floor(week/10));
-            if (week%10) continue;
+            assert.equal(site.competitors.length,3+Math.floor(week/15));
+            if (week%15) continue;
             const rows=sim.rankings(site);
             const entrant=rows.find(r=>r.entered===week), player=rows.find(r=>r.player);
-            assert.ok(entrant.score>player.score && entrant.lastSold>player.lastSold);
+            assert.ok(entrant.score>=player.score*1.3-0.01 && entrant.lastSold>player.lastSold);
             assert.ok(site.lastWeek.news.some(n=>n.includes(entrant.name)));
             assert.ok(site.competitors.every(r=>Number.isFinite(r.averagePrice) && r.strategy));
             assert.equal(new Set(site.competitors.map(r=>r.name)).size,site.competitors.length);
@@ -146,7 +145,9 @@ test('every tenth week adds a stronger local challenger once, including when the
         game=next;
     }
     assert.ok(sim.swapLocation(game,'London'));
-    assert.equal(sim.transfer(game,'deposit',1),false);
+    const transferable=sim.transferableCash(game);
+    assert.equal(sim.transfer(game,'deposit',transferable+1),false);
+    assert.equal(sim.transfer(game,'deposit',1),true);
     assert.ok(sim.swapLocation(game,'Amesbury'));
     assert.ok(sim.transfer(game,'deposit',100000));
     sim.swapLocation(game,'London');
@@ -217,7 +218,7 @@ test('Excel export includes the numeric table, linked scatter plot and escaped l
     assert.match(plot,/<c:scatterChart>/);
     rows.forEach((r,i)=>{
         assert.ok(plot.includes('Market!$D$'+(22+i)));
-        assert.ok(plot.includes('Market!$E$'+(22+i)));
+        assert.ok(plot.includes('Market!$L$'+(22+i)));
         assert.ok(plot.includes('<c:v>'+r.averagePrice+'</c:v>'));
     });
 });
@@ -243,10 +244,13 @@ test('two years at all 30 sites keep challenges, awards, cash and sales intact w
     assert.deepEqual(restored,g);
     assert.ok(restored.awards.global && restored.awards.veteran);
     for(const site of [restored,...Object.values(restored.otherLocations)]) {
-        assert.equal(site.competitors.length,13);
+        assert.equal(site.competitors.length,3+Math.floor(104/15));
         assert.equal(site.history.length,104);
-        assert.equal(site.products[0].revenue,site.finances.revenue);
+        assert.equal(sim.round(site.products.reduce((sum,p)=>sum+p.revenue,0)),site.finances.revenue);
         assert.ok(site.money>0);
-        assert.equal(sim.round(site.finances.transactions.reduce((sum,t)=>sum+t.amount,0)),site.money);
+        assert.equal(site.history.at(-1).cash,site.money);
+        assert.equal(sim.round(site.history.reduce((sum,row)=>sum+row.revenue,0)),site.finances.revenue);
+        if (site.finances.trimmed) assert.equal(site.finances.transactions.length,1000);
+        else assert.equal(sim.round(site.finances.transactions.reduce((sum,t)=>sum+t.amount,0)),site.money);
     }
 });

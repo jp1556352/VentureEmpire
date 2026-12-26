@@ -43,8 +43,12 @@ test('private businesses do not publish on autosave; explicit publication and un
     const published=await s.publish(m.a);
     assert.equal(m.publicRows.size,1);assert.equal(published.payload.json,raw);
     assert.equal(published.publicBusinessId,await P.publicId(m.a._id));
-    await s.publish(published);assert.equal(m.publicRows.size,1);
-    assert.ok(await s.sync(published));
+    const frozen=JSON.stringify(m.publicRows.get(published.publicBusinessId));
+    const changed=company();changed.money+=5000;changed.name='Private changed name';
+    const updated={...published,payload:{json:JSON.stringify(changed)}};
+    await s.publish(updated);assert.equal(m.publicRows.size,1);
+    assert.equal(await s.sync(updated),false);
+    assert.equal(JSON.stringify(m.publicRows.get(published.publicBusinessId)),frozen);
     const hidden=await s.unpublish(published);assert.equal(hidden.publicBusinessId,'');assert.equal(hidden.payload.json,raw);
     assert.equal(m.publicRows.size,0);
     assert.equal(await s.sync(published),false);assert.equal(m.publicRows.size,0);

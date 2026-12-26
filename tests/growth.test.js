@@ -23,7 +23,10 @@ test('charts include one-off costs exactly once, support negative profit and rec
     next(g);
     assert.equal(g.history[1].expenses, g.lastWeek.production);
     for(let i = 0; i < 110; i++) next(g);
-    assert.equal(g.history.length, 104);
+    assert.equal(g.history.length, 112);
+    assert.equal(g.history.filter(row=>row.result).length,104);
+    assert.equal(g.history[0].result,undefined);
+    assert.equal(g.history[0].week,1);
     assert.equal(g.history.at(-1).week, 112);
     assert.deepEqual(reload(g), g);
 });
@@ -138,10 +141,12 @@ test('events are saved in advance and affect the correct week only', () => {
     assert.ok(next(g).news.join(' ').includes('shortage'));
 });
 
-test('rivals respond to pricing, launch new products and change demand', () => {
+test('rivals compete on pricing, variety and sales without a blanket player-demand penalty', () => {
     const g=start(), alternate=start();
     alternate.competitors.forEach(r=>{r.averagePrice=10;r.lines=6;});
-    assert.ok(next(g).sold > next(alternate).sold);
+    assert.equal(next(g).sold, next(alternate).sold);
+    assert.ok(alternate.competitors.reduce((n,r)=>n+r.lastSold,0) > g.competitors.reduce((n,r)=>n+r.lastSold,0));
+    assert.ok(alternate.history[0].share < g.history[0].share);
     g.products[0].price=30;
     next(g);
     assert.ok(g.competitors.some(r=>r.averagePrice<30));

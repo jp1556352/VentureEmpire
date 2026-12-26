@@ -19,12 +19,12 @@ function storage() {
     };
 }
 
-function workspace({ localStorage = storage(), sessionStorage = storage(), practice = false, search = '', supabase } = {}) {
+function workspace({ localStorage = storage(), sessionStorage = storage(), practice = false, search = '', supabase, teamApi, teamFetch } = {}) {
     const nodes = new Map();
     const get = id => nodes.get(id);
     function create(id) {
         const el = {
-            id, value: '', textContent: '', events: {},
+            id, value: '', textContent: '', events: {}, dataset: {}, style: {}, isConnected: true, contains() { return false; },
             addEventListener(name, fn) { this.events[name] = fn; },
             querySelector: name => get(name), focus() {},
             querySelectorAll: () => [], setAttribute() {}, removeAttribute() {}, append() {}, replaceChildren() {},
@@ -42,14 +42,18 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     for (const [attribute] of html.matchAll(/data-cloud-[a-z-]+/g)) create('[' + attribute + ']');
     for (const id of ['h1', 'form', '.sidebar nav']) create(id);
     const location = { hash: '', search: practice ? '?practice=1' : search, pathname: '/Venturely/', protocol: 'https:', href: 'https://jp1556352.github.io/Venturely/' };
+    location.assign = url => { location.assigned = url; };
+    location.replace = url => { location.assigned = url; };
     const window = { localStorage, sessionStorage, supabase, addEventListener() {}, scrollTo() {} };
     const routeTo = (_, __, url) => { location.hash = new URL(url, 'https://example.test').hash; };
     const context = vm.createContext({
-        URL, Blob, URLSearchParams, location, window, setTimeout, clearTimeout, setInterval() { return 1; }, clearInterval() {}, queueMicrotask() {}, history: { pushState: routeTo, replaceState: routeTo },
+        URL, Blob, URLSearchParams, location, window, sessionStorage, crypto: require('node:crypto').webcrypto, AbortSignal, AbortController, fetch: teamFetch, __testWixClient: teamApi, setTimeout, clearTimeout, setInterval() { return 1; }, clearInterval() {}, queueMicrotask: teamApi ? queueMicrotask : () => {}, history: { pushState: routeTo, replaceState: routeTo },
         document: { addEventListener() {}, getElementById: get, querySelector: get, querySelectorAll: () => [], createElement: name => create(name) }
     });
     for (const [, file] of html.matchAll(/<script src="([^"?]+)(?:\?[^"]+)?"/g)) {
-        vm.runInContext(source(file), context);
+        const script = source(file);
+        // Replace only the Wix module import with a test account adapter; run the actual cooperative UI and transport.
+        vm.runInContext(teamApi && file === 'coop.js' ? script.replaceAll("import('./js/wix/client.js')", '__testWixClient()') : script, context);
     }
     const screen = get('screen');
     function click(action, id) {
@@ -57,7 +61,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
         screen.events.click({ target: { closest: () => ({ dataset: { action, id } }) } });
     }
     function form(name, values) {
-        assert.match(screen.innerHTML, new RegExp('id="' + name + '"'));
+        assert.match(name.startsWith('match') && teamApi ? get('teamLobbyData').innerHTML : screen.innerHTML, new RegExp('id="' + name + '"'));
         for (const [id, value] of Object.entries(values)) get(id).value = String(value);
         screen.events.submit({ preventDefault() {}, target: get(name) });
     }
@@ -69,7 +73,7 @@ function workspace({ localStorage = storage(), sessionStorage = storage(), pract
     const go = route => vm.runInContext('navigate(' + JSON.stringify(route) + ')', context);
     const confirm = () => get('form').onsubmit({ preventDefault() {} });
     const game = () => JSON.parse(vm.runInContext('JSON.stringify(game)', context));
-    return { screen, get, click, go, form, confirm, game, advance };
+    return { screen, get, click, go, form, confirm, game, advance, location, run: code => vm.runInContext(code, context) };
 }
 
 function createCompany(ui) {
@@ -447,6 +451,7 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     const ui = workspace({localStorage});
     ui.go('new-product');
     launch(ui);
+    assert.ok(ui.run('sim.manufacture(game, game.products[0], 10)'));
     ui.go('employees');
     ui.form('hire',{employeeName:'HQ hire',employeeRole:'Sales',employeeSalary:450});
     ui.go('locations');
@@ -468,8 +473,12 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     for (const route of ['dashboard','products','warehouse','employees','strategy','finances','business']) {
         ui.go(route);
         assert.match(ui.screen.innerHTML,/Leeds/);
-        assert.doesNotMatch(ui.screen.innerHTML,/A1|HQ hire|data-action="swap-location"/);
+        assert.doesNotMatch(ui.screen.innerHTML,/HQ hire|data-action="swap-location"/);
     }
+    assert.equal(ui.game().products.find(p=>p.name==='A1').stock,0);
+    assert.equal(ui.game().products.find(p=>p.name==='A1').unitsSold,0);
+    assert.equal(ui.game().employees.length,0);
+    assert.equal(ui.game().otherLocations.Amesbury.products.find(p=>p.name==='A1').stock,10);
     ui.go('new-product');
     ui.form('launch',{productName:'Local item',productCategory:'Other',productDescription:'Local',
         developmentCost:500,unitCost:10,sellingPrice:30});
@@ -479,12 +488,12 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     ui.advance('sale');
     const restored = workspace({localStorage});
     assert.equal(restored.game().activeLocation,'Leeds');
-    assert.equal(restored.game().products[0].name,'Local item');
+    assert.ok(restored.game().products.some(p=>p.name==='Local item'));
     restored.go('locations');
     restored.get('swapTarget').value='Amesbury';
     restored.click('swap-location');
     restored.go('products');
-    assert.doesNotMatch(restored.screen.innerHTML,/Local item/);
+    assert.match(restored.screen.innerHTML,/Local item/);
     assert.match(restored.screen.innerHTML,/A1/);
     assert.equal(restored.game().employees[0].name,'HQ hire');
     assert.equal(restored.game().week,2);
@@ -492,60 +501,95 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     assert.notEqual(restored.game().event,ui.game().event);
 });
 
-test('multiplayer can start without a solo company and share a turn without replacing a solo save',()=>{
-    const a=storage(), b=storage();
-    const solo = JSON.stringify({products:[],name:'Private solo company'});
+// Isolated backend double models the account service's membership and compare-and-swap
+// contract. It never accesses a live room. Legacy turn links remain tested in match.test.js.
+function teamService() {
+    const rooms = new Map(), tokens = new Map();
+    const roomId = '11111111-1111-4111-8111-111111111111';
+    const response = (data,status=200)=>new Response(JSON.stringify(data),{status});
+    const copy = value=>JSON.parse(JSON.stringify(value));
+    function account(id) {
+        const token='test-account-'+id;
+        tokens.set(token,id);
+        return {
+            teamApi: async()=>({loadTokens:()=>({role:'member'}),accessToken:async()=>token}),
+            teamFetch: async(url,opts)=>{
+                if(url.endsWith('/ve-team-chat')) return response({error:'Chat not part of this test'},403);
+                const who=tokens.get(opts.headers['x-wix-token']);
+                if(!who)return response({error:'Sign in'},401);
+                const b=JSON.parse(opts.body);
+                if(b.action==='list')return response({teams:[...rooms.values()].filter(r=>r.members.has(who)).map(r=>({id:r.id,name:r.company.name,approved:true}))});
+                if(b.action==='create'){
+                    assert.equal(b.company.money,60000);assert.equal(b.company.week,1);assert.deepEqual(b.company.products,[]);
+                    assert.match(b.company.name,/-MP$/);
+                    rooms.set(roomId,{id:roomId,code:b.code,company:copy(b.company),rev:1,members:new Set([who])});
+                    return response({id:roomId,approved:true});
+                }
+                const room=b.action==='join'?[...rooms.values()].find(r=>r.code===b.code):rooms.get(b.room);
+                if(!room)return response({error:'Team unavailable'},403);
+                if(b.action==='join'){
+                    if(!room.members.has(who)){room.members.add(who);room.company.sharedMoney+=15000;room.rev++;}
+                    return response({id:room.id,approved:true});
+                }
+                if(!room.members.has(who))return response({error:'Membership approval required'},403);
+                if(b.action==='save'&&b.expected===room.rev){room.company=copy(b.company);room.rev++;return response({rev:room.rev});}
+                if(b.action==='save'||b.action==='fetch')return response({rev:room.rev,company:b.expected===room.rev?null:room.company});
+                return response({error:'Invalid action'},400);
+            }
+        };
+    }
+    return {account,room:()=>rooms.get(roomId)};
+}
+const settled=async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));};
+async function createTeam(backend,localStorage,sessionStorage) {
+    const ui=workspace({localStorage,sessionStorage,...backend.account('host')});
+    ui.go('multiplayer');await settled();
+    ui.form('matchHost',{teamName:'Shared',teamCity:'Amesbury',industry:'Technology',teamDescription:'Devices',teamDifficulty:'Standard'});
+    await settled();
+    assert.equal(ui.location.assigned,'?coop=1#dashboard');
+    return ui;
+}
+test('account multiplayer starts independently, shares capital once and preserves solo saves',async()=>{
+    const backend=teamService(),a=storage(),b=storage(),sa=storage(),sb=storage();
+    const solo=JSON.stringify({products:[],name:'Private solo company'});
     a.setItem(realKey,solo);
-    const first=workspace({localStorage:a}), second=workspace({localStorage:b});
-    first.go('multiplayer');
-    first.form('matchSetup',{firm1:'First',firm2:'Second',matchLength:6});
-    first.click('match-play');
-    first.form('matchTrade',{turnPrice:49,turnQuantity:320,turnAds:250});
-    const firstCode = a.getItem('venturelyMatch');
-    assert.ok(firstCode);
-    assert.ok(!firstCode.includes('Private'));
-    assert.match(first.screen.innerHTML,/Pass to Second/);
-    second.go('multiplayer');
-    second.form('matchImport',{turnLink:'https://example.org/#multiplayer/'+firstCode});
-    assert.match(second.screen.innerHTML,/Join match/);
-    second.click('match-join');
-    second.click('match-play');
-    second.form('matchTrade',{turnPrice:0,turnQuantity:320,turnAds:250});
-    assert.match(second.get('errorMessage').textContent,/within the limits/);
-    second.form('matchTrade',{turnPrice:40,turnQuantity:320,turnAds:250});
-    assert.match(second.screen.innerHTML,/Week 1 results/);
-    assert.equal(b.getItem(realKey),null);
-    const next = b.getItem('venturelyMatch');
-    first.go('multiplayer/'+next);
-    assert.match(first.screen.innerHTML,/Load latest turn/);
-    first.click('match-join');
-    assert.equal(a.getItem('venturelyMatch'),next);
-    const reloaded=workspace({localStorage:a});
-    reloaded.go('multiplayer');
-    assert.match(reloaded.screen.innerHTML,/WEEK 2 OF 6/);
-    reloaded.go('multiplayer/'+firstCode);
-    assert.match(reloaded.screen.innerHTML,/newer turn/);
-    assert.equal(a.getItem('venturelyMatch'),next);
-    reloaded.go('multiplayer');
-    reloaded.click('match-reset');
-    reloaded.confirm();
-    assert.equal(a.getItem('venturelyMatch'),null);
+    await createTeam(backend,a,sa);
     assert.equal(a.getItem(realKey),solo);
+    const lobby=workspace({localStorage:b,sessionStorage:sb,...backend.account('guest')});
+    lobby.go('multiplayer');await settled();
+    lobby.form('matchJoin',{joinCode:backend.room().code});await settled();
+    assert.equal(lobby.location.assigned,'?coop=1#dashboard');
+    assert.equal(backend.room().company.sharedMoney,15000);
+    lobby.form('matchJoin',{joinCode:backend.room().code});await settled();
+    assert.equal(backend.room().company.sharedMoney,15000);
+    const team=workspace({localStorage:b,sessionStorage:sb,search:'?coop=1',...backend.account('guest')});
+    await settled();
+    assert.equal(team.game().name,'Shared-MP');
+    assert.equal(team.game().money,60000);
+    assert.equal(team.game().sharedMoney,15000);
+    assert.equal(b.getItem(realKey),null);
+    assert.equal(a.getItem(realKey),solo);
+    // An outsider with a room ID but no membership is denied.
+    const outsider=storage();outsider.setItem('veTeamRoom',sa.getItem('veTeamRoom'));
+    const blocked=workspace({sessionStorage:outsider,search:'?coop=1',...backend.account('stranger')});
+    await settled();assert.equal(blocked.game(),null);assert.equal(outsider.getItem('veTeamRoom'),null);
 });
 
-test('a stale tab cannot replace the latest multiplayer turn',()=>{
-    const localStorage=storage();
-    const a=workspace({localStorage}),b=workspace({localStorage});
-    a.go('multiplayer');
-    a.form('matchSetup',{firm1:'First',firm2:'Second',matchLength:12});
-    b.go('multiplayer');
-    a.click('match-play');
-    b.click('match-play');
-    a.form('matchTrade',{turnPrice:49,turnQuantity:320,turnAds:250});
-    const current = localStorage.getItem('venturelyMatch');
-    b.form('matchTrade',{turnPrice:38,turnQuantity:290,turnAds:260});
-    assert.equal(localStorage.getItem('venturelyMatch'),current);
-    assert.match(b.get('notice').textContent,/Another tab/);
+test('a stale account-multiplayer tab cannot replace the latest shared revision',async()=>{
+    const backend=teamService(),store=storage(),session=storage();
+    await createTeam(backend,store,session);
+    const options={localStorage:store,sessionStorage:session,search:'?coop=1'};
+    const first=workspace({...options,...backend.account('host')});
+    const second=workspace({...options,...backend.account('host')});
+    await settled();
+    first.run('game.money += 100; save()');await settled();
+    const current=backend.room().rev;
+    second.run('game.money += 200; save()');await settled();
+    assert.equal(backend.room().rev,current);
+    assert.equal(backend.room().company.money,60100);
+    assert.equal(second.game().money,60100);
+    assert.match(second.get('notice').textContent,/A teammate saved first/);
+    assert.equal(store.getItem(realKey),null);
 });
 
 test('changing product category and editing a design updates only that product',()=>{

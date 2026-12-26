@@ -50,6 +50,10 @@ test('Easter triples previous chocolate sales or guarantees 150 orders company-w
     game.money = 5000;
     const boxes = launch(game, 'Box of chocolates');
     boxes.lastSold = 20;
+    // The catalogue is shared across branches; isolate two active chocolate
+    // listings so this verifies the original 30/60 target plus equal top-up.
+    game.products.find(p=>p.id===bars.id).active=false;
+    game.otherLocations.Amesbury.products.find(p=>p.id===boxes.id).active=false;
     game.week = 15;
     sim.advance(game, fixed);
     assert.equal(boxes.lastSold, 90);
@@ -107,12 +111,15 @@ test('tax year summaries close in week 17 and include recorded history at every 
     assert.equal(sim.taxYearReport(game), null);
     sim.advance(game, fixed);
     const first = sim.taxYearReport(game);
+    const sites=[game,...Object.values(game.otherLocations)];
+    const total=key=>sim.round(sites.reduce((sum,site)=>sum+site.history
+        .filter(row=>row.week>=1 && row.week<=17).reduce((n,row)=>n+(row[key]||0),0),0));
+    const revenue=total('revenue'),expenses=total('expenses'),tax=total('tax');
     assert.deepEqual(first, {
-        start: 1, end: 17,
-        revenue: game.finances.revenue,
-        expenses: game.finances.expenses,
-        profit: sim.round(game.finances.revenue - game.finances.expenses)
+        start:1,end:17,revenue,expenses,tax,
+        beforeTax:sim.round(revenue-expenses+tax),profit:sim.round(revenue-expenses)
     });
+    assert.ok(tax>0);
     assert.ok(sim.swapLocation(game, 'Leeds'));
     assert.deepEqual(sim.taxYearReport(reload(game)), first);
     const later = reload({ ...game, week: 70, history: [{ week: 69, revenue: 20, expenses: 5 }] });
@@ -225,7 +232,12 @@ test('a branch flash sale charges £20k for one branch and can only appear once 
     assert.ok(sim.branchSaleActive(restored));
     assert.equal(sim.expansionCost(restored), 20000);
     const cash = restored.money;
-    assert.ok(sim.expand(restored, 'Manchester'));
+    const offered=restored.branchSaleCity;
+    assert.ok(offered);
+    const wrong=sim.ukCities.find(city=>city!==offered && !restored.cities.includes(city));
+    assert.equal(sim.expand(restored,wrong),false);
+    assert.equal(restored.money,cash);
+    assert.ok(sim.expand(restored,offered));
     assert.equal(cash - restored.money, 20000);
     assert.equal(sim.expansionCost(restored), 36000);
     assert.equal(sim.branchSaleActive(reload(restored)), false);
