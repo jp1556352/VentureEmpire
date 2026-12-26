@@ -58,6 +58,7 @@ document.body.append(drawer);
 const el = id => drawer.querySelector('#dev-' + id);
 const login = el('login');
 const status = el('status');
+let blocked = Multiplayer.active || /^#multiplayer(?:\/|$)/.test(location.hash);
 let request = 0;
 let promptLogin = new URLSearchParams(location.search).get('developer') === 'login';
 function hideTools() {
@@ -68,6 +69,7 @@ function hideTools() {
     drawer.close();
 }
 async function refresh(open = false) {
+    if (blocked || Multiplayer.active) return;
     const id = ++request;
     const access = await ExpansionAccess.verifyDeveloper().catch(() => null);
     if (id !== request) return;
@@ -148,6 +150,21 @@ function memberChanged(state) {
     hideTools();
     if (!state.loading) void refresh(promptLogin && state.loggedIn);
 }
+window.addEventListener('ve-multiplayer', event => {
+    const next = Multiplayer.active || event.detail;
+    if (next === blocked) return;
+    blocked = next;
+    ++request;
+    if (blocked) {
+        promptLogin = false;
+        hideTools();
+        drawer.remove();
+    } else {
+        document.body.append(drawer);
+        memberChanged(getMemberState());
+    }
+});
+if (blocked) drawer.remove();
 subscribeMember(memberChanged);
 memberChanged(getMemberState());
-window.addEventListener('focus', () => { if (drawer.open) return; void refreshMember(); });
+window.addEventListener('focus', () => { if (blocked || drawer.open) return; void refreshMember(); });
