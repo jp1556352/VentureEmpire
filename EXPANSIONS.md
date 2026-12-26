@@ -15,7 +15,9 @@ The statuses below describe source review/OpenCode audit, not live end-to-end ve
 | Careers | £5.00 | Partial: 200 generated career options; salary/progression prototype, not product-industry gameplay |
 | Industrial Revolution | £7.00 minimum | Partial: factory state, materials and research; animated layout not tied to production |
 | Financial District | £1.99 | Partial: fictional fixed deposits and bonds, broader simulation incomplete |
-| Corporate Empire | £5.00 minimum | Partial: £100,000 one-off grant and planning records, no subsidiary economic effects |
+| Corporate Empire | £10.00 | Partial: £100,000 one-off grant and planning records, no subsidiary economic effects |
+
+A separate V-Money preview lists £100,000 in fictional business funds for a planned £10.00 per bundle. It is not an expansion, and no checkout or balance-crediting feature is enabled. Backend pricing and entitlements are unchanged.
 
 The shared continental system contains 101 cities with regional data and a selector. Persist stable IDs, local currency quotes and the £1m overseas unlock. Developer toggles must not convert to ownership.
 Industrial Revolution priority: an actual editable factory floor with connected stations/conveyors; materials moving through valid routes; machine capacities, bottlenecks, downtime, costs and inventory changes derived from real simulation state. Test production, warehouse reconciliation, save/reload and invalid layouts.

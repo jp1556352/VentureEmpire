@@ -21,6 +21,7 @@ test('the shared catalog gives all planned packs stable IDs and Europe ten uniqu
     assert.equal(new Set(catalog.packs.map(pack => pack.id)).size, 11);
     assert.equal(catalog.packs.find(pack => pack.id === 'europe').priceMinor, 199);
     assert.equal(catalog.packs.find(pack => pack.id === 'antarctica').priceMinor, 299);
+    assert.equal(catalog.packs.find(pack => pack.id === 'corporate-empire').priceMinor, 1000);
     assert.equal(catalog.antarctica.length, 12);
     assert.equal(catalog.careers.length, 200);
     assert.deepEqual(catalog.europe.map(city => city.name), [
@@ -148,8 +149,21 @@ test('dedicated public store lists all catalogue packs and disables every purcha
         const region = catalog.regions.find(region=>region.id===pack.id);
         if(region) for(const city of region.cities) assert.ok(match[2].includes(city.name),'Missing '+city.name);
     }
-    assert.equal([...html.matchAll(/<button\b/g)].length,11);
+    assert.equal([...html.matchAll(/<button\b/g)].length,12);
     assert.doesNotMatch(html, /<form\b|onclick\s*=|expansion-checkout\.js|developer-tools\.js|<button\b(?![^>]*\bdisabled\b)/);
+});
+
+test('V-Money is listed separately as a disabled £100,000 preview for £10.00', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'expansions.html'), 'utf8');
+    assert.match(html, /<section[^>]*id="v-money"[^>]*>/);
+    const cards = [...html.matchAll(/<article class="pack-card" data-v-money-bundle="([^"]+)">([\s\S]*?)<\/article>/g)];
+    assert.equal(cards.length, 1);
+    assert.equal(cards[0][1], '100000');
+    assert.match(cards[0][2], /<h3>£100,000 V-Money<\/h3>/);
+    assert.match(cards[0][2], /<strong>£10.00<\/strong>/);
+    assert.match(cards[0][2], /<button\b[^>]*\bdisabled\b[^>]*>Coming Soon<\/button>/);
+    assert.equal(catalog.packs.length, 11);
+    assert.ok(!catalog.packs.some(pack => pack.id === 'v-money'));
 });
 
 test('information guide covers every workspace page, and its anchors do not trigger game redirects', () => {

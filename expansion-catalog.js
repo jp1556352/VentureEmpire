@@ -15,7 +15,7 @@
         { id: 'antarctica', name: 'Antarctica', priceMinor: 299, currency: 'GBP', oneTime: true },
         { id: 'careers', name: 'Careers', priceMinor: 500, currency: 'GBP', oneTime: true },
         { id: 'industrial-revolution', name: 'Industrial Revolution', priceMinor: 700, currency: 'GBP', oneTime: true },
-        { id: 'corporate-empire', name: 'Corporate Empire', priceMinor: 500, currency: 'GBP', oneTime: true },
+        { id: 'corporate-empire', name: 'Corporate Empire', priceMinor: 1000, currency: 'GBP', oneTime: true },
         { id: 'financial-district', name: 'Financial District', priceMinor: 199, currency: 'GBP', oneTime: true }
     ];
 

@@ -11,3 +11,8 @@
 - Reviewed production commit 9966c5fc40ece6aa977ab46c76bf024e5e2d8052. Updated Overview and Extra features to cover the shipped sidebar features, all three modes, industry perks, rates and expansion scope. Distinguishes playable base features from developer previews and planned functionality.
 - Dedicated Expansion Store retains expansions.html and lists all eleven planned prices (from the existing catalogue), 101 continental locations, and disabled Coming Soon controls. The game sidebar opens it separately to preserve active play. No checkout, payment, entitlement, backend or expansion-branch configuration changed.
 - Local Node suite: 150/150 passing.
+
+## V-Money store preview and pricing
+- Based on production commit a9902480e2381d3f2288a06ad20740b90d46483f. Corporate Empire's planned public price is now £10.00, with its existing £100,000 grant unchanged. A separate Coming Soon card lists £100,000 in V-Money for £10.00.
+- All twelve store controls remain disabled. No checkout, payments, backend pricing, balances, entitlements, saves or expansion branches changed.
+- Local Node suite: 151/151 passing; HTML validation confirmed unique IDs and twelve disabled buttons.
