@@ -1030,8 +1030,8 @@ async function developerFunds(amount) {
     if (!permissions?.test_funds)
         throw new Error('Developer access denied.');
 
-    if (!PRACTICE || Multiplayer.active || !game || target !== game)
-        throw new Error('Open a practice company first.');
+    if (Multiplayer.active || !game || target !== game)
+        throw new Error('Open a solo company first.');
 
     if (developerTestBackup?.target !== game) developerTestBackup = null;
     const previous = game.money;
@@ -1053,7 +1053,7 @@ async function developerFunds(amount) {
     if (!save()) {
         game = target;
         game.money = previous;
-        throw new Error('Practice save failed. Balance unchanged.');
+        throw new Error('Company save failed. Balance unchanged.');
     }
     if (!amount) developerTestBackup = null;
     navigate('dashboard', 'Developer test balance updated.');
