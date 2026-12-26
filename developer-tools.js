@@ -1,4 +1,4 @@
-import { developerLogin, developerLogout, getDeveloperPermissions } from './developer-auth.js?v=3';
+import { developerLogin, developerLogout } from './developer-auth.js?v=3';
 import { subscribeMember, getMemberState, refreshMember } from './js/wix/member-store.js';
 
 const tab = document.createElement('button');
@@ -26,7 +26,10 @@ drawer.innerHTML = `
 </form>
 <section id="dev-access" hidden>
 <h2>Developer tools</h2>
-<p>Master access enabled</p>
+<details><summary id="dev-count"></summary>
+<ul id="dev-packs"></ul>
+<p>Free developer access applies to released content. Normal gameplay requirements still apply.</p>
+<button id="dev-locations">Open locations</button></details>
 <p id="dev-mode"></p>
 <a href="?practice=1" id="dev-practice">Open Practice mode</a>
 <fieldset id="dev-cash">
@@ -53,13 +56,14 @@ const status = el('status');
 let request = 0;
 let promptLogin = new URLSearchParams(location.search).get('developer') === 'login';
 function hideTools() {
+    ExpansionAccess.revokeDeveloper();
     tab.remove();
     el('access').hidden = true;
     drawer.close();
 }
 async function refresh(open = false) {
     const id = ++request;
-    const access = await getDeveloperPermissions().catch(() => null);
+    const access = await ExpansionAccess.verifyDeveloper().catch(() => null);
     if (id !== request) return;
     if (!access) {
         hideTools();
@@ -74,6 +78,13 @@ async function refresh(open = false) {
     login.hidden = true;
     el('access').hidden = false;
     if (!tab.isConnected) document.body.append(tab);
+    el('count').textContent = 'Free expansion access · ' + ExpansionCatalog.packs.length + ' packs';
+    el('packs').replaceChildren(...ExpansionCatalog.packs.map(pack => {
+        const row = document.createElement('li');
+        row.textContent = pack.name;
+        return row;
+    }));
+    el('locations').disabled = !game;
     const practice = PRACTICE && !Multiplayer.active;
     el('practice').hidden = practice;
     el('cash').disabled = !access.test_funds || !practice || !game;
@@ -83,6 +94,10 @@ async function refresh(open = false) {
     if (open && !drawer.open) drawer.showModal();
 }
 tab.onclick = () => { status.textContent = ''; void refresh(true); };
+el('locations').onclick = () => {
+    drawer.close();
+    navigate('locations');
+};
 el('close').onclick = () => drawer.close();
 drawer.onclose = () => login.reset();
 login.onsubmit = async event => {
