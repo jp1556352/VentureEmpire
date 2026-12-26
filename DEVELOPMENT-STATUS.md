@@ -21,3 +21,7 @@
 - Based on production commit 3079c718fe864ed9a84589fed4960e0e0b684e2a. The previously proposed bundle preview was restored to the earlier release pending owner review. The owner has now approved nine V-Money amounts from £15,000 to £5 million, priced £3.00, £3.50, £7.00, £10.00, £15.00, £25.00, £50.00, £75.00 and £90.00 in ascending bundle order.
 - All twenty store purchase controls are disabled. No checkout, payment, backend, entitlement or balance logic changed. Corporate Empire's £10.00 planned price remains unchanged.
 - Local Node suite: 151/151 passing; HTML validation confirmed unique IDs and all twenty disabled purchase controls.
+
+## Continental planned pricing
+- Based on production commit 46ddee178998833351ccc5542de548938f34c509. Asia (20 cities) and North America (18 cities) have each doubled from £1.99 to £3.98 in public planned pricing and the shared display catalogue. All other prices, the nine V-Money previews and all disabled Coming Soon controls remain unchanged.
+- No checkout, payment, backend pricing, entitlements, saves or expansion branches changed. Local Node suite: 151/151 passing.

@@ -20,6 +20,8 @@ test('the shared catalog gives all planned packs stable IDs and Europe ten uniqu
     assert.equal(catalog.packs.length, 11);
     assert.equal(new Set(catalog.packs.map(pack => pack.id)).size, 11);
     assert.equal(catalog.packs.find(pack => pack.id === 'europe').priceMinor, 199);
+    assert.equal(catalog.packs.find(pack => pack.id === 'asia').priceMinor, 398);
+    assert.equal(catalog.packs.find(pack => pack.id === 'north-america').priceMinor, 398);
     assert.equal(catalog.packs.find(pack => pack.id === 'antarctica').priceMinor, 299);
     assert.equal(catalog.packs.find(pack => pack.id === 'corporate-empire').priceMinor, 1000);
     assert.equal(catalog.antarctica.length, 12);

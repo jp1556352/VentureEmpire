@@ -7,8 +7,8 @@
 })(globalThis, function () {
     const packs = [
         { id: 'europe', name: 'Europe', priceMinor: 199, currency: 'GBP', oneTime: true },
-        { id: 'asia', name: 'Asia', priceMinor: 199, currency: 'GBP', oneTime: true },
-        { id: 'north-america', name: 'North America', priceMinor: 199, currency: 'GBP', oneTime: true },
+        { id: 'asia', name: 'Asia', priceMinor: 398, currency: 'GBP', oneTime: true },
+        { id: 'north-america', name: 'North America', priceMinor: 398, currency: 'GBP', oneTime: true },
         { id: 'south-america', name: 'South America', priceMinor: 199, currency: 'GBP', oneTime: true },
         { id: 'africa', name: 'Africa', priceMinor: 199, currency: 'GBP', oneTime: true },
         { id: 'oceania', name: 'Oceania', priceMinor: 199, currency: 'GBP', oneTime: true },

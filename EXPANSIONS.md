@@ -6,9 +6,9 @@ The statuses below describe source review/OpenCode audit, not live end-to-end ve
 | Pack | Planned price | Baseline source status |
 |---|---:|---|
 | Europe | £1.99 | Continental markets integrated |
-| North America | £1.99 | Continental markets integrated |
+| North America | £3.98 | Continental markets integrated |
 | South America | £1.99 | Continental markets integrated |
-| Asia | £1.99 | Continental markets integrated |
+| Asia | £3.98 | Continental markets integrated |
 | Africa | £1.99 | Continental markets integrated |
 | Oceania | £1.99 | Continental markets integrated |
 | Antarctica | £2.99 | Limited polar contract mechanism |
