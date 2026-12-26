@@ -126,6 +126,7 @@ function show(route, notice = '') {
     }
     if (route.startsWith('multiplayer/')) route = 'multiplayer';
     const multiplayer = route === 'multiplayer';
+    window.dispatchEvent(new CustomEvent('ve-multiplayer', {detail: multiplayer || Multiplayer.active}));
     const publicViewing = route === 'public-businesses' || route.startsWith('public-businesses/');
     const signingIn = !PRACTICE && route === 'sign-in';
     if (!multiplayer) Multiplayer.leave();
@@ -1030,7 +1031,7 @@ async function developerFunds(amount) {
     if (!permissions?.test_funds)
         throw new Error('Developer access denied.');
 
-    if (Multiplayer.active || !game || target !== game)
+    if (Multiplayer.active || /^#multiplayer(?:\/|$)/.test(location.hash) || !game || target !== game)
         throw new Error('Open a solo company first.');
 
     if (developerTestBackup?.target !== game) developerTestBackup = null;
