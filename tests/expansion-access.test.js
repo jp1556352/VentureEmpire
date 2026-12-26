@@ -19,10 +19,13 @@ function accessFor(hostname, search) {
 test('the shared catalog gives all planned packs stable IDs and Europe ten unique city markets', () => {
     assert.equal(catalog.packs.length, 11);
     assert.equal(new Set(catalog.packs.map(pack => pack.id)).size, 11);
-    assert.equal(catalog.packs.find(pack => pack.id === 'europe').priceMinor, 199);
-    assert.equal(catalog.packs.find(pack => pack.id === 'asia').priceMinor, 398);
-    assert.equal(catalog.packs.find(pack => pack.id === 'north-america').priceMinor, 398);
-    assert.equal(catalog.packs.find(pack => pack.id === 'antarctica').priceMinor, 299);
+    const continentalPrices = {europe:199, asia:398, 'north-america':358, 'south-america':239, africa:318, oceania:259, antarctica:239};
+    for (const [id, price] of Object.entries(continentalPrices)) {
+        const pack = catalog.packs.find(pack => pack.id === id);
+        const region = catalog.regions.find(region => region.id === id);
+        assert.equal(pack.priceMinor, price);
+        assert.equal(price, Math.round(region.cities.length * 199 / 10));
+    }
     assert.equal(catalog.packs.find(pack => pack.id === 'corporate-empire').priceMinor, 1000);
     assert.equal(catalog.antarctica.length, 12);
     assert.equal(catalog.careers.length, 200);

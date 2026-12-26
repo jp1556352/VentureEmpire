@@ -6,18 +6,20 @@ The statuses below describe source review/OpenCode audit, not live end-to-end ve
 | Pack | Planned price | Baseline source status |
 |---|---:|---|
 | Europe | £1.99 | Continental markets integrated |
-| North America | £3.98 | Continental markets integrated |
-| South America | £1.99 | Continental markets integrated |
+| North America | £3.58 | Continental markets integrated |
+| South America | £2.39 | Continental markets integrated |
 | Asia | £3.98 | Continental markets integrated |
-| Africa | £1.99 | Continental markets integrated |
-| Oceania | £1.99 | Continental markets integrated |
-| Antarctica | £2.99 | Limited polar contract mechanism |
+| Africa | £3.18 | Continental markets integrated |
+| Oceania | £2.59 | Continental markets integrated |
+| Antarctica | £2.39 | Limited polar contract mechanism |
 | Careers | £5.00 | Partial: 200 generated career options; salary/progression prototype, not product-industry gameplay |
 | Industrial Revolution | £7.00 minimum | Partial: factory state, materials and research; animated layout not tied to production |
 | Financial District | £1.99 | Partial: fictional fixed deposits and bonds, broader simulation incomplete |
 | Corporate Empire | £10.00 | Partial: £100,000 one-off grant and planning records, no subsidiary economic effects |
 
 The separate V-Money preview lists nine fictional business-fund bundles from £15,000 to £5,000,000. Approved planned prices: £15,000 for £3.00, £25,000 for £3.50, £50,000 for £7.00, £100,000 for £10.00, £250,000 for £15.00, £500,000 for £25.00, £1,000,000 for £50.00, £2,500,000 for £75.00, £5,000,000 for £90.00. It is not an expansion, and no checkout or balance-crediting feature is enabled. Backend pricing and entitlements are unchanged.
+
+Continental planned prices use £1.99 per ten city or polar locations, rounded to the nearest penny for the current location counts; the seven planned prices total £20.10.
 
 The shared continental system contains 101 cities with regional data and a selector. Persist stable IDs, local currency quotes and the £1m overseas unlock. Developer toggles must not convert to ownership.
 Industrial Revolution priority: an actual editable factory floor with connected stations/conveyors; materials moving through valid routes; machine capacities, bottlenecks, downtime, costs and inventory changes derived from real simulation state. Test production, warehouse reconciliation, save/reload and invalid layouts.
