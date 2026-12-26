@@ -37,7 +37,7 @@ export async function completeHostedLogin() {
     const pending=saved?JSON.parse(saved):null;
     if(!pending || pending.callback!==redirectUri() || Date.now()-pending.created>30*60*1000 ||
         !params.get('state') || params.get('state')!==pending.state) {
-        throw new Error('This sign-in session expired or did not match. Return to Venturely and start again.');
+        throw new Error('This sign-in session expired or did not match. Return to VentureEmpire and start again.');
     }
     if(params.get('error') || !params.get('code')) throw new Error('Sign-in was cancelled or could not be completed. Please try again.');
     const tokens=await mintTokens({grantType:'authorization_code',redirectUri:pending.callback,code:params.get('code'),codeVerifier:pending.verifier},'member');

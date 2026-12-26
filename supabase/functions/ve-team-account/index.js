@@ -1,4 +1,3 @@
-
 const project='https://vclrpbebqwdogtkhhxzi.supabase.co';
 const client='7a91fed0-08bf-4a27-be69-041817c0d435';
 const site='a1eaf766-b665-44fb-9c74-2267b7de8dea';
@@ -6,6 +5,31 @@ const origin='https://jp1556352.github.io';
 const headers={'Content-Type':'application/json','Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'content-type, apikey, x-wix-token','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin'};
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
 const uuid=(s)=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+const forbiddenCompanyKeys=new Set([
+ 'developertest','developer_test','developer','developertools','developer_tools',
+ 'developerpacks','developer_packs','developeraccess','developer_access',
+ 'developerprivileges','developer_privileges','developertoken','developer_token',
+ 'masteraccess','master_access','testfunds','test_funds','testcash','test_cash',
+ 'testaccess','test_access','testcompany','test_company','testmode','test_mode',
+ 'istest','is_test','isdeveloper','is_developer','ownedpacks','owned_packs',
+ 'entitlements','expansionaccess','expansion_access','expansionentitlements',
+ 'expansion_entitlements','privileged','privileges','admin','__proto__','constructor','prototype',
+ 'developermode','developer_mode','testgrant','test_grant','testgrants','test_grants'
+]);
+function hasPrivilegedField(value){
+ if(value===null||typeof value!=='object')return false;
+ if(Array.isArray(value))return value.some(hasPrivilegedField);
+ for(const key of Object.keys(value)){
+  if(forbiddenCompanyKeys.has(key.toLowerCase())||hasPrivilegedField(value[key]))return true;
+ }
+ return false;
+}
+function validCompany(company){
+ if(!company||typeof company!=='object'||Array.isArray(company))return false;
+ if(typeof company.name!=='string'||typeof company.week!=='number'||!Number.isFinite(company.week)||!Array.isArray(company.products))return false;
+ if(hasPrivilegedField(company))return false;
+ try{return new TextEncoder().encode(JSON.stringify(company)).length<=1500000;}catch{return false;}
+}
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
  if(req.method!=='POST')return reply({error:'Method not allowed'},405);
@@ -24,6 +48,7 @@ Deno.serve(async req=>{
   if(raw.length>1600000)return reply({error:'Company save too large'},413);
   let b;try{b=JSON.parse(raw)}catch{return reply({error:'Invalid request'},400)}
   if(!b||!['list','create','join','fetch','save','approve','reject','delete_start','delete_yes','delete_no'].includes(b.action))return reply({error:'Invalid request'},400);
+  if(['create','save'].includes(b.action)&&!validCompany(b.company))return reply({error:'Invalid company'},400);
   if(['fetch','save','approve','reject','delete_start','delete_yes','delete_no'].includes(b.action)&&!uuid(b.room))return reply({error:'Invalid team'},400);
   if(['approve','reject','delete_yes','delete_no'].includes(b.action)&&!uuid(b.candidate))return reply({error:'Invalid request'},400);
   const service=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');

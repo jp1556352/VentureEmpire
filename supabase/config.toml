@@ -8,3 +8,9 @@ verify_jwt = false
 
 [functions.ve-stripe-webhook]
 verify_jwt = false
+
+[functions.ve-team-account]
+verify_jwt = false
+
+[functions.ve-team-chat]
+verify_jwt = false

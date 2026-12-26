@@ -6,6 +6,30 @@ const PublicBusinesses = (() => {
     const { weekLabel } = typeof module === 'undefined' ? Simulation : require('./simulation');
     const COLLECTION = 'VenturelyPublicBusinesses';
     const PRIVATE = 'VenturelyBusinessSaves';
+    const forbiddenCompanyKeys = new Set([
+        'developertest', 'developer_test', 'developer', 'developertools', 'developer_tools',
+        'developerpacks', 'developer_packs', 'developeraccess', 'developer_access',
+        'developerprivileges', 'developer_privileges', 'developertoken', 'developer_token',
+        'masteraccess', 'master_access', 'testfunds', 'test_funds', 'testcash', 'test_cash',
+        'testaccess', 'test_access', 'testcompany', 'test_company', 'testmode', 'test_mode',
+        'istest', 'is_test', 'isdeveloper', 'is_developer', 'ownedpacks', 'owned_packs',
+        'entitlements', 'expansionaccess', 'expansion_access', 'expansionentitlements',
+        'expansion_entitlements', 'privileged', 'privileges', 'admin', '__proto__', 'constructor', 'prototype',
+        'developermode', 'developer_mode', 'testgrant', 'test_grant', 'testgrants', 'test_grants'
+    ]);
+    function hasPrivilegedField(value, seen = new WeakSet()) {
+        if (!value || typeof value !== 'object') return false;
+        if (seen.has(value)) return false;
+        seen.add(value);
+        if (Array.isArray(value)) return value.some(item => hasPrivilegedField(item, seen));
+        return Object.keys(value).some(key =>
+            forbiddenCompanyKeys.has(key.toLowerCase()) || hasPrivilegedField(value[key], seen));
+    }
+    function assertPublishableCompany(company) {
+        if (company?.developerTest === true || hasPrivilegedField(company)) {
+            throw new Error('Developer test companies cannot be published.');
+        }
+    }
     const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const str = (value, max=80) => typeof value === 'string' ? value.trim().slice(0,max) : '';
     const num = value => typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -56,6 +80,7 @@ const PublicBusinesses = (() => {
         return {...s,products,productList,truncated};
     }
     function snapshot(company, simulation) {
+        assertPublishableCompany(company);
         const g=simulation.migrate(company);
         if(!g) throw new Error('This business cannot be read.');
         const locations=[{name:g.activeLocation,site:g},...Object.entries(g.otherLocations||{}).map(([name,site])=>({name:site.locationName||name,site}))];
@@ -96,10 +121,12 @@ const PublicBusinesses = (() => {
             list:(skip=0)=>api.queryItems(COLLECTION,{limit:24,skip,sort:[{field:'publishedAt',direction:'desc'}]}),
             get:id=>idPattern.test(id)?api.getItemById(COLLECTION,id):Promise.resolve(null),
             async publish(item) {
+                const company=unpack(item);
+                assertPublishableCompany(company);
                 const {id,existing}=await readPrivateLink(item);
                 // A retry can restore the private link, never overwrite a published snapshot.
                 if(!existing) {
-                    const fields=snapshot(unpack(item),simulation);
+                    const fields=snapshot(company,simulation);
                     // The predefined ID makes simultaneous first publishes create at most one record.
                     const data={...fields,publishedAt:{$date:fields.publishedAt.toISOString()}};
                     const res=await api.wixRequest('/wix-data/v2/items',{body:{dataCollectionId:COLLECTION,dataItem:{id,data}}});

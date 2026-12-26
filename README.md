@@ -24,7 +24,7 @@ Start with £50,000 and compete with three simulated companies. Choose your head
 
 ## Playing together
 
-**Multiplayer** uses account-based cooperative companies with shared cash, products, staff and the same week. A new team starts with £60,000 and receives £15,000 per new approved member once. Use a private invite with trusted players; existing members can reopen a shared company. Solo records remain separate. See [account-based multiplayer](MULTIPLAYER-ACCOUNTS.md) for current behaviour. Membership, one-time join capital and stale-revision rejection were verified against the live database with temporary test records rolled back.
+**Multiplayer** uses account-based cooperative companies with shared cash, products, staff and the same week. A new team starts with £60,000 and receives £15,000 per new approved member once. Use a private invite with trusted players; existing members can reopen a shared company. Solo records remain separate. See [account-based multiplayer](MULTIPLAYER-ACCOUNTS.md) for current behaviour. Membership, one-time join capital and stale-revision rejection have automated coverage, including live-database verification in an earlier review; the latest server-side privilege checks and team payload isolation await staging application.
 
 ## Product design and the market
 
@@ -91,7 +91,7 @@ Stock is paid for when manufactured and expensed as it sells. One location can h
 
 ## Saving
 
-Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices, products and locations. Expansion branch data is preserved in saves; using an expansion location requires verified pack access. Expansion ownership is account-bound and is not copied into a save. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Multiplayer uses a separate account-bound team save on the server; it never replaces the solo save. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
+Progress saves to the current browser under `venturelyBusiness`. Older saves retain their existing cash, prices, products and locations. Internal storage keys and collection identifiers keep the historical `venturely` spelling so existing saves, backups and entitlements remain compatible. Expansion branch data is preserved in saves; using an expansion location requires verified pack access. Expansion ownership is account-bound and is not copied into a save. New charts begin with the next completed week. The game keeps a separate practice company in the current tab under `venturelyPractice`. Multiplayer uses a separate account-bound team save on the server; it never replaces the solo save. Clearing site data or confirming a reset under **My Business** removes the corresponding save.
 
 ## Development
 
@@ -107,7 +107,7 @@ Serve this directory with a static server such as `python3 -m http.server 8000` 
 - `market.js` and `market-export.js` link the market table to the chart and Excel export.
 - `coop.js` manages account-based cooperative teams; `match.js` and `multiplayer.js` hold the legacy turn mode.
 
-Use Node.js 24 to run the tests without installing packages.
+Use Node.js 24 (the GitHub Actions version) or a current Node.js release to run the tests without installing packages.
 
 ```sh
 node --test tests/*.test.js
@@ -115,11 +115,15 @@ node --test tests/*.test.js
 
 The suite covers trading, controls, save compatibility, and two simulated years in each of the eight industries. For a browser check, open practice mode in a fresh tab, sell products for a few weeks, switch chart metrics, reload, and check that the totals and stock match.
 
-For local Europe UI testing only, run the static server on localhost and add `?ve-test-expansion=europe` to the game URL. This temporary test access is not saved and does not create permanent ownership.
+For local Europe UI testing only, run the static server on localhost or 127.0.0.1 and add `?ve-test-expansion=europe` to the game URL. This override is ignored on other origins, is not saved, and grants no permanent ownership or multiplayer privilege.
+
+Developer sidebar tools require a signed-in Wix member whose verified email matches a Supabase developer account with `master_access` (and `test_funds` for test cash). Permissions are resolved only by the `ve-expansion-access` Edge Function using the server-only key; the browser never reads `developer_access`. Pack toggles stay in memory and are revoked in multiplayer. Test cash changes only a solo company and never grants expansion ownership or a multiplayer privilege.
+
+Internal storage keys and Wix collection identifiers retain the historical `venturely` spelling so existing saves, backups and entitlements keep loading. Visible product labels use VentureEmpire.
 
 ## Commercial availability
 
-All eleven expansion packs are Coming Soon and view-only. Existing payment-related code is outside this review; production configuration is unverified. Public purchases remain disabled.
+All eleven expansion packs and nine V-Money previews are Coming Soon and view-only. Published prices are planning metadata; catalogue values are stored as integer pence (for example `199` means £1.99). Public purchases remain disabled, and production Supabase, Wix and Stripe settings were not changed or verified in the 26 December 2026 baseline.
 
 ## Stripe test checkout
 
@@ -148,7 +152,7 @@ Public listing requires a £100,000 valuation and 60% founder ownership. Issuing
 
 ## Accounts and business saves
 
-Open **My Businesses** in the game to sign in or register with Wix. Save a local company as a new cloud business, open an existing business, or start a new one. Cloud autosave applies to the selected business; practice mode remains local to its tab. The Wix CMS restricts each record to its creating member. Previous local companies are backed up on the device when switching. Cloud business saves remain in Wix; Supabase supports account-based multiplayer. Expansion ownership schema and verification exist in source; the currently deployed backend configuration has not been verified. Public checkout is disabled in the shipped game. Old Supabase accounts and cloud saves are not automatically migrated. GitHub Pages and Wix use the same public Wix client and private CMS collection.
+Open **My Businesses** in the game to sign in or register with Wix. Save a local company as a new cloud business, open an existing business, or start a new one. Cloud autosave applies to the selected business; practice mode remains local to its tab. The Wix CMS restricts each record to its creating member. Previous local companies are backed up on the device when switching. Cloud business saves remain in Wix; Supabase supports account-based multiplayer. Expansion ownership schema and server-side verification exist in source; developer permissions and multiplayer payload isolation are enforced server-side, but the latest migrations and deployed Supabase/Wix configuration have not been verified in staging. Public checkout is disabled in the shipped game. Old Supabase accounts and cloud saves are not automatically migrated. GitHub Pages and Wix use the same public Wix client and private CMS collection.
 
 ### Public business profiles
 

@@ -18,6 +18,24 @@ const Multiplayer = (() => {
  }
  function inviteLink(code){return new URL('./#multiplayer/join/'+code,location.href).href;}
  const uuid=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s||'');
+ const forbiddenCompanyKeys=new Set([
+  'developertest','developer_test','developer','developertools','developer_tools',
+  'developerpacks','developer_packs','developeraccess','developer_access',
+  'developerprivileges','developer_privileges','developertoken','developer_token',
+  'masteraccess','master_access','testfunds','test_funds','testcash','test_cash',
+  'testaccess','test_access','testcompany','test_company','testmode','test_mode',
+  'istest','is_test','isdeveloper','is_developer','ownedpacks','owned_packs',
+  'entitlements','expansionaccess','expansion_access','expansionentitlements',
+  'expansion_entitlements','privileged','privileges','admin','__proto__','constructor','prototype',
+  'developermode','developer_mode','testgrant','test_grant','testgrants','test_grants'
+ ]);
+ function hasPrivilegedCompanyData(value,seen=new WeakSet()){
+  if(!value||typeof value!=='object')return false;
+  if(seen.has(value))return false;
+  seen.add(value);
+  if(Array.isArray(value))return value.some(item=>hasPrivilegedCompanyData(item,seen));
+  return Object.keys(value).some(key=>forbiddenCompanyKeys.has(key.toLowerCase())||hasPrivilegedCompanyData(value[key],seen));
+ }
  const status=s=>{const e=byId('teamStatus');if(e)e.textContent=s;};
  async function rpc(action,extra={}) {
   const api=await import('./js/wix/client.js');
@@ -277,6 +295,7 @@ const Multiplayer = (() => {
 
    const code=host?crypto.randomUUID().replaceAll('-',''):value('joinCode').toLowerCase();
    if(!valid(code))return message('notice','Enter the full 32 character team code.','error');
+   if (company && hasPrivilegedCompanyData(company)) return message('notice','Developer test data cannot be used in multiplayer.','error');
    main.inert=true;
    message('notice','Connecting to your team…');
    const result=await rpc(host?'create':'join',{code,company});
@@ -350,6 +369,7 @@ const Multiplayer = (() => {
   }finally{polling=false;}
  }
  async function write(){
+  if(hasPrivilegedCompanyData(game)){message('saveWarning','Developer test data cannot be saved to a shared company.','error');status('Save blocked');return;}
   busy=main.inert=true;status('Saving team changes…');
   try{
    const result=await rpc('save',{room,expected:rev,company:game});

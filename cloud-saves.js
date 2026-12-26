@@ -3,6 +3,25 @@
 const CloudSaves = (() => {
     const COLLECTION = 'VenturelyBusinessSaves';
     const ACTIVE_KEY = 'venturelyWixActiveBusiness';
+    const forbiddenCompanyKeys = new Set([
+        'developertest', 'developer_test', 'developer', 'developertools', 'developer_tools',
+        'developerpacks', 'developer_packs', 'developeraccess', 'developer_access',
+        'developerprivileges', 'developer_privileges', 'developertoken', 'developer_token',
+        'masteraccess', 'master_access', 'testfunds', 'test_funds', 'testcash', 'test_cash',
+        'testaccess', 'test_access', 'testcompany', 'test_company', 'testmode', 'test_mode',
+        'istest', 'is_test', 'isdeveloper', 'is_developer', 'ownedpacks', 'owned_packs',
+        'entitlements', 'expansionaccess', 'expansion_access', 'expansionentitlements',
+        'expansion_entitlements', 'privileged', 'privileges', 'admin', '__proto__', 'constructor', 'prototype',
+        'developermode', 'developer_mode', 'testgrant', 'test_grant', 'testgrants', 'test_grants'
+    ]);
+    function hasPrivilegedField(value, seen = new WeakSet()) {
+        if (!value || typeof value !== 'object') return false;
+        if (seen.has(value)) return false;
+        seen.add(value);
+        if (Array.isArray(value)) return value.some(item => hasPrivilegedField(item, seen));
+        return Object.keys(value).some(key =>
+            forbiddenCompanyKeys.has(key.toLowerCase()) || hasPrivilegedField(value[key], seen));
+    }
     let controller = null;
     const modules = () => Promise.all([
         import('./js/wix/member-store.js'), import('./js/wix/items.js'), import('./hosted-login.js'), import('./js/wix/client.js')
@@ -24,6 +43,9 @@ const CloudSaves = (() => {
             },
             get: id => api.getItemById(COLLECTION, id),
             fields(company) {
+                if (company?.developerTest === true || hasPrivilegedField(company)) {
+                    throw new Error('Developer test companies cannot be saved online.');
+                }
                 const json = JSON.stringify(company);
                 if (!company || !company.name || !Number.isFinite(Number(company.week))) throw new Error('No valid current business to save.');
                 // Keep game state exact rather than interpreting nested Wix field types.

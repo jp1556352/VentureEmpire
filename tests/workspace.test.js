@@ -592,6 +592,20 @@ test('a stale account-multiplayer tab cannot replace the latest shared revision'
     assert.equal(store.getItem(realKey),null);
 });
 
+test('privileged test data is blocked before it can be saved to a shared company',async()=>{
+    const backend=teamService(),store=storage(),session=storage();
+    await createTeam(backend,store,session);
+    const team=workspace({localStorage:store,sessionStorage:session,search:'?coop=1',...backend.account('host')});
+    await settled();
+    const rev=backend.room().rev;
+    team.run('game.developerTest=true; save()');
+    await settled();
+    assert.equal(backend.room().rev,rev);
+    assert.equal(team.game().developerTest,true);
+    assert.match(team.get('saveWarning').textContent,/Developer test data cannot be saved/);
+    assert.doesNotMatch(team.get('teamStatus').textContent,/Team synced/);
+});
+
 test('changing product category and editing a design updates only that product',()=>{
     const localStorage=storage(),ui=workspace({localStorage});
     createCompany(ui);
