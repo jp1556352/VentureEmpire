@@ -149,22 +149,19 @@ test('dedicated public store lists all catalogue packs and disables every purcha
         const region = catalog.regions.find(region=>region.id===pack.id);
         if(region) for(const city of region.cities) assert.ok(match[2].includes(city.name),'Missing '+city.name);
     }
-    assert.equal([...html.matchAll(/<button\b/g)].length,20);
+    assert.equal([...html.matchAll(/<button\b/g)].length,12);
     assert.doesNotMatch(html, /<form\b|onclick\s*=|expansion-checkout\.js|developer-tools\.js|<button\b(?![^>]*\bdisabled\b)/);
 });
 
-test('V-Money previews range from £15,000 to £5 million with approved prices and disabled purchases', () => {
+test('V-Money is listed separately as a disabled £100,000 preview for £10.00', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'expansions.html'), 'utf8');
     assert.match(html, /<section[^>]*id="v-money"[^>]*>/);
     const cards = [...html.matchAll(/<article class="pack-card" data-v-money-bundle="([^"]+)">([\s\S]*?)<\/article>/g)];
-    const amounts = [15000,25000,50000,100000,250000,500000,1000000,2500000,5000000];
-    assert.deepEqual(cards.map(card=>Number(card[1])), amounts);
-    const approvedPrices = new Map([[15000, '£3.00'], [100000, '£10.00']]);
-    for (const [,amount,card] of cards) {
-        assert.ok(card.includes('<h3>£'+Number(amount).toLocaleString('en-GB')+' V-Money</h3>'));
-        assert.ok(card.includes('<strong>'+(approvedPrices.get(Number(amount)) || 'Price TBC')+'</strong>'));
-        assert.match(card, /<button\b[^>]*\bdisabled\b[^>]*>Coming Soon<\/button>/);
-    }
+    assert.equal(cards.length, 1);
+    assert.equal(cards[0][1], '100000');
+    assert.match(cards[0][2], /<h3>£100,000 V-Money<\/h3>/);
+    assert.match(cards[0][2], /<strong>£10.00<\/strong>/);
+    assert.match(cards[0][2], /<button\b[^>]*\bdisabled\b[^>]*>Coming Soon<\/button>/);
     assert.equal(catalog.packs.length, 11);
     assert.ok(!catalog.packs.some(pack => pack.id === 'v-money'));
 });
