@@ -36,12 +36,31 @@ function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
         return { endpoint: productionEndpoint, publicKey: productionPublicKey };
     }
 
+    let masterPacks = [];
+    let masterRequest = 0;
+    function revokeDeveloper() {
+        ++masterRequest;
+        masterPacks = [];
+    }
+    async function verifyDeveloper() {
+        const version = ++masterRequest;
+        const { getDeveloperPermissions } = await import('./developer-auth.js?v=3');
+        const access = await getDeveloperPermissions();
+        if (version !== masterRequest) return null;
+        masterPacks = access?.master_access ? ExpansionCatalog.packs.map(pack => pack.id) : [];
+        return access;
+    }
     function snapshot() {
+        if (masterPacks.length) return {
+            verified: true, owned: [...status.owned], test: [...masterPacks],
+            checked: true, loading: false, error: null
+        };
         return { ...status, owned: [...status.owned], test: [...status.test],
             checked: checkedAt > 0, loading: Boolean(pending) };
     }
 
     async function check(force = false) {
+        if (masterPacks.length) return snapshot();
         const devPack = localTestPack();
         if (devPack) {
             status = { verified: true, owned: [], test: [devPack], error: null };
@@ -103,7 +122,7 @@ function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
     }
 
     function has(packId) {
-        return status.verified && (status.owned.includes(packId) || status.test.includes(packId));
+        return masterPacks.includes(packId) || status.verified && (status.owned.includes(packId) || status.test.includes(packId));
     }
 
     function clear() {
@@ -113,7 +132,7 @@ function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
         pending = null;
     }
 
-    return { check, has, snapshot, clear };
+    return { check, has, snapshot, clear, verifyDeveloper, revokeDeveloper };
 }
 
 const ExpansionAccess = createExpansionAccess();
