@@ -88,3 +88,50 @@ test('the expansion access migration keeps ownership private and separates expir
     assert.match(migration, /revoke all on function public\.ve_expansion_access[\s\S]*from public, anon, authenticated/);
     assert.match(migration, /grant execute on function public\.ve_expansion_access[\s\S]*to service_role/);
 });
+
+
+test('authorised developers can toggle any pack without changing verified ownership', async () => {
+    let permission = {master_access: true, test_funds: true};
+    let coOp = false;
+    const access = accessFor('example.org', '').create({
+        getLocation: () => ({hostname: 'example.org', search: ''}),
+        getCatalog: () => catalog.packs,
+        isMultiplayer: () => coOp,
+        loadDeveloper: async () => ({getDeveloperPermissions: async () => permission}),
+        loadClient: async () => ({loadTokens: () => ({role: 'member'}), accessToken: async () => 'token'}),
+        fetcher: async () => ({ok: true, json: async () => ({owned: ['europe'], test: ['asia']})})
+    });
+    await access.check();
+    await access.verifyDeveloper();
+    assert.equal(access.developerPacks().length, 0);
+    await access.setDeveloperPacks(['careers']);
+    assert.equal(access.has('careers'), true);
+    assert.equal(access.has('europe'), true);
+    await access.setDeveloperPacks(catalog.packs.map(pack => pack.id));
+    assert.equal(access.developerPacks().length, 11);
+    await access.setDeveloperPacks([]);
+    assert.equal(access.has('careers'), false);
+    assert.equal(access.has('europe'), true);
+    assert.equal(access.has('asia'), true);
+    await assert.rejects(access.setDeveloperPacks(['unknown']), /Unknown expansion/);
+    await access.setDeveloperPacks(['careers']);
+    coOp = true;
+    assert.equal(access.has('careers'), false);
+    assert.equal(access.has('asia'), false);
+    assert.equal(access.has('europe'), true);
+    await assert.rejects(access.setDeveloperPacks(['careers']), /access denied/);
+    coOp = false;
+    permission = null;
+    await assert.rejects(access.setDeveloperPacks(['careers']), /access denied/);
+    assert.equal(access.developerPacks().length, 0);
+    assert.equal(access.has('europe'), true);
+});
+
+test('public expansion catalogue is available through a native link and has no purchase or activation controls', () => {
+    const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+    const html = fs.readFileSync(path.join(__dirname, '..', 'expansions.html'), 'utf8');
+    assert.match(index, /href="expansions.html" id="expansionCatalogueNav"/);
+    assert.equal([...html.matchAll(/data-pack-id="/g)].length, 11);
+    assert.equal([...html.matchAll(/>Coming Soon<\/span>/g)].length, 11);
+    assert.doesNotMatch(html, /<button|expansion-checkout\.js|developer-tools\.js/);
+});

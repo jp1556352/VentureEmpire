@@ -126,17 +126,21 @@ function show(route, notice = '') {
     }
     if (route.startsWith('multiplayer/')) route = 'multiplayer';
     const multiplayer = route === 'multiplayer';
-    window.dispatchEvent(new CustomEvent('ve-multiplayer', {detail: multiplayer || Multiplayer.active}));
+    const developerBlocked = multiplayer || Multiplayer.active;
+    if (developerBlocked) ExpansionAccess.revokeDeveloper();
+    window.dispatchEvent?.(new CustomEvent('ve-multiplayer', {detail: developerBlocked}));
+    if (route === 'dev-tools' && developerBlocked) route = 'dashboard';
+    const developerViewing = route === 'dev-tools';
     const publicViewing = route === 'public-businesses' || route.startsWith('public-businesses/');
     const signingIn = !PRACTICE && route === 'sign-in';
     if (!multiplayer) Multiplayer.leave();
-    if (!signingIn && !publicViewing && !Object.hasOwn(screens, route)) route = 'dashboard';
+    if (!signingIn && !publicViewing && !developerViewing && !Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
     if (csvURL) {
         URL.revokeObjectURL(csvURL);
         csvURL = null;
     }
-    if (!signingIn && !publicViewing && !multiplayer && !game && route !== 'dashboard') {
+    if (!signingIn && !publicViewing && !developerViewing && !multiplayer && !game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
     }
@@ -162,6 +166,13 @@ function show(route, notice = '') {
         return;
     }
     accountLink?.removeAttribute('aria-current');
+    if (developerViewing) {
+        document.title = 'Dev Tools | VentureEmpire';
+        main.innerHTML = '<section class="content-panel"><h1 tabindex="-1">Dev Tools</h1><p role="status">Checking developer access…</p></section>';
+        window.VentureEmpireDeveloperTools?.render();
+        window.scrollTo(0, 0);
+        return;
+    }
     if (publicViewing) {
         document.title = 'Public Businesses | VentureEmpire';
         if (typeof PublicBusinesses !== 'undefined') void PublicBusinesses.open(main,route,()=>location.hash.slice(1)===route);
@@ -917,7 +928,7 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
     const link = event.target.closest('a[data-page]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (!game && !['dashboard','multiplayer'].includes(link.dataset.page) && byId('create')) {
+    if (!game && !['dashboard','multiplayer','dev-tools'].includes(link.dataset.page) && byId('create')) {
         message('notice', 'Complete your company details to start playing.');
         return;
     }
@@ -933,7 +944,8 @@ const searchParams = new URLSearchParams(location.search);
 const hashParams = new URLSearchParams(location.hash.slice(1));
 const returningFromEmail = !PRACTICE && (searchParams.has('code') || searchParams.has('error_code') || searchParams.has('error')
     || hashParams.has('error_code') || hashParams.has('error'));
-show(returningFromEmail ? 'sign-in' : location.hash.slice(1));
+show(returningFromEmail ? 'sign-in' : searchParams.get('developer') === 'login' ? 'dev-tools' : location.hash.slice(1));
+if (!returningFromEmail && searchParams.get('developer') === 'login' && location.hash !== '#dev-tools') history.replaceState(null, '', '#dev-tools');
 
 if (!PRACTICE && typeof CloudSaves !== 'undefined') {
     CloudSaves.mount({
@@ -1028,7 +1040,7 @@ async function developerFunds(amount) {
 
     const permissions = await getDeveloperPermissions();
 
-    if (!permissions?.test_funds)
+    if (!permissions?.master_access || !permissions.test_funds)
         throw new Error('Developer access denied.');
 
     if (Multiplayer.active || /^#multiplayer(?:\/|$)/.test(location.hash) || !game || target !== game)
@@ -1060,3 +1072,4 @@ async function developerFunds(amount) {
     navigate('dashboard', 'Developer test balance updated.');
     return game.money;
 }
+

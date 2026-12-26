@@ -1360,3 +1360,15 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 @media (max-width: 380px) {
     .europe-city-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Full-width developer workspace. */
+.dev-page { margin-bottom: 20px; }
+.dev-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.dev-actions label { flex: 1 1 180px; }
+.dev-actions button, .dev-pack-row button { width: auto; flex: 0 0 auto; }
+.dev-pack-list { display: grid; gap: 0; margin: 18px 0; }
+.dev-pack-row { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.dev-pack-row p { margin: 4px 0 0; }
+.dev-pack-row button { min-width: 115px; }
+@media(max-width: 600px) { .dev-page .item-card-heading { align-items: stretch; flex-direction: column; } .dev-pack-row button { min-width: 100px; } }

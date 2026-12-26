@@ -1,6 +1,6 @@
 'use strict';
 
-function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
+function createExpansionAccess({ loadClient, fetcher, getLocation, loadDeveloper, getCatalog, isMultiplayer } = {}) {
     const productionEndpoint = 'https://vclrpbebqwdogtkhhxzi.supabase.co/functions/v1/ve-expansion-access';
     const productionPublicKey = 'sb_publishable_JLjQw6JMK7l5H4HMzb7N3w_7tIJoPOL';
     const clientLoader = loadClient || (() => import('./js/wix/client.js'));
@@ -38,29 +38,53 @@ function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
 
     let masterPacks = [];
     let masterRequest = 0;
+    let masterVerified = false;
+    const developerLoader = loadDeveloper || (() => import('./developer-auth.js?v=3'));
+    const catalogLoader = getCatalog || (() => globalThis.ExpansionCatalog.packs);
+    const multiplayer = isMultiplayer || (() => {
+        const current = pageLocation();
+        return new URLSearchParams(current?.search || '').get('coop') === '1' ||
+            /^#multiplayer(?:\/|$)/.test(current?.hash || '');
+    });
     function revokeDeveloper() {
         ++masterRequest;
+        masterVerified = false;
         masterPacks = [];
     }
     async function verifyDeveloper() {
         const version = ++masterRequest;
-        const { getDeveloperPermissions } = await import('./developer-auth.js?v=3');
-        const access = await getDeveloperPermissions();
-        if (version !== masterRequest) return null;
-        masterPacks = access?.master_access ? ExpansionCatalog.packs.map(pack => pack.id) : [];
-        return access;
+        if (multiplayer()) { revokeDeveloper(); return null; }
+        try {
+            const { getDeveloperPermissions } = await developerLoader();
+            const access = await getDeveloperPermissions();
+            if (version !== masterRequest) return null;
+            if (multiplayer() || !access?.master_access) { revokeDeveloper(); return null; }
+            masterVerified = true;
+            return access;
+        } catch (error) {
+            if (version === masterRequest) revokeDeveloper();
+            throw error;
+        }
+    }
+    async function setDeveloperPacks(ids) {
+        const allowed = new Set(catalogLoader().map(pack => pack.id));
+        if (!Array.isArray(ids) || ids.some(id => !allowed.has(id))) throw new Error('Unknown expansion pack.');
+        const access = await verifyDeveloper();
+        if (!access || !masterVerified || multiplayer()) throw new Error('Developer access denied.');
+        masterPacks = [...new Set(ids)];
+        return developerPacks();
+    }
+    function developerPacks() {
+        return masterVerified && !multiplayer() ? [...masterPacks] : [];
     }
     function snapshot() {
-        if (masterPacks.length) return {
-            verified: true, owned: [...status.owned], test: [...masterPacks],
-            checked: true, loading: false, error: null
-        };
-        return { ...status, owned: [...status.owned], test: [...status.test],
-            checked: checkedAt > 0, loading: Boolean(pending) };
+        const developer = developerPacks();
+        return { ...status, verified: status.verified || developer.length > 0, owned: [...status.owned],
+            test: multiplayer() ? [] : [...new Set([...status.test, ...developer])], developer,
+            checked: checkedAt > 0 || developer.length > 0, loading: Boolean(pending) };
     }
 
     async function check(force = false) {
-        if (masterPacks.length) return snapshot();
         const devPack = localTestPack();
         if (devPack) {
             status = { verified: true, owned: [], test: [devPack], error: null };
@@ -122,20 +146,22 @@ function createExpansionAccess({ loadClient, fetcher, getLocation } = {}) {
     }
 
     function has(packId) {
-        return masterPacks.includes(packId) || status.verified && (status.owned.includes(packId) || status.test.includes(packId));
+        return developerPacks().includes(packId) || status.verified && (status.owned.includes(packId) || (!multiplayer() && status.test.includes(packId)));
     }
 
     function clear() {
+        revokeDeveloper();
         generation++;
         status = { verified: false, owned: [], test: [], error: null };
         checkedAt = 0;
         pending = null;
     }
 
-    return { check, has, snapshot, clear, verifyDeveloper, revokeDeveloper };
+    return { check, has, snapshot, clear, verifyDeveloper, revokeDeveloper, setDeveloperPacks, developerPacks };
 }
 
 const ExpansionAccess = createExpansionAccess();
 ExpansionAccess.create = createExpansionAccess;
 
 if (typeof module !== 'undefined' && module.exports) module.exports = ExpansionAccess;
+
