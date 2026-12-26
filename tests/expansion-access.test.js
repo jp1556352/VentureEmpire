@@ -174,6 +174,22 @@ test('V-Money previews range from £15,000 to £5 million with approved prices a
     assert.ok(!catalog.packs.some(pack => pack.id === 'v-money'));
 });
 
+test('optional support preview stays inert with no public controls or payment integration', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'expansions.html'), 'utf8');
+    const preview = html.match(/<template id="support-ventureempire-preview">([\s\S]*?)<\/template>/);
+    assert.ok(preview);
+    const [template, contents] = preview;
+    assert.match(contents, /<h3>Small coffee<\/h3>[\s\S]*?<strong>£2.00<\/strong>/);
+    assert.match(contents, /<h3>Medium coffee<\/h3>[\s\S]*?<strong>£4.00<\/strong>/);
+    assert.match(contents, /<h3>Large coffee<\/h3>[\s\S]*?<strong>£6.00<\/strong>/);
+    assert.doesNotMatch(contents, /<(?:a|button|form|script|input|iframe)\b|on[a-z]+\s*=|https?:\/\//i);
+    assert.doesNotMatch(html.replace(template, ''), /support-ventureempire-preview|Support VentureEmpire|Small coffee|Medium coffee|Large coffee/);
+    const root = path.join(__dirname, '..');
+    for (const file of fs.readdirSync(root).filter(file=>file.endsWith('.js'))) {
+        assert.doesNotMatch(fs.readFileSync(path.join(root,file),'utf8'), /support-ventureempire-preview/);
+    }
+});
+
 test('information guide covers every workspace page, and its anchors do not trigger game redirects', () => {
     const index = fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
     const guide = fs.readFileSync(path.join(__dirname,'..','features.html'),'utf8');
