@@ -35,7 +35,7 @@ function workspace({ authorised = true, practice = false } = {}) {
         async developerLogout() { valid = false; }
     };
     const context = vm.createContext({
-        ExpansionCatalog: catalog, URLSearchParams, AbortSignal, location, main,
+        ExpansionCatalog: catalog, sim: {expansionRegion: id => catalog.regions.find(r => r.id === id)}, URLSearchParams, AbortSignal, location, main,
         Multiplayer: {active: false}, PRACTICE: practice, game: {money: 50000},
         moneyFormat: new Intl.NumberFormat('en-GB', {style: 'currency', currency: 'GBP'}),
         document: { querySelector: () => nav, createElement: () => ({

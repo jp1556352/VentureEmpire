@@ -394,7 +394,7 @@ test('international expansion controls work at £1m',()=>{
     assert.equal(ui.game().activeLocation,'Belfast');
     assert.equal(ui.get('swapTarget').value,'Ireland');
     assert.match(ui.screen.innerHTML, /<option value="Ireland">Ireland · Overseas branch<\/option>/);
-    assert.match(ui.screen.innerHTML, /EUROPE EXPANSION[\s\S]*?class="lock-label">Locked/);
+    assert.match(ui.screen.innerHTML, /CONTINENT EXPANSIONS[\s\S]*?class="lock-label">Coming Soon/);
     ui.click('swap-location');
     assert.equal(ui.game().activeLocation,'Ireland');
     assert.equal(ui.game().money,50000);
@@ -664,3 +664,4 @@ test('branch opening funds, direct transfers, stock exchange and PLC controls wo
     assert.match(ui.screen.innerHTML,/Test Company · PLC/);
     assert.equal(workspace({localStorage}).game().strategy.portfolio[0].quantity,1);
 });
+

@@ -81,7 +81,7 @@ function createExpansionAccess({ loadClient, fetcher, getLocation, loadDeveloper
         const developer = developerPacks();
         return { ...status, verified: status.verified || developer.length > 0, owned: [...status.owned],
             test: multiplayer() ? [] : [...new Set([...status.test, ...developer])], developer,
-            checked: checkedAt > 0 || developer.length > 0, loading: Boolean(pending) };
+            checked: checkedAt > 0, loading: Boolean(pending) };
     }
 
     async function check(force = false) {

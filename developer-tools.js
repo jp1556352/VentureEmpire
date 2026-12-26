@@ -58,11 +58,11 @@ function paint() {
             <div class="dev-actions"><button type="button" id="dev-all"${busy || active.size === packs.length ? ' disabled' : ''}>Activate all</button>
             <button type="button" class="secondary-button" id="dev-none"${busy || !active.size ? ' disabled' : ''}>Deactivate all</button></div></div>
             <div class="dev-pack-list">${packs.map(pack => `<div class="dev-pack-row">
-                <div><strong>${pack.name}</strong><p class="muted">${pack.id === 'europe' ? 'Playable in this build · normal requirements apply' : 'Gameplay not integrated in this build'}${active.has(pack.id) ? ' · Test access active' : ''}</p></div>
+                <div><strong>${pack.name}</strong><p class="muted">${sim.expansionRegion(pack.id) ? 'Playable in this build · normal requirements apply' : 'Gameplay not integrated in this build'}${active.has(pack.id) ? ' · Test access active' : ''}</p></div>
                 <button type="button" class="${active.has(pack.id) ? 'secondary-button' : ''}" data-dev-pack="${pack.id}" aria-label="${active.has(pack.id) ? 'Deactivate' : 'Activate'} ${pack.name}"${disabled}>${active.has(pack.id) ? 'Deactivate' : 'Activate'}</button>
             </div>`).join('')}</div>
             <p class="muted">Activations are temporary for this page session. Packs without integrated gameplay can be selected for testing but do not add features yet.</p>
-            <button type="button" class="secondary-button" id="dev-locations"${!game || busy ? ' disabled' : ''}>Open European markets</button>
+            <button type="button" class="secondary-button" id="dev-locations"${!game || busy ? ' disabled' : ''}>Open expansion markets</button>
         </section>
         <section class="content-panel dev-page" id="dev-cash">
             <h2>Test cash</h2><p class="muted">${!permission.test_funds ? 'Test funds are not authorised for this account.' : !game ? 'Open a solo company first.' : (PRACTICE ? 'Practice' : 'Regular · Changes are saved') + ' · ' + moneyFormat.format(game.money)}</p>
@@ -84,7 +84,7 @@ function paint() {
     el('none').onclick = () => change([]);
     el('locations').onclick = () => {
         navigate('locations');
-        requestAnimationFrame(() => document.querySelector('.europe-panel')?.scrollIntoView({block:'center'}));
+        requestAnimationFrame(() => document.querySelector('.continent-panel')?.scrollIntoView({block:'center'}));
     };
     el('add').onclick = () => grant(Number(el('amount').value));
     el('restore').onclick = () => grant(0);

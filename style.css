@@ -1372,3 +1372,11 @@ dialog.studio-dialog { width: min(635px,calc(100% - 24px)); }
 .dev-pack-row p { margin: 4px 0 0; }
 .dev-pack-row button { min-width: 115px; }
 @media(max-width: 600px) { .dev-page .item-card-heading { align-items: stretch; flex-direction: column; } .dev-pack-row button { min-width: 100px; } }
+
+/* Continent chooser reuses the original European market cards. */
+.continent-market-heading { margin-top: 22px; margin-bottom: 10px; }
+.continent-panel #expansionPreview { max-width: 700px; }
+.continent-panel .europe-city-grid { grid-template-columns: repeat(4, minmax(0,1fr)); }
+@media (max-width: 1150px) { .continent-panel .europe-city-grid { grid-template-columns: repeat(3, minmax(0,1fr)); } }
+@media (max-width: 680px) { .continent-panel .europe-city-grid { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 380px) { .continent-panel .europe-city-grid { grid-template-columns: minmax(0,1fr); } }

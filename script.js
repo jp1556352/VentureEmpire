@@ -14,7 +14,7 @@ const tone = amount => amount < 0 ? 'negative' : 'positive';
 const value = field => byId(field).value.trim();
 const industries = Object.keys(sim.sectors);
 const categories = Object.keys(sim.designs);
-const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
+const purchaseActions = ['research', 'warehouse-upgrade', 'train', 'expand', 'enter-country', 'enter-europe-city', 'enter-expansion-city', 'strategy-acquire', 'strategy-interview', 'stock-buy'];
 const purchaseForms = ['launch', 'campaign', 'batch', 'strategyOrder'];
 const purchaseControls = [
     ...purchaseActions.map(action => `button[data-action="${action}"]`),
@@ -25,12 +25,12 @@ const screens = {
     dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
-const activeEuropeLocation = () => Boolean(game && sim.europeCities.some(city => city.name === game.activeLocation));
-
-async function requireEuropeAccess(force = false) {
-    const result = await ExpansionAccess.check(force);
-    if (ExpansionAccess.has('europe')) return true;
-    message('notice', result.error || 'Sign in and verify Europe Expansion access before using this location.', 'error');
+const activeExpansionPack = () => game ? sim.regionalCities.find(city => city.name === game.activeLocation)?.packId : null;
+async function requireExpansionAccess(packId, force = false) {
+    await ExpansionAccess.check(force);
+    if (ExpansionAccess.has(packId)) return true;
+    const name = sim.expansionRegion(packId)?.name || 'Expansion';
+    message('notice', 'Verified ' + name + ' expansion access is required.', 'error');
     return false;
 }
 
@@ -188,23 +188,22 @@ function show(route, notice = '') {
     const alert = game && !multiplayer && !game.bankrupt ? marketAlert() : '';
     const frozen = game && !multiplayer && !game.bankrupt && sim.purchasesFrozen(game.week);
     const purchaseNotice = frozen ? `<div class="notice"><strong>Tax year purchase freeze</strong> &nbsp; ${purchaseMessage} Sales and regular bills continue.</div>` : '';
-    const europeLocked = activeEuropeLocation() && !ExpansionAccess.has('europe');
-    const europeNotice = europeLocked ? `<div class="notice error" role="status">
-        Europe location data is preserved, but verified Europe access is required to operate this branch.
+    const activePack = activeExpansionPack();
+    const expansionLocked = activePack && !ExpansionAccess.has(activePack);
+    const expansionNotice = expansionLocked ? `<div class="notice error" role="status">
+        ${esc(sim.expansionRegion(activePack).name)} location data is preserved, but verified expansion access is required to operate this branch.
         <a href="#sign-in">Sign in / My Businesses</a>
         <a href="#locations">Switch location</a></div>` : '';
-    main.innerHTML = europeNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    main.innerHTML = expansionNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
     const accessState = ExpansionAccess.snapshot();
-    if (activeEuropeLocation() && !accessState.checked && !accessState.loading) {
+    if (activePack && !accessState.checked && !accessState.loading) {
         const shownRoute = route;
         void ExpansionAccess.check().then(() => {
-            if (location.hash === '#' + shownRoute && activeEuropeLocation()) show(shownRoute);
+            if (location.hash === '#' + shownRoute && activeExpansionPack()) show(shownRoute);
         });
     }
-    if (europeLocked) {
-        for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget)')) {
-            control.disabled = true;
-        }
+    if (expansionLocked) {
+        for (const control of main.querySelectorAll('button:not([data-action="swap-location"]), input, textarea, select:not(#swapTarget, #continentExpansion, #expansionCity)')) control.disabled = true;
     }
     if (frozen) {
         for (const control of main.querySelectorAll(purchaseControls)) control.disabled = true;
@@ -397,7 +396,7 @@ function companyPage() {
                 ${detail('Industry', esc(game.industry))}${detail('Company type', game.strategy.listed ? 'Public limited company (PLC)' : 'Private limited company (Ltd)')}${detail('Trading week', sim.weekLabel(game.week))}
                 ${detail('Products', units(game.products.length))}${detail('Employees', units(game.employees.length))}
                 ${detail('Headquarters', esc(game.cities[0] || 'Choose in Locations'))}
-                ${detail('Locations', units(game.expansions + 1 + game.strategy.countries.length))}
+                ${detail('Locations', units(sim.locationNames(game).length))}
                 ${detail('Units sold', units(game.products.reduce((n, p) => n + p.unitsSold, 0)))}
             </div>
             <div class="description-block"><span>Industry advantage</span><p>${sim.sector(game).perk}</p></div>
@@ -680,7 +679,7 @@ function competitionPage() {
 
 async function submit(event) {
     event.preventDefault();
-    if (activeEuropeLocation() && !await requireEuropeAccess()) return;
+    if (activeExpansionPack() && !await requireExpansionAccess(activeExpansionPack())) return;
     const form = event.target.id;
     if (purchaseForms.includes(form) && sim.purchasesFrozen(game?.week)) return formError(purchaseMessage);
     if (form === 'loanApplication') return applyForLoan();
@@ -770,12 +769,12 @@ async function action(event) {
         (target.disabled ? buttons[direction > 0 ? 0 : 1] : target).focus({preventScroll:true});
         return;
     }
-    if (activeEuropeLocation() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
-        !await requireEuropeAccess()) return;
+    if (activeExpansionPack() && !['swap-location', 'metric', 'awards', 'more'].includes(el.dataset.action) &&
+        !await requireExpansionAccess(activeExpansionPack())) return;
     if (purchaseActions.includes(el.dataset.action) && sim.purchasesFrozen(game?.week)) {
         return message('notice', purchaseMessage, 'error');
     }
-    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city'].includes(el.dataset.action)) {
+    if (['swap-location', 'name-location', 'expand', 'enter-country', 'enter-europe-city', 'enter-expansion-city'].includes(el.dataset.action)) {
         if (game && location.hash === '#locations') locationAction(el);
         return;
     }
@@ -909,14 +908,23 @@ main.addEventListener('change', async e => {
         byId('designEditor').innerHTML = Studio.editor(e.target.value, {...design,specs:[]});
     }
     if (e.target.id === 'newCountry') byId('marketPreview').innerHTML = marketPreview(Number(e.target.value));
-    if (e.target.id === 'europeCity') byId('europePreview').innerHTML = europePreview(e.target.value);
+    if (e.target.id === 'continentExpansion') {
+        selectedContinent = e.target.value; selectedExpansionCity = '';
+        const panel = main.querySelector('.continent-panel');
+        if (panel) panel.outerHTML = continentPanel();
+        if (byId('continentExpansion')) byId('continentExpansion').focus();
+    }
+    if (e.target.id === 'expansionCity') {
+        selectedExpansionCity = e.target.value;
+        byId('expansionPreview').innerHTML = expansionPreview(selectedContinent, selectedExpansionCity);
+    }
     if (e.target.id === 'industry') byId('industryGuide').textContent = sim.sectors[e.target.value]?.perk || '';
     if (e.target.id === 'batchItem') selectWarehouseProduct(Number(e.target.value));
     if (e.target.id === 'trendRange') Trends.range(game, Number(e.target.value));
     if (e.target.id === 'employeeRole') roleGuide();
     if (e.target.id === 'campaignChannel') boostGuide();
     if (e.target.id === 'difficulty' && game && !game.bankrupt && Object.hasOwn(sim.difficulties,e.target.value)) {
-        if (activeEuropeLocation() && !await requireEuropeAccess()) {
+        if (activeExpansionPack() && !await requireExpansionAccess(activeExpansionPack())) {
             e.target.value = game.difficulty;
             return;
         }
