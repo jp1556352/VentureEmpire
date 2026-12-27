@@ -55,3 +55,9 @@ Based on fcec4b0. Removed the separate Career Mode sidebar shortcut. Retained th
 - Based on main ebb0791. The workspace link now opens #expansions in the current game, including before company creation. The public store remains available separately. Shell v4 caches the updated files for solo offline browsing. All eleven packs remain Coming Soon. Access labels use existing checks and grant no rights.
 - The old new-tab and navigation-count assertions were superseded by the requested in-app section. Node 24 passed 165/165 locally, including solo save isolation, offline catalogue rendering and simulated team access. The local Chromium launcher lacked its executable. The hosted Chrome test now exercises 412px navigation, location details and return to both saves after offline restart.
 - Check branch Actions for hosted results. Physical phone verification and deployment pending.
+
+## Logo refresh · 27 December 2026
+
+- Based on main f5cc6df1f966b3c66c72025fb4f47d40ecdfadbc. Replaced brand artwork with the owner-approved skyline and growth arrow; removed the embedded checkerboard and kept a true transparent master. App icons use a pale green backing for contrast.
+- Refreshed the landing, game, information, catalogue and privacy branding, browser and home-screen icons, social preview metadata and offline shell v5. Legacy icon URLs remain available. No account, gameplay, save, payment, entitlement or expansion branches changed.
+- Node 24: 166/166 local tests passed, including revised logo asset, manifest, social metadata and cache checks. GitHub Pages deployment and live device icon refresh are separate verification steps; previously installed app icons may remain cached.

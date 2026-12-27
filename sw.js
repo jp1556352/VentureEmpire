@@ -1,6 +1,6 @@
 // Only cache public, same-origin release files. Never store requests at runtime.
 const prefix = 'venture-empire-shell-';
-const version = prefix + '4';
+const version = prefix + '5';
 const url = path => new URL(path, self.registration.scope).href;
 const files = [
     "index.html",
@@ -11,10 +11,14 @@ const files = [
     "style.css?v=catalogue1",
     "analytics-consent.css?v=1",
     "analytics-consent.js?v=2",
+    "app.webmanifest?v=brand2",
     "app.webmanifest",
     "icon-192.png",
     "icon-512.png",
     "icon-180.png",
+    "icon-180-brand2.png",
+    "icon-192-brand2.png",
+    "icon-512-brand2.png",
     "mobile.js",
     "expansion-catalog.js?v=catalogue1",
     "simulation.js?v=teamSharing1",
