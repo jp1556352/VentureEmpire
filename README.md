@@ -110,6 +110,7 @@ Serve this directory with a static server such as `python3 -m http.server 8000` 
 - `studio.js` draws product previews and handles design edits.
 - `market.js` and `market-export.js` link the market table to the chart and Excel export.
 - `match.js` calculates shared-market results. `multiplayer.js` manages turns, links and separate storage.
+- `hub.html`, `hub.css` and `hub.js` power the standalone "Pick Your Complexity" game hub. Cards are discovered from `data-game` and `data-complexity` attributes; placeholder launch buttons dispatch a `hub:game-selected` event for future routing.
 
 Use Node.js 20 or later to run the tests without installing packages.
 
