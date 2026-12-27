@@ -49,3 +49,9 @@ Based on 4f657a3. Local Node 24 passed 158 tests. Practice now persists separate
 
 ## Workspace navigation · 27 December 2026
 Based on fcec4b0. Removed the separate Career Mode sidebar shortcut. Retained the Careers expansion, direct route and saves. Refreshed the offline shell. Static check confirmed Dashboard first and My Business retained. See branch Actions for Node 24 results. Live verification and deployment pending.
+
+## In-app expansion catalogue · 27 December 2026
+
+- Based on main ebb0791. The workspace link now opens #expansions in the current game, including before company creation. The public store remains available separately. Shell v4 caches the updated files for solo offline browsing. All eleven packs remain Coming Soon. Access labels use existing checks and grant no rights.
+- The old new-tab and navigation-count assertions were superseded by the requested in-app section. Node 24 passed 165/165 locally, including solo save isolation, offline catalogue rendering and simulated team access. The local Chromium launcher lacked its executable. The hosted Chrome test now exercises 412px navigation, location details and return to both saves after offline restart.
+- Check branch Actions for hosted results. Physical phone verification and deployment pending.

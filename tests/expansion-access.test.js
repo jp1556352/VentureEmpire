@@ -140,7 +140,10 @@ test('dedicated public store lists all catalogue packs and disables every purcha
     const index = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const html = fs.readFileSync(path.join(__dirname, '..', 'expansions.html'), 'utf8');
     const catalog = require('../expansion-catalog');
-    assert.match(index, /href="expansions.html" id="expansionCatalogueNav" target="_blank" rel="noopener"/);
+    const link = index.match(/<a [^>]*id="expansionCatalogueNav"[^>]*>/)?.[0];
+    assert.match(link, /href="#expansions"/);
+    assert.match(link, /data-page="expansions"/);
+    assert.doesNotMatch(link, /target=/);
     assert.match(html, /<h1>Expansion Store<\/h1>/);
     const cards = [...html.matchAll(/<article class="pack-card" data-pack-id="([^"]+)">([\s\S]*?)<\/article>/g)];
     assert.equal(cards.length, catalog.packs.length);

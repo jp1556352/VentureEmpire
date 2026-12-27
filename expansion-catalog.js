@@ -6,17 +6,28 @@
     root.ExpansionCatalog = catalog;
 })(globalThis, function () {
     const packs = [
-        { id: 'europe', name: 'Europe', priceMinor: 199, currency: 'GBP', oneTime: true },
-        { id: 'asia', name: 'Asia', priceMinor: 398, currency: 'GBP', oneTime: true },
-        { id: 'north-america', name: 'North America', priceMinor: 358, currency: 'GBP', oneTime: true },
-        { id: 'south-america', name: 'South America', priceMinor: 239, currency: 'GBP', oneTime: true },
-        { id: 'africa', name: 'Africa', priceMinor: 318, currency: 'GBP', oneTime: true },
-        { id: 'oceania', name: 'Oceania', priceMinor: 259, currency: 'GBP', oneTime: true },
-        { id: 'antarctica', name: 'Antarctica', priceMinor: 239, currency: 'GBP', oneTime: true },
-        { id: 'careers', name: 'Careers', priceMinor: 500, currency: 'GBP', oneTime: true },
-        { id: 'industrial-revolution', name: 'Industrial Revolution', priceMinor: 700, currency: 'GBP', oneTime: true },
-        { id: 'corporate-empire', name: 'Corporate Empire', priceMinor: 1000, currency: 'GBP', oneTime: true },
-        { id: 'financial-district', name: 'Financial District', priceMinor: 199, currency: 'GBP', oneTime: true }
+        { id: 'europe', name: 'Europe', priceMinor: 199, currency: 'GBP', oneTime: true,
+          description: 'Expand into European cities with individual currencies, local rivals, entry fees, wages and demand.' },
+        { id: 'asia', name: 'Asia', priceMinor: 398, currency: 'GBP', oneTime: true,
+          description: 'Explore Asian city markets with different exchange rates, purchasing power, shipping and supplier conditions.' },
+        { id: 'north-america', name: 'North America', priceMinor: 358, currency: 'GBP', oneTime: true,
+          description: 'Enter city markets across the USA, Canada and Mexico, each with its own economy and local competition.' },
+        { id: 'south-america', name: 'South America', priceMinor: 239, currency: 'GBP', oneTime: true,
+          description: 'Develop branches across South America, with regional operating costs, tax modifiers and growth.' },
+        { id: 'africa', name: 'Africa', priceMinor: 318, currency: 'GBP', oneTime: true,
+          description: 'Explore African urban markets with local entry fees, wages, customer demand and rival businesses.' },
+        { id: 'oceania', name: 'Oceania', priceMinor: 259, currency: 'GBP', oneTime: true,
+          description: 'Open branches across Australia, New Zealand and the Pacific, with city-specific trading conditions.' },
+        { id: 'antarctica', name: 'Antarctica', priceMinor: 239, currency: 'GBP', oneTime: true,
+          description: 'Operate at polar research locations and fulfil fictional research supply contracts using reserved stock.' },
+        { id: 'careers', name: 'Careers', priceMinor: 500, currency: 'GBP', oneTime: true,
+          description: 'Explore 200 career options, earn simulated salary income, develop skills and progress through career levels.' },
+        { id: 'industrial-revolution', name: 'Industrial Revolution', priceMinor: 700, currency: 'GBP', oneTime: true,
+          description: 'Build factories, choose machinery layouts, source materials and research upgrades. The current animated factory preview illustrates the layout. Production-linked conveyor routing is planned.' },
+        { id: 'corporate-empire', name: 'Corporate Empire', priceMinor: 1000, currency: 'GBP', oneTime: true,
+          description: 'Claim a one-off £100,000 virtual grant and plan subsidiaries, executive appointments and department budgets. Further subsidiary trading mechanics are planned.' },
+        { id: 'financial-district', name: 'Financial District', priceMinor: 199, currency: 'GBP', oneTime: true,
+          description: 'Explore fictional fixed-term deposits, corporate bonds and cash-flow forecasts within the simulation. No real investments.' }
     ];
 
     const europe = [

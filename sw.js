@@ -1,6 +1,6 @@
 // Only cache public, same-origin release files. Never store requests at runtime.
 const prefix = 'venture-empire-shell-';
-const version = prefix + '3';
+const version = prefix + '4';
 const url = path => new URL(path, self.registration.scope).href;
 const files = [
     "index.html",
@@ -8,7 +8,7 @@ const files = [
     "privacy.html",
     "features.html",
     "expansions.html",
-    "style.css?v=expansion9",
+    "style.css?v=catalogue1",
     "analytics-consent.css?v=1",
     "analytics-consent.js?v=2",
     "app.webmanifest",
@@ -16,7 +16,7 @@ const files = [
     "icon-512.png",
     "icon-180.png",
     "mobile.js",
-    "expansion-catalog.js?v=expansion9",
+    "expansion-catalog.js?v=catalogue1",
     "simulation.js?v=teamSharing1",
     "expansion-access.js?v=teamSharing1",
     "trends.js?v=indigoPalette1",
@@ -31,7 +31,7 @@ const files = [
     "public-businesses.js?v=security10",
     "cloud-saves.js?v=snapshot1",
     "career.js?v=teamSharing1",
-    "script.js?v=security11",
+    "script.js?v=catalogue1",
     "venturely.css?v=darkgreen6"
 ].map(url);
 self.addEventListener('install', event => {
