@@ -146,16 +146,18 @@ function show(route, notice = '') {
     const careerViewing = route === 'careers' && typeof CareerMode !== 'undefined';
     if (typeof CareerMode !== 'undefined') CareerMode.close();
     const developerViewing = route === 'dev-tools';
+    const catalogueViewing = route === 'expansions';
     const publicViewing = route === 'public-businesses' || route.startsWith('public-businesses/');
     const signingIn = !PRACTICE && route === 'sign-in';
     if (!multiplayer) Multiplayer.leave();
-    if (!signingIn && !publicViewing && !careerViewing && !developerViewing && !Object.hasOwn(screens, route)) route = 'dashboard';
+    const specialView = signingIn || publicViewing || careerViewing || developerViewing || catalogueViewing;
+    if (!specialView && !Object.hasOwn(screens, route)) route = 'dashboard';
     if (dialog.open) dialog.close();
     if (csvURL) {
         URL.revokeObjectURL(csvURL);
         csvURL = null;
     }
-    if (!signingIn && !publicViewing && !careerViewing && !developerViewing && !multiplayer && !game && route !== 'dashboard') {
+    if (!specialView && !multiplayer && !game && route !== 'dashboard') {
         if (route !== 'business') notice = 'Create a company first to unlock this section.';
         route = 'business';
     }
@@ -181,6 +183,7 @@ function show(route, notice = '') {
         return;
     }
     accountLink?.removeAttribute('aria-current');
+    if (catalogueViewing) return openExpansionCatalogue();
     if (careerViewing) return CareerMode.open(main);
     if (developerViewing) {
         document.title = 'Dev Tools | VentureEmpire';
@@ -237,6 +240,65 @@ function show(route, notice = '') {
     window.scrollTo(0, 0);
     main.querySelector('h1').focus({ preventScroll: true });
 }
+
+function openExpansionCatalogue() {
+    const { packs, regions } = ExpansionCatalog;
+    const regionFor = pack => regions.find(region => region.id === pack.id);
+    function card(pack) {
+        const region = regionFor(pack);
+        const locations = region ? `<details>
+            <summary>View ${region.cities.length} ${region.id === 'antarctica' ? 'polar locations' : 'cities'}</summary>
+            <p>${region.cities.map(city => esc(city.name)).join(', ')}</p>
+        </details>` : '';
+        return `<article class="item-card" data-pack-id="${esc(pack.id)}">
+            <div class="pack-heading"><h3>${esc(pack.name)}</h3><strong>${cash(pack.priceMinor / 100)}</strong></div>
+            <p>${esc(pack.description)}</p>
+            ${locations}
+            <div class="pack-status"><span>Coming Soon</span><span id="access-${esc(pack.id)}"></span></div>
+        </article>`;
+    }
+    function group(title, items) {
+        return `<section><h2>${title}</h2><div class="pack-grid">${items.map(card).join('')}</div></section>`;
+    }
+
+    document.title = 'Expansion Packs | VentureEmpire';
+    main.innerHTML = `<div class="pack-catalogue">
+        <header class="topbar"><div><p class="eyebrow">${packs.length} PLANNED PACKS</p>
+            <h1 tabindex="-1">Expansion Packs</h1></div>
+            <a class="secondary-button export-link" href="#dashboard">Back to dashboard</a>
+        </header>
+        <p class="muted">Prices are planned one-off payments. Purchases are closed.</p>
+        <p class="muted" role="status" id="catalogueStatus"></p>
+        ${group('Continents', packs.filter(regionFor))}
+        ${group('Gameplay', packs.filter(pack => !regionFor(pack)))}
+    </div>`;
+    main.querySelector('h1').focus({ preventScroll: true });
+    main.querySelector('h1').scrollIntoView?.({ block: 'start' });
+    refreshCatalogueAccess();
+}
+
+// Only update the labels, keeping open city lists and the scroll position intact.
+async function refreshCatalogueAccess() {
+    const status = byId('catalogueStatus');
+    if (!status || location.hash !== '#expansions') return;
+    const online = () => globalThis.navigator?.onLine !== false;
+    if (online() && !Multiplayer.active) {
+        status.textContent = 'Checking expansion access…';
+        await ExpansionAccess.check();
+        if (byId('catalogueStatus') !== status || location.hash !== '#expansions') return;
+    }
+    const access = ExpansionAccess.snapshot();
+    status.textContent = !online() ? 'Offline. Reconnect to verify access.'
+        : access.error ? 'Sign in online to verify access.' : '';
+    for (const { id } of ExpansionCatalog.packs) {
+        byId('access-' + id).textContent = !online() ? ''
+            : access.team.includes(id) ? 'Shared in this team only'
+            : access.owned.includes(id) ? 'Owned'
+            : access.test.includes(id) ? 'Test access' : '';
+    }
+}
+window.addEventListener('online', refreshCatalogueAccess);
+window.addEventListener('offline', refreshCatalogueAccess);
 
 function navigate(route, notice) {
     if (location.hash !== '#' + route) history.pushState(null, '', '#' + route);
@@ -951,7 +1013,7 @@ document.querySelector('.sidebar nav').addEventListener('click', event => {
     const link = event.target.closest('a[data-page]');
     if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (!game && !['dashboard','multiplayer','dev-tools'].includes(link.dataset.page) && byId('create')) {
+    if (!game && !['dashboard','multiplayer','dev-tools','expansions'].includes(link.dataset.page) && byId('create')) {
         message('notice', 'Complete your company details to start playing.');
         return;
     }

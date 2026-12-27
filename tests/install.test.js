@@ -103,6 +103,23 @@ if (process.env.GITHUB_ACTIONS || process.env.CHROME_BIN) test('Chrome restarts 
                 })()`);
                 await wait(200);
                 assert.equal(await read("JSON.parse(localStorage.getItem('"+key+"'))?.name"),name);
+                if(pass===2){
+                    await call('Emulation.setDeviceMetricsOverride',{width:412,height:915,deviceScaleFactor:1,mobile:true});
+                    const saved=await read("localStorage.getItem('"+key+"')");
+                    await read("window.originalScreen=document.querySelector('#screen'); document.querySelector('#expansionCatalogueNav').click()");
+                    assert.equal(await read('location.hash'),'#expansions');
+                    assert.equal(await read("window.originalScreen===document.querySelector('#screen')"),true);
+                    assert.equal(await read("document.querySelectorAll('.pack-grid [data-pack-id]').length"),11);
+                    assert.equal(await read("document.querySelector('#expansionCatalogueNav').getAttribute('aria-current')"),'page');
+                    await read("document.querySelector('.pack-grid summary').click()");
+                    assert.equal(await read("document.querySelectorAll('.pack-grid details[open]').length"),1);
+                    assert.equal(await read("Array.from(document.querySelectorAll('.pack-grid article')).every(el=>el.getBoundingClientRect().right<=innerWidth && el.scrollWidth<=el.clientWidth+1)"),true);
+                    await read("document.querySelector('.pack-catalogue a').click()");
+                    for(let i=0;i<50 && await read("!!document.querySelector('.pack-catalogue')");i++)await wait(50);
+                    assert.equal(await read('location.hash'),'#dashboard');
+                    assert.equal(await read("!!document.querySelector('[data-action=advance]')"),true);
+                    assert.equal(await read("localStorage.getItem('"+key+"')"),saved);
+                }
             }
         }
         const exit=once(child,'exit');

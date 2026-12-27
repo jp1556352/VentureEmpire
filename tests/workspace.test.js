@@ -168,7 +168,8 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
     const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 14);
+    assert.equal(pages.length, 15);
+    assert.ok(pages.includes('expansions'));
     assert.ok(pages.includes('stocks'));
     assert.ok(pages.includes('multiplayer'));
     assert.ok(pages.includes('market'));
@@ -738,6 +739,9 @@ test('A borrowed pack works only inside its authenticated team and never becomes
     assert.equal(snap.owned.length+snap.test.length+snap.developer.length,0);
     snap.team.push('europe');
     assert.equal(team.run("ExpansionAccess.has('europe')"),false);
+    team.go('expansions');
+    assert.equal(team.get('access-careers').textContent, 'Shared in this team only');
+    assert.equal(team.get('access-europe').textContent, '');
     team.go('locations');
     assert.match(team.screen.innerHTML,/Shared in this team only/);
     team.click('claim-corporate-grant');await settled();
@@ -765,4 +769,40 @@ test('A borrowed pack works only inside its authenticated team and never becomes
     await team.run('window.pollCompany()');
     assert.equal(has(team),false);
     assert.equal(team.game(),null);
+});
+
+test('the in-game catalogue lists every planned pack before company creation, even offline', () => {
+    const ui = workspace();
+    ui.run('globalThis.navigator = {onLine: false}');
+    ui.go('expansions');
+    const markup = ui.screen.innerHTML;
+    assert.equal(ui.location.hash, '#expansions');
+    assert.equal(ui.game(), null);
+    assert.match(ui.get('catalogueStatus').textContent, /Offline/);
+    assert.equal((markup.match(/data-pack-id=/g) || []).length, 11);
+    assert.equal((markup.match(/<details>/g) || []).length, 7);
+    assert.doesNotMatch(markup, /<form|<button|target=|expansions\.html/);
+    for (const pack of require('../expansion-catalog').packs) {
+        const card = markup.split('data-pack-id="' + pack.id + '">')[1].split('</article>')[0];
+        assert.ok(card.includes(pack.name) && pack.description && card.includes(pack.description));
+        assert.ok(card.includes('£' + (pack.priceMinor / 100).toFixed(2)));
+        assert.match(card, /Coming Soon/);
+    }
+});
+
+test('catalogue separates personal and test access and leaves both solo saves untouched', async () => {
+    const localStorage = storage();
+    for (const practice of [false, true]) {
+        const ui = workspace({ localStorage, practice });
+        createCompany(ui);
+        const before = [realKey, 'venturelyPractice'].map(key => localStorage.getItem(key));
+        ui.run(`ExpansionAccess.check = async () => {};
+            ExpansionAccess.snapshot = () => ({team: [], owned: ['asia'], test: ['careers']})`);
+        ui.go('expansions');
+        await settled();
+        assert.equal(ui.get('access-asia').textContent, 'Owned');
+        assert.equal(ui.get('access-careers').textContent, 'Test access');
+        ui.go('dashboard');
+        assert.deepEqual([realKey, 'venturelyPractice'].map(key => localStorage.getItem(key)), before);
+    }
 });
