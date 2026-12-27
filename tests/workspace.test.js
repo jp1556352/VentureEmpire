@@ -167,8 +167,10 @@ test('scripts boot from the HTML, handle company setup, escape user text and ren
     createCompany(ui);
     launch(ui);
     assert.match(ui.screen.innerHTML, /&lt;strong&gt;speaker/);
-    const pages = [...html.matchAll(/data-page="(\w+)"/g)].map(m => m[1]);
-    assert.equal(pages.length, 15);
+    const pages = [...html.matchAll(/data-page="([\w-]+)"/g)].map(m => m[1]);
+    assert.equal(pages.length, 17);
+    assert.ok(pages.includes('factory-floor'));
+    assert.ok(pages.includes('public-businesses'));
     assert.ok(pages.includes('expansions'));
     assert.ok(pages.includes('stocks'));
     assert.ok(pages.includes('multiplayer'));
@@ -474,7 +476,7 @@ test('only Swap location changes the workspace, including reports, strategy, fun
     ui.form('transfer',{transferAmount:7500.50, transferDirection:'withdraw'});
     assert.equal(ui.game().money,57500.50);
     assert.equal(ui.game().sharedMoney,2499.50);
-    for (const route of ['dashboard','products','warehouse','employees','strategy','finances','business']) {
+    for (const route of ['dashboard','products','warehouse','factory-floor','employees','strategy','finances','business']) {
         ui.go(route);
         assert.match(ui.screen.innerHTML,/Leeds/);
         assert.doesNotMatch(ui.screen.innerHTML,/HQ hire|data-action="swap-location"/);
@@ -805,4 +807,91 @@ test('catalogue separates personal and test access and leaves both solo saves un
         ui.go('dashboard');
         assert.deepEqual([realKey, 'venturelyPractice'].map(key => localStorage.getItem(key)), before);
     }
+});
+
+test('the base factory is conditional and read-only in both solo modes, including after reload', () => {
+    const localStorage = storage();
+    for (const practice of [false,true]) {
+        const key = practice ? 'venturelyPractice' : realKey;
+        const ui = workspace({localStorage,practice});
+        assert.equal(ui.get('factoryNav').hidden,true);
+        ui.go('factory-floor');
+        assert.match(ui.screen.innerHTML,/id="create"/);
+        ui.go('dashboard');
+        createCompany(ui);
+        assert.equal(ui.get('factoryNav').hidden,true);
+        launch(ui);
+        assert.equal(ui.get('factoryNav').hidden,false);
+        const before = ui.game(), raw = localStorage.getItem(key);
+        for (const view of [ui, workspace({localStorage,practice})]) {
+            view.go('factory-floor');
+            assert.match(view.screen.innerHTML,/Factory Floor/);
+            assert.match(view.screen.innerHTML,/Electronics line/);
+            assert.match(view.screen.innerHTML,/Amesbury/);
+            assert.equal(view.screen.innerHTML.match(/aria-controls="floorInfo"/g).length,10);
+            assert.doesNotMatch(view.screen.innerHTML,/data-action=|move-machine|build-factory|Advance week/);
+            assert.equal(view.run("ExpansionAccess.has('industrial-revolution')"),false);
+            view.go('warehouse');
+            assert.deepEqual(view.game(),before);
+            assert.equal(localStorage.getItem(key),raw);
+        }
+    }
+});
+
+test('software and service companies keep their workspace and stale links show no equipment', () => {
+    const localStorage = storage();
+    const raw = JSON.stringify({name:'No factory',industry:'Technology',products:[
+        {name:'App',category:'Software'},{name:'Consultancy',category:'Services'}
+    ]});
+    localStorage.setItem(realKey,raw);
+    const ui = workspace({localStorage});
+    ui.go('factory-floor');
+    assert.equal(ui.get('factoryNav').hidden,true);
+    assert.match(ui.screen.innerHTML,/No physical products/);
+    assert.doesNotMatch(ui.screen.innerHTML,/<canvas|id="floorProduct"/);
+    assert.equal(localStorage.getItem(realKey),raw);
+});
+
+test('mixed and migrated products expose only escaped goods, never paid factory layouts', () => {
+    const localStorage = storage();
+    const raw = JSON.stringify({name:'Mixed',industry:'Retail',products:[
+        {name:'Consultancy',category:'Services'}, {name:'A <b>shirt</b>',category:'Clothing',active:false},
+        {name:'Web application',category:'Software'}, {name:'Old product'}
+    ],strategy:{industrial:{factories:[{name:'Protected layout',layout:['Packing','Press','Assembly']}]}}});
+    localStorage.setItem(realKey, raw);
+    const ui = workspace({localStorage}), before = ui.game();
+    ui.go('factory-floor');
+    assert.equal(ui.get('factoryNav').hidden,false);
+    assert.match(ui.screen.innerHTML,/A &lt;b&gt;shirt&lt;\/b&gt;/);
+    assert.match(ui.screen.innerHTML,/Old product/);
+    assert.doesNotMatch(ui.screen.innerHTML,/Web application|Consultancy|Protected layout|move-machine|<b>shirt/);
+    assert.deepEqual(ui.game(),before);
+    assert.equal(localStorage.getItem(realKey),raw);
+});
+
+test('an unverified regional branch cannot display the factory on a direct visit', async () => {
+    const ui = workspace();
+    createCompany(ui); launch(ui);
+    ui.run("game.money = 2000000; sim.strategyAPI.enterExpansionCity(game,'europe',sim.europeCities[0].id,true); sim.swapLocation(game,sim.europeCities[0].name)");
+    assert.equal(ui.game().activeLocation,'Paris');
+    const snapshot = ui.game();
+    ui.go('factory-floor'); await settled();
+    assert.match(ui.screen.innerHTML,/verified access is required/);
+    assert.doesNotMatch(ui.screen.innerHTML,/<canvas|Circuit prep/);
+    assert.deepEqual(ui.game(),snapshot);
+});
+
+test('a team member can view a preset without a pack, a shared write or a solo save', async () => {
+    const backend = teamService(), localStorage = storage(), sessionStorage = storage();
+    await createTeam(backend,localStorage,sessionStorage);
+    const team = workspace({sessionStorage,localStorage,search:'?coop=1',...backend.account('host')});
+    await settled();
+    team.go('new-product'); launch(team); await settled();
+    const before = JSON.stringify(backend.room().company), revision = backend.room().rev;
+    team.go('factory-floor'); await settled();
+    assert.match(team.screen.innerHTML,/Circuit prep/);
+    assert.equal(team.run("ExpansionAccess.has('industrial-revolution')"),false);
+    assert.equal(backend.room().rev, revision);
+    assert.equal(JSON.stringify(backend.room().company),before);
+    assert.equal(localStorage.getItem(realKey),null);
 });

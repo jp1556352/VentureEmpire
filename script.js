@@ -21,7 +21,10 @@ const purchaseControls = [
     ...purchaseForms.map(form => `#${form} button:not([type="button"])`)
 ].join(', ');
 const purchaseMessage = 'New purchases are paused for tax year end and resume in week 18.';
+const factoryViewModule = typeof FactoryFloor === 'undefined' ? null : FactoryFloor;
 const screens = {
+    'factory-floor': () => header('PRODUCTION', 'Factory Floor', false) +
+        (factoryViewModule?.page(game) ?? '<p>Factory Floor could not load. Reconnect and reload to try again.</p>'),
     dashboard, multiplayer: Multiplayer.page, business: companyPage, market: Market.page, locations: locationsPage, products: productsPage, 'new-product': productForm,
     strategy: strategyPage, stocks: stocksPage, achievements: achievementsPage, warehouse: warehousePage, marketing: marketingPage, competition: competitionPage, employees: employeesPage, finances: financesPage
 };
@@ -133,6 +136,7 @@ function backupCurrent() {
 }
 
 function show(route, notice = '') {
+    factoryViewModule?.close();
     if (Multiplayer.active) {
         if (!game) return;
         if (route === 'sign-in' || route.startsWith('public-businesses')) route = 'dashboard';
@@ -169,6 +173,8 @@ function show(route, notice = '') {
         else link.removeAttribute('aria-current');
     }
     updateLocationsNav();
+    const factoryLink = byId('factoryNav');
+    if (factoryLink) factoryLink.hidden = !factoryViewModule?.available(game);
     message('notice', notice);
     main.hidden = signingIn;
     accountPage.hidden = !signingIn;
@@ -213,7 +219,10 @@ function show(route, notice = '') {
     const expansionNotice = expansionLocked ? `<div class="notice error" role="status">
         ${esc(expansionName)} location data is preserved, but verified access is required to operate this branch.
         <a href="#sign-in">My Businesses</a> · <a href="#locations">Switch location</a></div>` : '';
-    main.innerHTML = expansionNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + screens[route]();
+    const floor = route === 'factory-floor';
+    const content = floor && expansionLocked ? header('PRODUCTION', 'Factory Floor', false) : screens[route]();
+    main.innerHTML = expansionNotice + (game && !multiplayer ? cashWarning() : '') + purchaseNotice + alert + content;
+    if (floor && !expansionLocked) factoryViewModule?.mount(main, game);
     const accessState = ExpansionAccess.snapshot();
     if (activePack && !accessState.checked && !accessState.loading) {
         void ExpansionAccess.check().then(() => {
@@ -237,7 +246,8 @@ function show(route, notice = '') {
     if (game && route === 'marketing') boostGuide();
     if (game && route === 'employees') roleGuide();
     document.title = main.querySelector('h1').textContent + ' | VentureEmpire';
-    window.scrollTo(0, 0);
+    if (floor && window.matchMedia?.('(max-width: 650px)').matches) main.scrollIntoView();
+    else window.scrollTo(0, 0);
     main.querySelector('h1').focus({ preventScroll: true });
 }
 

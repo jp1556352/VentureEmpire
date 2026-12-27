@@ -100,6 +100,11 @@ if (process.env.GITHUB_ACTIONS || process.env.CHROME_BIN) test('Chrome restarts 
                     document.querySelector('#city').selectedIndex=1;
                     document.querySelector('#description').value='Example';
                     document.querySelector('#create').requestSubmit();
+                    document.querySelector('#productName').value='Portable speaker';
+                    document.querySelector('#productCategory').value='Electronics';
+                    document.querySelector('#productCategory').dispatchEvent(new Event('change',{bubbles:true}));
+                    document.querySelector('#productDescription').value='Audio';
+                    document.querySelector('#launch').requestSubmit();
                 })()`);
                 await wait(200);
                 assert.equal(await read("JSON.parse(localStorage.getItem('"+key+"'))?.name"),name);
@@ -118,6 +123,17 @@ if (process.env.GITHUB_ACTIONS || process.env.CHROME_BIN) test('Chrome restarts 
                     for(let i=0;i<50 && await read("!!document.querySelector('.pack-catalogue')");i++)await wait(50);
                     assert.equal(await read('location.hash'),'#dashboard');
                     assert.equal(await read("!!document.querySelector('[data-action=advance]')"),true);
+                    assert.equal(await read("localStorage.getItem('"+key+"')"),saved);
+                    assert.equal(await read("document.querySelector('#factoryNav').hidden"),false);
+                    await read("document.querySelector('#factoryNav').click()");
+                    assert.equal(await read('location.hash'),'#factory-floor');
+                    assert.equal(await read("document.querySelectorAll('.ff ol button').length"),10);
+                    assert.equal(await read("document.querySelector('.ff-board canvas').getContext('2d').getImageData(100,100,1,1).data[3]"),255);
+                    await read("document.querySelectorAll('.ff ol button')[3].click()");
+                    assert.equal(await read("document.querySelector('#floorInfo h3').textContent"),'Circuit prep');
+                    await read("document.querySelector('.ff-zoom button:last-child').click()");
+                    assert.equal(await read("document.querySelector('.ff-board').style.width"),'125%');
+                    assert.equal(await read("document.documentElement.scrollWidth <= innerWidth"),true);
                     assert.equal(await read("localStorage.getItem('"+key+"')"),saved);
                 }
             }
